@@ -63,6 +63,7 @@ const eslintConfig = defineConfig([
     "blob-report/**",
     "playwright/.auth/**",
     "e2e/.videos/**",
+    "e2e/.design-review/**",
     // Roku channel: its own toolchain (BrighterScript) and package.json, see roku/README.md.
     "roku/**",
     // Agent worktrees (git-ignored checkouts of other branches) live inside the repo folder.

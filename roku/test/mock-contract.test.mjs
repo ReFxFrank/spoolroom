@@ -1,6 +1,6 @@
 /**
  * Exercises the mock server against the TV API contract (docs/tv-api.md):
- * pair/start -> poll until approved -> dashboard -> 401 paths -> expiry -> unpair.
+ * hello -> pair/start -> poll until approved -> dashboard -> 401 paths -> expiry -> unpair.
  * The same checks describe what the real SPOOLROOM routes must return.
  *
  *   npm test
@@ -182,6 +182,18 @@ before(async () => {
 });
 
 after(() => server?.close());
+
+describe("address check", () => {
+  test("GET /api/tv/hello says this is SPOOLROOM: no token, JSON, no-store, nothing else", async () => {
+    const r = await call("GET", "/api/tv/hello");
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("content-type") ?? "", /^application\/json/);
+    assert.equal(r.headers.get("cache-control"), "no-store");
+    assert.equal(r.json.app, "spoolroom");
+    assert.ok(Number.isInteger(r.json.tvApi) && r.json.tvApi >= 1, "tvApi is a positive integer");
+    assert.deepEqual(Object.keys(r.json).sort(), ["app", "tvApi"], "says nothing more");
+  });
+});
 
 describe("pairing", () => {
   test("pair/start returns a 6-char code from the unambiguous alphabet, a poll token and timing", async () => {

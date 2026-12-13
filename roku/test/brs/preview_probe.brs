@@ -1,4 +1,4 @@
-' Dumps the dashboard's node tree with absolute positions for scripts/preview.mjs, which draws
+' Dumps the views' node trees (dashboard, address screen, pairing) with absolute positions for scripts/preview.mjs, which draws
 ' it as a PNG (an approximation: browser fonts, not Roku's). One scenario at a time:
 '   == <scenario>
 '   R x y w h color
@@ -28,6 +28,25 @@ sub Main()
     Scenario("upkeep-accessories-only", dash)
     dash.data = ParseJson(Fixture("upkeepNone"))
     Scenario("upkeep-none", dash)
+
+    ' "Your SPOOLROOM address" (a build without --site), and pairing after it.
+    addr = CreateObject("roSGNode", "ServerAddressView")
+    addr.setFocus(true)
+    Scenario("address-start", addr)
+    for each ch in ["Lit_s", "Lit_p", "Lit_o", "Lit_o", "Lit_l", "Lit_r", "Lit_o", "Lit_o", "Lit_m", "Lit_.", "Lit_e", "Lit_x", "Lit_a", "Lit_m", "Lit_p", "Lit_l", "Lit_e", "Lit_.", "Lit_c", "Lit_o", "Lit_m", "down", "down", "down", "down", "right", "right"]
+        _brs_.triggerKeyEvent(ch, true)
+    end for
+    Scenario("address-typed", addr)
+    addr.status = { state: "checking", message: "Checking spoolroom.example.com..." }
+    Scenario("address-checking", addr)
+    addr.status = { state: "error", message: "That is the example address. Type your own SPOOLROOM address." }
+    Scenario("address-error", addr)
+    pairing = CreateObject("roSGNode", "PairingView")
+    pairing.serverLabel = "spoolroom.example.com"
+    pairing.canChangeServer = true
+    pairing.pairing = { code: "ACD479", expiresInSec: 600 }
+    pairing.status = "waiting"
+    Scenario("pairing-typed-address", pairing)
 end sub
 
 sub Scenario(name as string, node as object)

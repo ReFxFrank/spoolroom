@@ -11,6 +11,7 @@ import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { actorMemberId, askOwnerText, isOwnerActor } from "@/lib/auth/actor";
 import { getActiveMember, listMembers, listPendingInvites } from "@/lib/auth/household";
 import { listPasskeys } from "@/lib/auth/passkeys";
+import { lastOwnerRecovery, RECOVERY_NOTICE_MS } from "@/lib/auth/recovery";
 import { requireSession } from "@/lib/auth/session";
 import { AUTO_REFRESH_MARKER, getCatalogStatus, isCatalogRefreshRunning } from "@/lib/catalog/refresh";
 import type { CatalogSourceStatus } from "@/lib/catalog/types";
@@ -36,6 +37,8 @@ import { PasswordForm } from "./password-form";
 import { PeopleSettings } from "./people/people-settings";
 import { TvSettings } from "./people/tv-settings";
 import { RestoreForm } from "./restore-form";
+import { LoadSampleForm, RemoveSampleForm } from "@/components/sample-data/sample-data-forms";
+import { canLoadSampleData, sampleDataStatus } from "@/lib/sample-data/service";
 import { AlertSettings } from "./alerts/alert-settings";
 import { DryingSettings } from "./drying-settings";
 import { listFilamentTypes } from "@/lib/inventory/products";
@@ -84,12 +87,17 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
   const catalogs = getCatalogStatus(db);
   const catalogRefreshing = isCatalogRefreshRunning();
   const now = syncClock();
+  // A recovery (a link made on the server, /recover/<token>) is never silent: the owner sees when,
+  // for RECOVERY_NOTICE_MS afterwards.
+  const recovered = isOwner ? lastOwnerRecovery(db, { since: new Date(now - RECOVERY_NOTICE_MS) }) : null;
   const printerSync = getPrinterSyncStatus(db, { now });
   const labelPhotos = labelPhotoStatus(db, isLabelPhotoConfigured());
   const translations = translationStatus(db);
   const translateEnabled = getTranslateEnabled(db);
   const vapid = vapidStatus();
   const discord = getDiscordStatus(db);
+  const sampleLoaded = sampleDataStatus(db).loaded;
+  const canLoadSample = !sampleLoaded && canLoadSampleData(db);
 
   return (
     <div className="flex max-w-3xl flex-col gap-4 lg:gap-5">
@@ -250,6 +258,33 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
       </Section>
 
       {isOwner ? (
+        <Section
+          id="settings-sample"
+          title="Sample data"
+          description="A made-up household of spools, orders, printers and history, to try every screen before you add your own."
+        >
+          {sampleLoaded ? (
+            <div className="flex flex-col gap-3" data-testid="sample-settings-loaded">
+              <p className="text-sm text-fg-2">
+                Sample data is loaded. Removing it deletes exactly those rows and nothing you added. If something you added uses a sample
+                spool, product or place, SPOOLROOM tells you what and removes nothing.
+              </p>
+              <RemoveSampleForm />
+            </div>
+          ) : canLoadSample ? (
+            <div className="flex flex-col items-start gap-3" data-testid="sample-settings-offer">
+              <p className="text-sm text-fg-2">Available because nothing has been added yet. You can remove it again in one step.</p>
+              <LoadSampleForm />
+            </div>
+          ) : (
+            <p className="muted text-sm" data-testid="sample-settings-unavailable">
+              Sample data can only be loaded into an empty SPOOLROOM, so it never mixes with your own spools.
+            </p>
+          )}
+        </Section>
+      ) : null}
+
+      {isOwner ? (
         <Section id="settings-restore" title="Restore from backup">
           <RestoreForm />
         </Section>
@@ -268,6 +303,18 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
         title="Password"
         description={hasPassword ? "Your fallback when a passkey isn't handy." : "You sign in with passkeys only. Add a password as a fallback."}
       >
+        {recovered ? (
+          <p className="mb-4 flex gap-2 text-sm text-fg-2" data-testid="owner-recovered-notice">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+            <span>
+              Account recovered on {formatCatalogTime(recovered.usedAt.getTime())} with a link made on the server
+              {recovered.passkeysRemoved > 0
+                ? `; ${recovered.passkeysRemoved === 1 ? "1 passkey was" : `${recovered.passkeysRemoved} passkeys were`} removed`
+                : ""}
+              . Alert notifications were turned off on every device then: turn them on again in Settings › Alerts on each one you use. If that wasn&apos;t you, someone has access to the server: change this password and check who can sign in to it.
+            </span>
+          </p>
+        ) : null}
         <PasswordForm hasPassword={hasPassword} loginName={member?.loginName ?? "spoolroom"} />
       </Section>
 

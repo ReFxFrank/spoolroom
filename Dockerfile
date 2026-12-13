@@ -85,6 +85,8 @@ COPY --from=build /app/public ./public
 COPY --from=build /app/drizzle ./drizzle
 # Used by ops/server/backup.sh via `docker compose exec`.
 COPY --from=build /app/ops/docker/sqlite-backup.mjs ./ops/sqlite-backup.mjs
+# Owner account recovery link, run by hand on the server (ops/server/recover-owner.sh, docs/self-hosting.md).
+COPY --from=build /app/ops/docker/recover-owner.mjs ./ops/recover-owner.mjs
 # Next's runtime cache (image optimizer, fetch cache) is the only writable path under /app.
 # Compose mounts a tmpfs over it because the root filesystem is read-only there.
 RUN mkdir -p .next/cache && chown ${APP_UID}:${APP_GID} .next/cache

@@ -6,6 +6,25 @@ All notable changes to SPOOLROOM are listed here, newest first. The format follo
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
+### Added
+
+- Sample data: on a fresh install, **Load sample data** fills every screen with a made-up
+  household (fictional brands, spools, purchases, usage history, staples, hotends, maintenance and
+  drying) so you can try SPOOLROOM before entering your own. **Remove sample data** takes out
+  exactly those rows and never anything you added. Alerts from sample data are never sent to
+  phones or Discord.
+- Owner account recovery: if the owner loses every passkey and the password, a command run on the
+  server prints a one-time link (valid 30 minutes) to set a new password. Using it signs out every
+  owner session, forgets remembered devices and turns off the owner's phone notifications, and
+  Settings shows that a recovery happened. See [Self-hosting](docs/self-hosting.md).
+- Roku: one channel zip now works with any server. On first start the TV asks for your SPOOLROOM
+  address, checks it and then pairs; Options (*) can change it later. Building with `--site` still
+  bakes an address in.
+- Prebuilt Docker images for linux/amd64 and linux/arm64 on every release, so setup is download
+  and start.
+
 ## [0.1.0] - 2026-12-13
 
 First public release.

@@ -7,9 +7,11 @@
 '   F <label text drawn with the bundled CJK font>
 '   C <rectangle color>
 '   P <poster uri>
+'   S <the address view's submit field>
 ' This proves the view code runs end to end on real data; it says nothing about
 ' pixels, fonts or performance on a Roku. ChoiceDialog (LabelList) and MainScene
-' (Task, focus, keys) are not covered: the interpreter lacks those nodes.
+' (Task, focus, keys) are not covered: the interpreter lacks those nodes. The address
+' screen gets real remote keys through the interpreter's _brs_.triggerKeyEvent.
 
 sub Main()
     data = ParseJson(Fixture("base"))
@@ -67,20 +69,69 @@ sub Main()
     Scenario("dashboard-old-server", dash)
 
     pairing = CreateObject("roSGNode", "PairingView")
-    pairing.serverLabel = "spoolroom.my.test"
+    pairing.serverLabel = "spoolroom.example.com"
     Scenario("pairing-getting-code", pairing)
     pairing.pairing = { code: "ACD479", expiresInSec: 600 }
     pairing.status = "waiting"
     Scenario("pairing-code", pairing)
     pairing.status = "Can't reach SPOOLROOM (timed out). Trying again in 10 s."
     Scenario("pairing-trouble", pairing)
+    ' An address typed on the TV: the hint offers * to change it; a baked-in one doesn't.
+    pairing.canChangeServer = true
+    Scenario("pairing-typed-address", pairing)
+    pairing.canChangeServer = false
+    pairing.serverLabel = ""
+    Scenario("pairing-no-server", pairing)
+
+    ' "Your SPOOLROOM address": typed with remote keys (arrows + OK, Replay, Play, Lit_ keys).
+    addr = CreateObject("roSGNode", "ServerAddressView")
+    addr.setFocus(true)
+    Scenario("address-start", addr)
+    ' Down from "a" is "n"; five to the right is "s".
+    Keys(["down", "right", "right", "right", "right", "right", "OK"])
+    Lit("pool.my-house.nex")
+    Keys(["replay"])
+    Lit("t")
+    Scenario("address-typed", addr)
+    ' Down three rows from "s" lands on Clear (nearest key), Right is Connect.
+    Keys(["down", "down", "down", "right", "OK"])
+    Scenario("address-submitted", addr)
+    addr.status = { state: "checking", message: "Checking spool.my-house.net..." }
+    addr.submit = ""
+    Keys(["play"])
+    Scenario("address-checking", addr)
+    addr.status = { state: "error", message: "spool.my-house.net answers, but it isn't a SPOOLROOM server (or its SPOOLROOM is too old for TVs)." }
+    Scenario("address-error", addr)
+    ' Change server address: the old address comes back to edit; the http:// key swaps the scheme.
+    addr.status = { state: "idle", message: "", prefill: "https://spool.my-house.net" }
+    Scenario("address-prefilled", addr)
+    Keys(["up", "left", "left", "OK"])
+    Scenario("address-http", addr)
+    Keys(["down", "OK"])
+    Scenario("address-cleared", addr)
+    Lit("a-very-long-name-for-a-spoolroom-server.in-a-long-subdomain.of-my-house.dyn-dns.net")
+    Scenario("address-long", addr)
 
     ' ChoiceDialog is not built here: the interpreter has no LabelList node.
 end sub
 
 sub Scenario(name as string, node as object)
     print "== " + name
+    if node.subtype() = "ServerAddressView" then print "S " + node.submit
     Dump(node)
+end sub
+
+sub Keys(keys as object)
+    for each key in keys
+        _brs_.triggerKeyEvent(key, true)
+        _brs_.triggerKeyEvent(key, false)
+    end for
+end sub
+
+sub Lit(text as string)
+    for i = 1 to Len(text)
+        _brs_.triggerKeyEvent("Lit_" + Mid(text, i, 1), true)
+    end for
 end sub
 
 sub Dump(node as object)

@@ -112,11 +112,12 @@ export const loginAttempts = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     ip: text("ip").notNull(),
     /**
-     * Which door was knocked on: password login, passkey login, the setup token, an invite link, or
-     * a wrong TV pairing code typed in Settings › People › TVs ("tv_pair", src/lib/tv/pairing.ts).
+     * Which door was knocked on: password login, passkey login, the setup token, an invite link,
+     * a wrong TV pairing code typed in Settings › People › TVs ("tv_pair", src/lib/tv/pairing.ts),
+     * or an owner recovery link ("recover", src/lib/auth/recovery.ts).
      * TypeScript-only enum: the column has no CHECK, so a new kind needs no migration.
      */
-    kind: text("kind", { enum: ["password", "passkey", "setup", "join", "tv_pair"] }).notNull(),
+    kind: text("kind", { enum: ["password", "passkey", "setup", "join", "tv_pair", "recover"] }).notNull(),
     at: integer("at", { mode: "timestamp_ms" }).notNull(),
     success: integer("success", { mode: "boolean" }).notNull(),
     /**
@@ -200,6 +201,38 @@ export const householdInvites = sqliteTable(
   ],
 );
 
+/**
+ * Owner account recovery links (`/recover/<token>`). Made ONLY by a command run on the server
+ * (`node /app/ops/recover-owner.mjs` inside the app container, ops/docker/recover-owner.mjs), never
+ * by the app and never by email: whoever can run it already holds the database. Only the SHA-256 of
+ * the 32-byte token is stored; the raw link is printed once to that terminal. Usable once, for 30
+ * minutes; making a new link revokes the older unused ones. A used row stays as the record behind
+ * "Account recovered on <date>" in Settings. Not in the JSON backup (BACKUP_TABLES is an explicit
+ * list), like every auth table. Migration: CREATE TABLE / CREATE INDEX only.
+ */
+export const ownerRecoveries = sqliteTable(
+  "owner_recoveries",
+  {
+    id: integer("id").primaryKey(),
+    /** SHA-256 hex of the link token. The raw token is never stored. */
+    tokenHash: text("token_hash").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    /** The owner set a new password through it (it can't be used again). */
+    usedAt: integer("used_at", { mode: "timestamp_ms" }),
+    /** A newer link was made, the link was cancelled on the server, or another link was used. */
+    revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+    /** How many of the owner's passkeys the recovery removed (null until used). */
+    passkeysRemoved: integer("passkeys_removed"),
+  },
+  (t) => [
+    uniqueIndex("owner_recoveries_token_hash_uq").on(t.tokenHash),
+    index("owner_recoveries_used_at_idx").on(t.usedAt),
+    check("owner_recoveries_token_hash_chk", sql`length("token_hash") = 64 and "token_hash" not glob '*[^0-9a-f]*'`),
+    check("owner_recoveries_expiry_chk", sql`"expires_at" > "created_at"`),
+  ],
+);
+
 export type Owner = typeof owner.$inferSelect;
 export type WebauthnCredential = typeof webauthnCredentials.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
@@ -209,3 +242,4 @@ export type LoginAttempt = typeof loginAttempts.$inferSelect;
 export type AttemptKind = LoginAttempt["kind"];
 export type HouseholdMember = typeof householdMembers.$inferSelect;
 export type HouseholdInvite = typeof householdInvites.$inferSelect;
+export type OwnerRecovery = typeof ownerRecoveries.$inferSelect;

@@ -3,20 +3,27 @@
   ApiTask: the channel's only network and registry code, run as a long-lived
   Task ("continuous server" pattern from Roku's Task docs). It owns the TV
   token: the token is read from and written to the registry here and never
-  leaves this thread, so no view can display or log it.
+  leaves this thread, so no view can display or log it. It also owns the
+  server address (baked into the manifest, or typed on the TV and saved).
 
-  Inputs:  command ("refresh" | "unpair")
-  Outputs: mode, pairing, pairingStatus, dashboard, net, serverLabel
+  Inputs:  command ("refresh" | "unpair" | "changeServer"), serverInput (a typed address)
+  Outputs: mode ("address" | "pairing" | "dashboard"), addressStatus, pairing,
+           pairingStatus, dashboard, net, serverLabel, serverFixed
 -->
 <component name="ApiTask" extends="Task">
     <interface>
         <field id="command" type="string" alwaysNotify="true" />
+        <field id="serverInput" type="string" alwaysNotify="true" />
         <field id="mode" type="string" value="starting" />
+        <!-- { state: "idle" | "checking" | "error" | "ok", message, prefill? } for the address screen. -->
+        <field id="addressStatus" type="assocarray" alwaysNotify="true" />
         <field id="pairing" type="assocarray" alwaysNotify="true" />
         <field id="pairingStatus" type="string" alwaysNotify="true" />
         <field id="dashboard" type="assocarray" alwaysNotify="true" />
         <field id="net" type="assocarray" alwaysNotify="true" />
         <field id="serverLabel" type="string" />
+        <!-- True when the build baked the server in (no "Change server address"). -->
+        <field id="serverFixed" type="boolean" value="false" />
     </interface>
     <script type="text/brightscript" uri="pkg:/components/common/values.brs" />
     <script type="text/brightscript" uri="pkg:/components/ApiTask.brs" />

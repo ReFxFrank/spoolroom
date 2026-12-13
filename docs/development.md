@@ -154,7 +154,8 @@ signing in.
 ```bash
 cd roku
 npm ci
-npm run build -- --site https://spoolroom.example.com   # writes out/spoolroom-roku.zip
+npm run build     # writes out/spoolroom-roku.zip; the TV asks for its SPOOLROOM address on first start
+npm run build -- --site https://spoolroom.example.com   # or bake the address in (no address screen)
 npm test
 npm run mock      # a mock TV API for development
 ```

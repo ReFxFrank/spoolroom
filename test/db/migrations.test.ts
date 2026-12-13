@@ -100,6 +100,8 @@ const EXPECTED_TABLES = [
   "staple_groups",
   // English titles for print names in other scripts (0015)
   "name_translations",
+  // Owner account recovery links made on the server (0016)
+  "owner_recoveries",
 ];
 
 const tmpDirs: string[] = [];
@@ -1489,6 +1491,81 @@ describe("upgrading an any-brand-staples database to name translations (0015)", 
       expect(calls).toHaveLength(1);
       expect(loadEnglishNames(db).get("厨房手机支架")).toBe("Kitchen Phone Stand");
       expect(JSON.stringify(exportBackup(db))).not.toContain("name_translations");
+    } finally {
+      upgraded.sqlite.close();
+    }
+  });
+});
+
+// 0015 -> owner account recovery (0016): one new table (owner_recoveries) and its two indexes,
+// nothing else. Every old row stays as it was; on the upgraded data a link made by the server
+// command recovers the owner (old owner sessions and known devices gone, a member's session kept)
+// and the table is not in the JSON backup.
+describe("upgrading a name-translations database to owner recovery (0016)", () => {
+  it("keeps every row, adds only owner_recoveries, and a server-made link recovers the owner", async () => {
+    const ownerSession = generateToken(32);
+    const memberSession = generateToken(32);
+    const ownerDevice = generateToken(32);
+    const now = Date.now();
+    const live = freshFileDb();
+    runMigrations(live.db, migrationsUpTo("0015_boring_night_nurse"));
+    const s = live.sqlite;
+    s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
+    s.prepare("insert into household_members (id, display_name, login_name, webauthn_user_id, created_at) values (3, 'Alex', 'alex', 'alex-handle', ?)").run(now);
+    s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
+    s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at, member_id) values (?, ?, ?, ?, 3)").run(hashToken(memberSession), now, now + 1e9, now);
+    s.prepare("insert into known_devices (id, created_at, last_seen_at, expires_at) values (?, ?, ?, ?)").run(hashToken(ownerDevice), now, now, now + 1e9);
+    seedTvDashboard(live.db, { now, withP2S: true });
+
+    const userTables = (sqlite: typeof s) =>
+      sqlite
+        .prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '__drizzle%' order by name")
+        .all()
+        .map((r) => (r as { name: string }).name);
+    const dump = (sqlite: typeof s, tables: string[]) =>
+      Object.fromEntries(tables.map((table) => [table, sqlite.prepare(`select * from "${table}" order by rowid`).all()]));
+    const objects = (sqlite: typeof s) =>
+      sqlite.prepare("select type, name, sql from sqlite_master where name not like 'sqlite_%' order by type, name").all() as { type: string; name: string; sql: string | null }[];
+    const oldTables = userTables(s);
+    const before = dump(s, oldTables);
+    const oldObjects = objects(s);
+    live.sqlite.close();
+
+    const copyDir = fs.mkdtempSync(path.join(os.tmpdir(), "spoolroom-mig-copy-"));
+    tmpDirs.push(copyDir);
+    const copy = path.join(copyDir, "spoolroom.db");
+    fs.copyFileSync(live.sqlite.name, copy);
+    const upgraded = openDatabase(copy);
+    try {
+      // Pinned to 0016 so later migrations don't change what this proves.
+      const UP_TO_0016 = migrationsUpTo("0016_yummy_the_phantom");
+      runMigrations(upgraded.db, UP_TO_0016);
+      const u = upgraded.sqlite;
+      expect(dump(u, oldTables)).toEqual(before);
+      const newObjects = objects(u);
+      for (const o of oldObjects) expect(newObjects, o.name).toContainEqual(o);
+      const added = newObjects.filter((o) => !oldObjects.some((x) => x.name === o.name)).map((o) => `${o.type} ${o.name}`);
+      expect(added.sort()).toEqual(["index owner_recoveries_token_hash_uq", "index owner_recoveries_used_at_idx", "table owner_recoveries"]);
+      expect(u.pragma("foreign_key_check")).toEqual([]);
+      expect(u.pragma("integrity_check", { simple: true })).toBe("ok");
+      const everything = dump(u, userTables(u));
+      runMigrations(upgraded.db, UP_TO_0016);
+      expect(dump(u, userTables(u))).toEqual(everything);
+
+      runMigrations(upgraded.db, MIGRATIONS);
+      const db = upgraded.db;
+      expect(validateSessionToken(db, ownerSession)?.actor).toEqual({ kind: "owner" });
+      const { issueOwnerRecovery } = await import("../../ops/docker/recover-owner.mjs");
+      const { completeOwnerRecovery } = await import("@/lib/auth/recovery");
+      const { token } = issueOwnerRecovery(u);
+      const newHash = await hashPassword("a recovered owner password");
+      expect(completeOwnerRecovery(db, { token, passwordHash: newHash, removePasskeys: false })).toEqual({ ok: true, passkeysRemoved: 0 });
+      expect(validateSessionToken(db, ownerSession)).toBeNull();
+      expect(validateSessionToken(db, memberSession)?.actor).toMatchObject({ kind: "member", memberId: 3 });
+      expect(isKnownDeviceTokenFor(db, ownerDevice, null)).toBe(false);
+      const stored = u.prepare("select password_hash from owner").get() as { password_hash: string };
+      expect(await verifyPassword(stored.password_hash, "a recovered owner password")).toBe(true);
+      expect(JSON.stringify(exportBackup(db))).not.toContain("owner_recoveries");
     } finally {
       upgraded.sqlite.close();
     }

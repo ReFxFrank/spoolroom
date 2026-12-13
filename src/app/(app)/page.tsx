@@ -16,6 +16,10 @@ import { Pill } from "@/components/ui/status-pill";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { attributionName, attributionNames, type AttributionNames } from "@/lib/auth/household";
 import { requireSession } from "@/lib/auth/session";
+import { askOwnerText, isOwnerActor } from "@/lib/auth/actor";
+import { canLoadSampleData, sampleDataStatus } from "@/lib/sample-data/service";
+import { LoadSampleForm } from "@/components/sample-data/sample-data-forms";
+import { SampleBanner } from "@/components/sample-data/sample-banner";
 import { SpoolCardBody } from "@/components/spool-card";
 import { productPictures } from "@/lib/pictures/service";
 import type { PictureRef } from "@/lib/pictures/types";
@@ -53,12 +57,17 @@ async function HomeData() {
   const summary = homeSummary(db);
   const printers = homePrinters(db, bannerViewer(session.actor, getOwnerDisplayName(db)));
   const upkeep = homeUpkeep(db);
-  if (summary.totalSpools === 0) return <FirstRun printers={printers} upkeep={upkeep} />;
+  const isOwner = isOwnerActor(session.actor);
+  if (summary.totalSpools === 0) {
+    return <FirstRun printers={printers} upkeep={upkeep} offerSample={isOwner && canLoadSampleData(db)} />;
+  }
+  const sample = sampleDataStatus(db).loaded ? { isOwner, askOwner: askOwnerText(getOwnerDisplayName(db), "remove it in Settings") } : null;
   const now = dryingClock();
   const dryingCtx = dryingCardContext(db, now);
   const drying: HomeDrying = { running: listRunningSessions(db), needs: needsDrying(db, now).length, now };
   return (
     <Dashboard
+      sample={sample}
       upkeep={upkeep}
       drying={drying}
       dryingCtx={dryingCtx}
@@ -100,7 +109,7 @@ function homeUpkeep(db: ReturnType<typeof getDb>): HomeUpkeep {
 
 type ProductPictureMap = ReadonlyMap<number, PictureRef>;
 
-function FirstRun({ printers, upkeep }: { printers: HomePrinters; upkeep: HomeUpkeep }) {
+function FirstRun({ printers, upkeep, offerSample }: { printers: HomePrinters; upkeep: HomeUpkeep; offerSample: boolean }) {
   return (
     <>
       {/* No header actions while empty: the card below holds the next steps. */}
@@ -135,6 +144,14 @@ function FirstRun({ printers, upkeep }: { printers: HomePrinters; upkeep: HomeUp
               </>
             }
           />
+          {offerSample ? (
+            <div className="flex flex-col items-center gap-2 border-t border-line px-4 py-5 text-center" data-testid="sample-offer">
+              <p className="muted max-w-sm text-sm leading-relaxed">
+                Just looking around? Load a made-up household of spools, orders, printers and history to see every screen working. One tap removes it again.
+              </p>
+              <LoadSampleForm />
+            </div>
+          ) : null}
         </Card>
 
         <div className="flex flex-col gap-4">
@@ -160,6 +177,7 @@ const TILES: { status: SpoolStatus; label: string; hint: string }[] = [
 ];
 
 function Dashboard({
+  sample,
   upkeep,
   drying,
   dryingCtx,
@@ -169,6 +187,7 @@ function Dashboard({
   printers,
   pictures,
 }: {
+  sample: { isOwner: boolean; askOwner: string } | null;
   upkeep: HomeUpkeep;
   drying: HomeDrying;
   dryingCtx: DryingFlagContext;
@@ -189,6 +208,8 @@ function Dashboard({
           </Link>
         }
       />
+
+      {sample ? <SampleBanner isOwner={sample.isOwner} askOwner={sample.askOwner} /> : null}
 
       <ul aria-label="Spool counts" className="mb-4 grid grid-cols-2 gap-3 lg:mb-5 lg:grid-cols-4">
         {TILES.map((tile) => (

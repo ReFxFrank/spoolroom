@@ -24,6 +24,7 @@ const pollRoute = await import("@/app/api/tv/pair/poll/route");
 const dashboardRoute = await import("@/app/api/tv/dashboard/route");
 const unpairRoute = await import("@/app/api/tv/unpair/route");
 const pictureRoute = await import("@/app/api/tv/pictures/[key]/route");
+const helloRoute = await import("@/app/api/tv/hello/route");
 const { seedTvDashboard, seedTvPicture } = await import("../../../../test/tv/dashboard-seed");
 const { productPictures } = await import("@/lib/pictures/service");
 const { createProduct } = await import("@/lib/inventory/products");
@@ -394,6 +395,29 @@ describe("GET /api/tv/pictures/<key>", () => {
   });
 });
 
+describe("GET /api/tv/hello", () => {
+  it("200 { app, tvApi } with no token, no Origin and no database; no-store", async () => {
+    state.db = undefined as unknown as Db; // never touches SQLite
+    const r = await read(await helloRoute.GET(tvRequest("/api/tv/hello", { method: "GET" })));
+    state.db = t.db;
+    expect(r.status).toBe(200);
+    expect(r.json).toEqual({ app: "spoolroom", tvApi: 1 });
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    expect(r.headers.get("content-type")).toMatch(/^application\/json/);
+  });
+
+  it("rate limited per IP: 429 with Retry-After past the limit, other addresses unaffected", async () => {
+    const ip = "198.51.100.77";
+    for (let i = 0; i < TV_RATE_LIMITS.hello.max; i++) {
+      expect((await helloRoute.GET(tvRequest("/api/tv/hello", { method: "GET", ip }))).status).toBe(200);
+    }
+    const refused = await read(await helloRoute.GET(tvRequest("/api/tv/hello", { method: "GET", ip })));
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect((await helloRoute.GET(tvRequest("/api/tv/hello", { method: "GET", ip: "192.0.2.9" }))).status).toBe(200);
+  });
+});
+
 describe("POST /api/tv/unpair", () => {
   it("204, then the token gets 401; repeating is still 204; no token is 401", async () => {
     const token = await pairTv();
@@ -423,9 +447,10 @@ function walk(dir: string): string[] {
 describe("static: the TV API never reads cookies or sessions, never checks Origin, never logs tokens", () => {
   const files = [...walk(path.join(SRC, "app", "api", "tv")), ...walk(path.join(SRC, "lib", "tv"))];
 
-  it("finds the five routes", () => {
+  it("finds the six routes", () => {
     expect(files.filter((f) => f.endsWith("route.ts")).map((f) => path.relative(SRC, f).replaceAll("\\", "/")).sort()).toEqual([
       "app/api/tv/dashboard/route.ts",
+      "app/api/tv/hello/route.ts",
       "app/api/tv/pair/poll/route.ts",
       "app/api/tv/pair/start/route.ts",
       "app/api/tv/pictures/[key]/route.ts",

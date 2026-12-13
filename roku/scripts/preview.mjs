@@ -92,8 +92,8 @@ function html(items, fontUrl) {
       ];
       if (Number(w) > 0) style.push(`width:${w}px`);
       if (wrap === "1") style.push(`display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${maxLines};overflow:hidden;white-space:normal`);
-      else if (Number(w) > 0) style.push("white-space:nowrap;overflow:hidden;text-overflow:ellipsis");
-      else style.push("white-space:nowrap");
+      else if (Number(w) > 0) style.push("white-space:pre;overflow:hidden;text-overflow:ellipsis");
+      else style.push("white-space:pre");
       parts.push(`<div style="${style.join(";")}">${esc(text)}</div>`);
     }
   }

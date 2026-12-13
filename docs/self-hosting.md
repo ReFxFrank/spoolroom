@@ -198,6 +198,7 @@ computer over SSH. It is what the project itself runs in production:
 | `ops/deploy.sh <alias> restart` | Re-create the containers after editing the server `.env` |
 | `ops/deploy.sh <alias> backup` | A backup now |
 | `ops/deploy.sh <alias> restore <file>` | Restore a backup from `/srv/spoolroom/backups` |
+| `ops/deploy.sh <alias> recover-owner` | A one-time owner recovery link ([Locked out](#troubleshooting)); `--cancel` revokes it |
 
 Setup, step by step:
 
@@ -268,6 +269,29 @@ not `127.0.0.1`). Changing the domain later means adding new passkeys; sign in w
 
 **The image build runs out of memory.** Add swap (2 GB is enough) or build on a bigger machine.
 
-**Locked out.** There is no reset-by-email, on purpose. Add a passkey on at least two devices (say,
-your phone and your computer) and keep the password in a password manager, so losing one device
-never locks you out. A household member who is locked out: the owner removes them in **Settings › People** and sends a new invite.
+**Locked out.** There is no reset-by-email, on purpose: getting back into the owner account takes
+shell access to the server. If you lost every passkey and the password, make a one-time recovery
+link on the server, in the folder with `docker-compose.yml`:
+
+```bash
+docker compose exec app node /app/ops/recover-owner.mjs
+```
+
+(With the [dedicated server setup](#dedicated-server-deployed-from-your-pc), from your PC:
+`ops/deploy.sh my-spoolroom recover-owner`, which runs
+`sudo -u spoolroom bash /srv/spoolroom/current/ops/server/recover-owner.sh` on the server.)
+
+It prints a link like `https://spoolroom.example.com/recover/<token>` once, to your terminal only.
+The link works once and for 30 minutes, and making a new one cancels the older one. Open it in your
+browser, choose a new password (and leave "Also remove the owner's passkeys" ticked if a device was
+lost), then add a passkey on the next screen. Every other owner sign-in is signed out, the
+owner's remembered devices are forgotten and alert notifications are turned off on all of the
+owner's devices, so a lost phone stops getting them (turn them on again in **Settings › Alerts** on
+each device you use); household members stay signed in and keep their notifications. **Settings › Password**
+says when the account was recovered, so a recovery is never silent. Treat the link like a password:
+don't paste it into chat or email. Made one you don't need? `docker compose exec app node
+/app/ops/recover-owner.mjs --cancel`.
+
+To avoid needing this: add a passkey on at least two devices (say, your phone and your computer)
+and keep the password in a password manager. A household member who is locked out: the owner
+removes them in **Settings › People** and sends a new invite.

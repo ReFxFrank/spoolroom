@@ -183,7 +183,10 @@ existing dates display.
 
 ## TV pairing
 
-The Roku channel uses a device-code flow ([TV API](tv-api.md)): the TV shows a short code, the owner
+One channel zip works for every server: on first start the TV asks for its SPOOLROOM address and
+checks it with the public `GET /api/tv/hello` (it only answers that this is SPOOLROOM) before it
+saves it; a build can also bake the address in. The Roku channel then uses a device-code flow
+([TV API](tv-api.md)): the TV shows a short code, the owner
 approves it in Settings, and the TV receives a view-only token. Only SHA-256 hashes of tokens are
 stored, wrong codes are throttled, and requests are rate limited per address, per network and per TV.
 TV routes never read cookies or sessions; revoking a TV takes effect on its next refresh.
@@ -199,6 +202,10 @@ and colors are never the only signal.
 - **Accounts:** one owner and invited household members. Passkeys (WebAuthn) first, argon2id
   passwords as fallback, throttled per account and per address, sessions stored in the database
   and revocable. `/setup` needs the one-time `SETUP_TOKEN` and only works until an owner exists.
+- **Owner recovery:** no email reset. A command run on the server (`ops/recover-owner.mjs` in the
+  app container) prints a one-time `/recover/<token>` link, valid 30 minutes; only its SHA-256 is
+  stored. Using it sets a new owner password and signs every other owner session out, and Settings
+  shows when it happened. Anyone who can run it already has the server, so it adds no new way in.
 - **Authorization:** every data read and write checks the session on the server; owner-only actions
   check the owner role, and a test lists every one of them. The request proxy is only a first gate.
 - **Requests:** state-changing routes check `Origin` against `APP_URL`; uploads are size-capped.

@@ -100,7 +100,9 @@ come, see [Troubleshooting](self-hosting.md#troubleshooting).
    ```
 
 You are the **owner**: the only one who can change admin settings (people, the Bambu connection,
-alerts, backups and restore).
+alerts, backups and restore). Add a passkey on a second device too. There is no password reset by
+email: if you ever lose every passkey and the password, recovery takes a command on the server
+([Self-hosting › Troubleshooting](self-hosting.md#troubleshooting), "Locked out").
 
 ## 5. Install it on your phone
 
@@ -123,7 +125,7 @@ Everything else works without these. Each one says "Not configured" in Settings 
 | **Label photos, order import, print name translation** (Claude) | Needs **your own** Anthropic API key (usage is billed to you) and a server that can reach Anthropic's API. Create a key at [console.anthropic.com](https://console.anthropic.com), put it in `.env` as `ANTHROPIC_API_KEY=...`, run `docker compose up -d`. Set your monthly spending cap in **Settings › Label photos** (default $50). Without a key these three stay off. |
 | **Phone notifications** | Already has its keys. On each phone, open **Settings › Alerts** and turn notifications on. On iPhone this works in the installed app (step 5). |
 | **Discord alerts** | Paste a Discord channel webhook URL in **Settings › Alerts**. |
-| **TV dashboard** | A Roku channel you build and install yourself: see [roku/README.md](../roku/README.md). |
+| **TV dashboard** | A Roku channel you build once and install yourself; on first start the TV asks for your SPOOLROOM address: see [roku/README.md](../roku/README.md). |
 
 ## 7. Invite your household
 
@@ -150,6 +152,11 @@ and without `pull`.)
 
 Then open `http://localhost:3000/setup` (use `localhost`, not `127.0.0.1`, or passkeys won't work).
 The phone app and phone notifications need a real domain with HTTPS.
+
+On a brand-new install, **Home** offers **Load sample data**: a made-up household of about 40
+spools, orders, printers and six months of history, so you can look at every screen before you add
+your own. One tap on **Remove sample data** takes it out again (see
+[Sample data](user-guide.md#sample-data)).
 
 To move to a real server later, download a backup in **Settings** and restore it on the new install
 ([Backups](self-hosting.md#backups)).

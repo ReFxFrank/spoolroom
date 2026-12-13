@@ -18,6 +18,17 @@ const BASE_HEADERS = {
 
 const JSON_HEADERS = { ...BASE_HEADERS, "Content-Type": "application/json; charset=utf-8" } as const;
 
+/**
+ * The TV API's version in `GET /api/tv/hello`. Raise it only for a change an older channel can't
+ * read (a removed or renamed field); new optional fields keep it.
+ */
+export const TV_API_VERSION = 1;
+
+/** The body of `GET /api/tv/hello`: "this is SPOOLROOM", and nothing more. */
+export function tvHello(): { app: "spoolroom"; tvApi: number } {
+  return { app: "spoolroom", tvApi: TV_API_VERSION };
+}
+
 export function tvJson(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, ...extra } });
 }

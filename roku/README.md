@@ -57,13 +57,17 @@ You need Node.js 20 or newer. In a terminal, from the SPOOLROOM folder:
 ```bash
 cd roku
 npm ci
-npm run build -- --site https://spoolroom.example.com
+npm run build
 ```
 
-Use your own SPOOLROOM address (the `APP_URL` in your `.env`); the channel talks only to
-that server. Without `--site` the build stops and asks for it. This checks the code
-(zero errors, zero warnings) and writes
-**`roku/out/spoolroom-roku.zip`**.
+This checks the code (zero errors, zero warnings) and writes
+**`roku/out/spoolroom-roku.zip`**. The zip works with any SPOOLROOM server: on first start the
+TV asks for your address (step 4).
+
+**Optional: bake your address in.** `npm run build -- --site https://spoolroom.example.com`
+(your own address, the `APP_URL` in your `.env`) makes a zip that talks only to that server
+and skips the address screen; it can't be pointed elsewhere from the TV. The build refuses the
+placeholder addresses (`example.com`, `.test` names) for `--site`.
 
 ### 3. Upload it to the Roku
 
@@ -74,12 +78,30 @@ that server. Without `--site` the build stops and asks for it. This checks the c
 4. Click **Upload**, pick `roku/out/spoolroom-roku.zip`, then click
    **Install** (the button may read **Install with zip** or **Replace**,
    depending on the Roku's software).
-5. SPOOLROOM starts on the TV and shows a pairing code.
+5. SPOOLROOM starts on the TV and asks for your SPOOLROOM address (or, with an address baked
+   in, shows a pairing code right away).
 
 Only one sideloaded channel can be installed at a time; installing another
 one replaces SPOOLROOM.
 
-### 4. Pair the TV
+### 4. Type your SPOOLROOM address
+
+1. The TV shows **Your SPOOLROOM address** with `https://` already filled in and an on-screen
+   keyboard.
+2. Type the address you open SPOOLROOM at on your phone, like `spoolroom.example.com`: move
+   with the arrows, press **OK** on a key. The **.com**, **.net** and **.org** keys save
+   presses; **Replay** (or the **Delete** key) removes the last character, **Clear** starts
+   over.
+3. Choose **Connect** (or press **Play**). The TV checks that the address answers as
+   SPOOLROOM (`/api/tv/hello`) and then shows a pairing code. If it can't, it says why ("Can't
+   reach ...", "answers, but it isn't a SPOOLROOM server") and you can fix the address.
+
+Only `https://` addresses are accepted, just the address (no `/page` after it). Plain
+`http://` works only for a server on your home network (`192.168.x`, `10.x`, `172.16-31.x`,
+`localhost`), for testing. The TV remembers the address; it never needs it again unless you
+change it.
+
+### 5. Pair the TV
 
 1. The TV shows a 6-character code, like `ACD 479`, and a countdown.
 2. On your phone, open SPOOLROOM › **Settings › People › TVs** and type the
@@ -104,7 +126,7 @@ never sees your password or passkey.
 | --- | --- |
 | **OK** | Switch between the compact view (two printers side by side, maintenance and low stock) and the detailed view (one printer, bigger tiles, spool codes, brand, weighed / estimated) |
 | **Left / Right** | Previous / next printer when they don't all fit (detailed view, or 3+ printers) |
-| **\*** (Options) | Refresh now, or **Unpair this TV** |
+| **\*** (Options) | Refresh now, **Unpair this TV**, or **Change server address** (only when the address was typed on the TV; it unpairs and asks for the address again) |
 | **Replay** | Refresh now |
 | **Back** | Asks before leaving the channel |
 
@@ -121,16 +143,21 @@ that is up to the TV, not the channel.
 TV goes back to the pairing screen on its next refresh. From the TV itself:
 **\*** › Unpair this TV.
 
+**Move it to another SPOOLROOM server** (or fix a typo in the address): **\*** › Change server
+address, on the dashboard or the pairing screen. The pairing screen shows the address it talks to
+in small print at the bottom left.
+
 ## Update it
 
-1. Get the new code (`git pull`), then `cd roku`, `npm ci`,
-   `npm run build -- --site https://<your SPOOLROOM address>`.
+1. Get the new code (`git pull`), then `cd roku`, `npm ci`, `npm run build` (add
+   `-- --site https://<your SPOOLROOM address>` if you bake your address in).
 2. Open `http://<the Roku's IP>`, sign in as `rokudev`, **Upload** the new
    `out/spoolroom-roku.zip` and click **Replace** (or **Install**).
 
-The TV may ask to be paired again after an update; if so, enter the new code
-as in step 4. (The Roku normally keeps a channel's saved data, but this has
-not been checked for sideloaded updates yet.)
+The TV may ask for the address or to be paired again after an update; if so, do
+steps 4 and 5 again. (The Roku normally keeps a channel's saved data, but this has
+not been checked for sideloaded updates yet.) The pairing is kept per address, so a
+TV given the same address it was paired with goes straight back to the dashboard.
 
 The zip is about 2.2 MB since 2026-12-12: it carries a font for Chinese,
 Japanese and Korean print names (see "Fonts" below). The upload works the same
@@ -150,19 +177,22 @@ way.
 ```bash
 cd roku
 npm ci
-npm run build     # bsc compile + bslint, zero errors/warnings, then out/spoolroom-roku.zip (checked: manifest, source, components, images, fonts only)
+npm run build     # bsc compile + bslint, zero errors/warnings, then out/spoolroom-roku.zip (checked: manifest, source, components, images, fonts only); the TV asks for the address
+npm run build -- --site https://spoolroom.example.com   # the same with the address baked in
 npm test          # contract tests against the mock + BrightScript tests in an off-device interpreter
 npm run mock      # mock SPOOLROOM TV API on http://0.0.0.0:8787 (fictional data, auto-approves pairing)
 npm run images    # regenerate the channel posters, splash and mark (src/images)
 npm run font      # rebuild src/fonts/SpoolroomCJK-Regular.otf (downloads Noto Sans CJK once, pinned by SHA-256)
-npm run preview   # after a build: draws the dashboard off-device to out/preview-*.png (needs the repo root's pnpm install and Chrome)
+npm run preview   # after a build: draws the dashboard, the address screen and pairing off-device to out/preview-*.png (needs the repo root's pnpm install and Chrome)
 ```
 
 **Try the channel against the mock:** run `npm run mock` on your PC, find the
 PC's LAN address (`ipconfig` on Windows), then
 `npm run build -- --server http://<pc-ip>:8787` and upload that zip. The title
 reads "SPOOLROOM (dev)". The pairing code is approved automatically after a few
-polls. Mock controls: `POST /mock/offline` and `/mock/online` (banner),
+polls. A dev build has the mock's address baked in, so it skips the address screen; to
+try that screen against the mock, use a plain `npm run build` and type
+`http://<pc-ip>:8787` on the TV (allowed because it is a home-network address). Mock controls: `POST /mock/offline` and `/mock/online` (banner),
 `POST /mock/revoke` (401 → pairing screen). Rebuild without `--server` before
 installing for real. A dev build keeps its own token: the real token is never
 sent to the mock.
@@ -171,21 +201,22 @@ Layout:
 
 | Path | What |
 | --- | --- |
-| `src/manifest` | Channel manifest; `spoolroom_server` (production URL), `spoolroom_keep_awake` |
+| `src/manifest` | Channel manifest; `spoolroom_server` (empty: the TV asks; `--site` / `--server` fill it in the zip), `spoolroom_keep_awake` |
 | `src/source/main.brs` | Creates the screen and scene; exits when the scene asks |
-| `src/components/MainScene.*` | Modes (pairing / dashboard), remote keys, dialogs, screensaver flag |
-| `src/components/ApiTask.*` | The only network and registry code (a long-lived Task); owns the token; downloads slot pictures to `tmp:/` |
+| `src/components/MainScene.*` | Modes (address / pairing / dashboard), remote keys, dialogs, screensaver flag |
+| `src/components/ApiTask.*` | The only network and registry code (a long-lived Task); owns the token and the server address (checks it with `/api/tv/hello`); downloads slot pictures to `tmp:/` |
+| `src/components/ServerAddressView.*` | "Your SPOOLROOM address": its own on-screen keyboard for web addresses |
 | `src/components/DashboardView.*` | Printers, AMS slot tiles, maintenance and low stock strip, alerts, offline banner |
 | `src/components/PairingView.*` | Code, instructions, countdown |
 | `src/components/ChoiceDialog.*` | Exit / options / unpair dialogs |
-| `src/components/common/values.brs` | Safe JSON reads, hex rules, text formatting (shared) |
+| `src/components/common/values.brs` | Safe JSON reads, hex rules, text formatting, address rules (`ParseServerAddress`, `BakedServer`) (shared) |
 | `src/components/common/ui.brs` | Palette, labels (font choice, shrink-to-fit), panels, meters, swatches |
 | `src/fonts/` | `SpoolroomCJK-Regular.otf` (Noto Sans CJK subset) and its license `OFL.txt` |
 | `mock/server.mjs` | Mock TV API (no dependencies); slot pictures from `mock/pictures/` (drawn by `scripts/gen-mock-pictures.mjs`) |
 | `scripts/build.mjs`, `scripts/zip.mjs` | Build and zip (no zip tool needed) |
 | `scripts/gen-images.mjs` | Posters, splash and mark, drawn in code |
 | `scripts/subset-font.mjs` | Builds the CJK font subset (`npm run font`) |
-| `scripts/preview.mjs`, `test/brs/preview_probe.brs` | Off-device PNG previews of the dashboard (`npm run preview`) |
+| `scripts/preview.mjs`, `test/brs/preview_probe.brs` | Off-device PNG previews of the dashboard, the address screen and pairing (`npm run preview`) |
 | `test/fixtures.mjs` | Dashboard variants for the view tests and previews (CJK names, one printer, many units) |
 | `test/` | `node --test` suites; `test/brs/*.brs` run in `@rokucommunity/brs` |
 
@@ -240,8 +271,12 @@ text (so "🦖 Dino" reads "Dino"), and a print name with nothing left reads
 
 **Checked here:** `bsc` + `bslint` (0 errors, 0 warnings), the zip contents,
 the mock against the contract, the views built and filled with the mock
-data in an off-device BrightScript interpreter, and `npm run preview` images
+data in an off-device BrightScript interpreter (the address screen driven with
+remote keys there), the address rules, and `npm run preview` images
 of those views (browser fonts standing in for Roku's). **Not checked on a Roku:**
+the address screen's keys and focus on a real remote (and whether the Roku mobile
+app's keyboard reaches it), the `/api/tv/hello` check and the saved address in
+the registry, "Change server address",
 how it looks (fonts, sizes, truncation; the shrink-to-fit uses
 `boundingRect()` on the device and an estimate off-device), the bundled
 OpenType (CFF) font and its `fallbackGlyph`, the HTTPS call to

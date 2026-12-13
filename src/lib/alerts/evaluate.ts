@@ -23,6 +23,7 @@ import type { DbLike } from "@/lib/inventory/db";
 import { getLabelPhotoSettings } from "@/lib/inventory/settings";
 import { listLowStapleGroups, type StapleGroupItem } from "@/lib/inventory/staple-groups";
 import { listLowStock, type LowStockItem } from "@/lib/inventory/summary";
+import { getSampleManifest, sampleSubjectKeys } from "@/lib/sample-data/service";
 import { monthToDate } from "@/lib/label-photo/log";
 import { CREDENTIAL_MESSAGES, getAccountSummary, loadCredentials } from "@/lib/printer-sync/auth";
 import { isPrinterSyncDisabledByEnv, PHASE_MESSAGES, syncRuntime, type SyncPhase } from "@/lib/printer-sync/status";
@@ -309,10 +310,17 @@ export function evaluateAlerts(db: DbLike, now: number = Date.now(), opts: Evalu
       tx.update(alerts).set({ clearedAt: now }).where(and(eq(alerts.id, a.id), isNull(alerts.clearedAt))).run();
       cleared += 1;
     }
+    // Alerts about sample data are listed in the app (they demo the feature) but never pushed or sent to Discord.
+    const sampleManifest = getSampleManifest(tx);
+    const sampleSubjects = new Set(sampleManifest ? sampleSubjectKeys(sampleManifest) : []);
     const opened: Alert[] = [];
     for (const c of candidates) {
       if (openSubjects.has(c.subjectKey)) continue;
-      const skip = baseline ? { status: "skipped" as const, detail: "Already open when alerts started" } : null;
+      const skip = sampleSubjects.has(c.subjectKey)
+        ? { status: "skipped" as const, detail: "Sample data" }
+        : baseline
+          ? { status: "skipped" as const, detail: "Already open when alerts started" }
+          : null;
       opened.push(
         tx
           .insert(alerts)

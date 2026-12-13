@@ -24,8 +24,8 @@ sub init()
     m.countdown = AddLabel(m.top, "", 0, 768, 1920, 30, false, m.pal.muted, "center")
     m.statusLabel = AddLabel(m.top, "", 240, 822, 1440, 30, false, m.pal.muted, "center")
 
-    m.serverText = AddLabel(m.top, "", 96, 996, 1200, 24, false, m.pal.muted)
-    AddLabel(m.top, "Back: exit", 1224, 996, 600, 24, false, m.pal.muted, "right")
+    m.serverText = AddLabel(m.top, "", 96, 996, 1080, 24, false, m.pal.muted)
+    m.keysText = AddLabel(m.top, "Back: exit", 1224, 996, 600, 24, false, m.pal.muted, "right")
     Refresh()
 end sub
 
@@ -48,7 +48,16 @@ sub onStatus()
 end sub
 
 sub onServer()
-    m.serverText.text = "Server: " + m.top.serverLabel
+    if m.top.serverLabel = ""
+        m.serverText.text = ""
+    else
+        m.serverText.text = "Server: " + m.top.serverLabel
+    end if
+    if m.top.canChangeServer
+        m.keysText.text = "*: change address    Back: exit"
+    else
+        m.keysText.text = "Back: exit"
+    end if
 end sub
 
 sub onTick()

@@ -12,6 +12,7 @@
  *     one empty slot, one third-party spool without a hex, a multi-color spool, a tray the AMS
  *     read that isn't in SPOOLROOM (unclaimed), an external holder not read yet, low stock,
  *     maintenance due / overdue, a hotend below its minimum, slot pictures on two spools
+ *   - GET /api/tv/hello: { app: "spoolroom", tvApi: 1 } (the address check, no token)
  *   - GET /api/tv/pictures/<key>: the drawn test JPEGs in mock/pictures (token required, 404 for
  *     a key not on the dashboard)
  *   - POST bodies must be Content-Type: application/json (415 otherwise), like the real server
@@ -317,6 +318,11 @@ export function createMockServer(opts = {}) {
         send(res, 415, { error: "Send JSON (Content-Type: application/json)." });
         return done(415);
       }
+    }
+
+    if (route === "GET /api/tv/hello") {
+      send(res, 200, { app: "spoolroom", tvApi: 1 });
+      return done(200);
     }
 
     if (route === "POST /api/tv/pair/start") {

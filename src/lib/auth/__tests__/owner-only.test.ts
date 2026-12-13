@@ -45,6 +45,7 @@ const tvActions = await import("@/app/(app)/settings/people/tv-actions");
 const alertSettings = await import("@/app/(app)/settings/alerts/actions");
 const shopping = await import("@/app/(app)/shopping/actions");
 const dryingSettings = await import("@/app/(app)/settings/drying-actions");
+const sampleData = await import("@/app/(app)/sample-data/actions");
 const { startPairing } = await import("@/lib/tv/pairing");
 const { getSyncSettings } = await import("@/lib/printer-sync/store");
 const backupRoute = await import("@/app/api/backup/route");
@@ -113,6 +114,9 @@ const OWNER_ONLY_ACTIONS: Record<string, () => Promise<unknown>> = {
     alertSettings.setAlertRoutesAction({ routes: { push: { stock: false, sync: false, spend: false, drying: false }, discord: { stock: false, sync: false, spend: false, drying: false } } }),
   // Drying log: the "open too long" thresholds (Settings › Drying).
   "dryingSettings.saveDryingSettingsAction": () => dryingSettings.saveDryingSettingsAction({ ok: false }, form({ defaultDays: "5" })),
+  // Try-it sample data (Home empty state, Settings › Sample data).
+  "sampleData.loadSampleDataAction": () => sampleData.loadSampleDataAction(),
+  "sampleData.removeSampleDataAction": () => sampleData.removeSampleDataAction(),
 };
 
 beforeEach(() => {
@@ -243,6 +247,14 @@ describe("owner-only Server Actions", () => {
     expect(await dryingSettings.saveDryingSettingsAction({ ok: false }, form({ defaultDays: "0" }))).toMatchObject({ ok: false, fieldErrors: { defaultDays: expect.any(String) } });
   });
 
+  it("the owner can load and remove sample data", async () => {
+    signInAs("owner");
+    expect(await sampleData.loadSampleDataAction()).toMatchObject({ ok: true, message: "Sample data loaded." });
+    expect(await sampleData.loadSampleDataAction()).toMatchObject({ ok: true, message: "Sample data is already loaded." });
+    expect(await sampleData.removeSampleDataAction()).toMatchObject({ ok: true, message: "Sample data removed." });
+    expect(await sampleData.removeSampleDataAction()).toMatchObject({ ok: true });
+  });
+
   it("members still read the label-photo status", async () => {
     signInAs("member");
     await expect(labelPhoto.labelPhotoStatusAction()).resolves.toMatchObject({ enabled: expect.any(Boolean) });
@@ -326,6 +338,8 @@ const rel = (f: string) => path.relative(SRC, f).replaceAll("\\", "/");
 
 /** The complete list of owner-only entry points. Add to it (and to the tests above) deliberately. */
 const EXPECTED_OWNER_ONLY = [
+  "app/(app)/sample-data/actions.ts#loadSampleDataAction",
+  "app/(app)/sample-data/actions.ts#removeSampleDataAction",
   "app/(app)/settings/alerts/actions.ts#removeDiscordWebhookAction",
   "app/(app)/settings/alerts/actions.ts#saveDiscordWebhookAction",
   "app/(app)/settings/alerts/actions.ts#setAlertRoutesAction",
@@ -357,6 +371,8 @@ const EXPECTED_OWNER_ONLY = [
 const PUBLIC_ENTRY_POINTS = new Set([
   "app/login/actions.ts#passwordLogin",
   "app/setup/actions.ts#completeSetup",
+  // Owner recovery: the one-time link made on the server is the credential (src/lib/auth/recovery.ts).
+  "app/recover/actions.ts#completeRecovery",
   "app/api/auth/join/complete/route.ts#POST",
   "app/api/auth/join/options/route.ts#POST",
   "app/api/auth/logout/route.ts#POST",
@@ -365,6 +381,7 @@ const PUBLIC_ENTRY_POINTS = new Set([
   "app/api/health/route.ts#GET",
   // Roku TV API: the TV's own bearer token / poll token, never a session (docs/tv-api.md).
   "app/api/tv/dashboard/route.ts#GET",
+  "app/api/tv/hello/route.ts#GET",
   "app/api/tv/pair/poll/route.ts#POST",
   "app/api/tv/pair/start/route.ts#POST",
   "app/api/tv/pictures/[key]/route.ts#GET",

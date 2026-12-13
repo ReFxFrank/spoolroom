@@ -17,6 +17,7 @@
 #   backup                      take a SQLite backup now
 #   restore <backup-file>       restore a backup from /srv/spoolroom/backups (stops the app briefly)
 #   init-env [domain]           create /srv/spoolroom/shared/.env with fresh secrets (once)
+#   recover-owner [--cancel]    print a one-time owner recovery link (30 min), or revoke unused ones
 #
 # What deploy does: git archive <ref> -> scp to the server -> extract into
 # /srv/spoolroom/releases/<UTCstamp>-<sha> -> release.sh deploy (build image, pre-deploy backup,
@@ -36,7 +37,7 @@ REMOTE_USER=spoolroom
 die()  { printf '\033[1;31m[deploy] error:\033[0m %s\n' "$*" >&2; exit 1; }
 log()  { printf '\033[1;34m[deploy]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[deploy] warning:\033[0m %s\n' "$*" >&2; }
-usage() { sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 HOST="${1:-}"
 [[ -n "$HOST" && "$HOST" != -* ]] || usage
@@ -146,6 +147,7 @@ case "$COMMAND" in
   logs)     remote_server_script release.sh logs "$@" ;;
   restart)  remote_server_script release.sh restart ;;
   backup)   remote_server_script backup.sh manual ;;
+  recover-owner) remote_server_script recover-owner.sh "$@" ;;
   restore)
     [[ $# -ge 1 ]] || die "usage: ops/deploy.sh <host> restore <backup-file-name>"
     remote_server_script restore.sh "$1" ;;

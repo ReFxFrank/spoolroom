@@ -7,10 +7,14 @@
  * which also happens signed out (on /login), so it must never redirect to /login.
  * "/join" is the household invite page (/join/<token>): it checks the token itself, with the
  * "join" rate limit, and its API lives under /api/auth/join.
+ * "/recover" is the owner recovery page (/recover/<token>, a link made on the server by
+ * ops/docker/recover-owner.mjs): it checks the token itself, with the "recover" rate limit, in its
+ * Origin-checked Server Action.
  * "/api/tv" is the Roku TV API (docs/tv-api.md): the TV has no session cookie, so those handlers
- * authenticate the TV's own bearer token (or poll token) themselves and never read cookies.
+ * authenticate the TV's own bearer token (or poll token) themselves and never read cookies
+ * (`/api/tv/hello` needs neither: it only answers "this is SPOOLROOM" for a typed-in address).
  */
-const PUBLIC_PREFIXES = ["/login", "/setup", "/join", "/api/auth", "/api/tv", "/serwist", "/icons", "/wasm", "/_next", "/offline"] as const;
+const PUBLIC_PREFIXES = ["/login", "/setup", "/join", "/recover", "/api/auth", "/api/tv", "/serwist", "/icons", "/wasm", "/_next", "/offline"] as const;
 
 const PUBLIC_EXACT = new Set([
   "/api/health",

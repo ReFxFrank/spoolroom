@@ -11,7 +11,7 @@ import { AddPasskey } from "./add-passkey";
 export const metadata: Metadata = { title: "Add a passkey", robots: { index: false, follow: false } };
 
 /**
- * Offered right after setup and after any password sign-in while the person (the owner or a
+ * Offered right after setup, after an owner recovery and after any password sign-in while the person (the owner or a
  * household member) has no passkey of their own; also the "Add a passkey" page from Settings.
  * /setup/* is public in the proxy, so this page enforces the session itself.
  */
@@ -32,6 +32,12 @@ async function PasskeyGate({ searchParams }: { searchParams: PageProps<"/setup/p
   const session = await requireSession();
   const params = await searchParams;
   const next = safeNextPath(Array.isArray(params.next) ? params.next[0] : params.next);
-  const welcome = params.welcome === "1";
-  return <AddPasskey next={next} welcome={welcome} existingCount={countPasskeys(getDb(), actorMemberId(session.actor))} />;
+  // welcome=1: right after first-run setup; recovered=1: right after an owner recovery (/recover/<token>).
+  const notice =
+    params.welcome === "1"
+      ? "Account created and signed in"
+      : params.recovered === "1" && session.actor.kind === "owner"
+        ? "Owner account recovered. You are signed in here; every other owner sign-in was signed out and alert notifications were turned off on the owner's devices (turn them on again in Settings › Alerts on each device you use)."
+        : null;
+  return <AddPasskey next={next} notice={notice} existingCount={countPasskeys(getDb(), actorMemberId(session.actor))} />;
 }

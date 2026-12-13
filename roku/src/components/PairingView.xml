@@ -9,7 +9,10 @@
         <field id="pairing" type="assocarray" alwaysNotify="true" onChange="onPairing" />
         <!-- "waiting", "approved" or a user-facing problem message. -->
         <field id="status" type="string" alwaysNotify="true" onChange="onStatus" />
+        <!-- The server's address, shown small at the bottom ("" = not known yet). -->
         <field id="serverLabel" type="string" onChange="onServer" />
+        <!-- True when the address was typed on this TV: the hint offers * to change it. -->
+        <field id="canChangeServer" type="boolean" value="false" onChange="onServer" />
         <field id="tick" type="integer" alwaysNotify="true" onChange="onTick" />
     </interface>
     <script type="text/brightscript" uri="pkg:/components/common/values.brs" />

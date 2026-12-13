@@ -190,6 +190,10 @@ jobs:
         run: |
           docker exec spoolroom-ci node -e "fetch('http://127.0.0.1:3000/api/health').then(async r=>{const b=await r.json();console.log(r.status,r.headers.get('cache-control'),b);process.exit(r.ok&&b.status==='ok'?0:1)})"
           docker exec spoolroom-ci node /app/ops/sqlite-backup.mjs /data/.backup-staging/ci.db
+          # The recovery script loads in the image; with no owner yet it refuses and names /setup.
+          out="$(docker exec spoolroom-ci node /app/ops/recover-owner.mjs 2>&1 || true)"
+          echo "$out"
+          grep -q "no owner account yet" <<<"$out"
 
       - name: Clean up
         if: always()

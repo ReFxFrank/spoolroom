@@ -11,6 +11,8 @@ describe("isPublicPath", () => {
     "/join/abc_DEF-123",
     "/api/auth/join/options",
     "/api/auth/join/complete",
+    // Owner recovery: the page and its Server Action check the server-made link themselves.
+    "/recover/abc_DEF-123",
     "/api/auth/logout",
     "/api/auth/passkey/authenticate/options",
     "/api/health",
@@ -19,6 +21,8 @@ describe("isPublicPath", () => {
     "/api/tv/pair/poll",
     "/api/tv/dashboard",
     "/api/tv/unpair",
+    // The TV checks a typed-in address is SPOOLROOM before pairing.
+    "/api/tv/hello",
     "/api/tv/pictures/0123456789abcdef0123456789abcdef",
     "/manifest.webmanifest",
     "/sw.js",
@@ -36,7 +40,7 @@ describe("isPublicPath", () => {
     "/apple-icon.png",
   ])("allows %s", (path) => expect(isPublicPath(path)).toBe(true));
 
-  it.each(["/", "/inventory", "/loginx", "/login-other", "/api/spools", "/api/healthz", "/api/authx", "/setupx", "/icons-secret", "/wasmx", "/wasm-secret", "/joinx", "/join-other", "/settings/people", "/api/tvx", "/api/tv-secret"])(
+  it.each(["/", "/inventory", "/loginx", "/login-other", "/api/spools", "/api/healthz", "/api/authx", "/setupx", "/icons-secret", "/wasmx", "/wasm-secret", "/joinx", "/join-other", "/recoverx", "/recover-other", "/settings/people", "/api/tvx", "/api/tv-secret"])(
     "protects %s",
     (path) => expect(isPublicPath(path)).toBe(false),
   );

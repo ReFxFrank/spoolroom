@@ -17,13 +17,16 @@ and the token is never a user session.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
+| `GET` | `/api/tv/hello` | none | "This is SPOOLROOM": checks an address typed on the TV (added 2026-12-13) |
 | `POST` | `/api/tv/pair/start` | none | Get a pairing code to show on the TV |
 | `POST` | `/api/tv/pair/poll` | poll token (in body) | Wait for the owner's approval; receive the TV token once |
 | `GET` | `/api/tv/dashboard` | `Authorization: Bearer <token>` | Dashboard snapshot, or `401` when the token is revoked/unknown |
 | `POST` | `/api/tv/unpair` | `Authorization: Bearer <token>` | The TV forgets itself ("Unpair this TV"); best effort |
 | `GET` | `/api/tv/pictures/<key>` | `Authorization: Bearer <token>` | JPEG thumb of a slot picture on the dashboard (added 2026-12-12) |
 
-Base URL in production: `https://spoolroom.example.com (your own APP_URL)`.
+Base URL: your own SPOOLROOM address (`APP_URL`, like `https://spoolroom.example.com`). A
+channel built without `--site` asks for it on the TV and checks it with `GET /api/tv/hello`
+(below); one built with `--site` has it baked in.
 
 ## Rules for every route
 
@@ -58,6 +61,44 @@ Base URL in production: `https://spoolroom.example.com (your own APP_URL)`.
 - **Weights** grams, **percentages** 0-100 (numbers, may be fractional).
 - Unknown extra fields are ignored by the TV, so the server can add fields
   without a new TV build. Removing or renaming fields needs one.
+
+## `GET /api/tv/hello`
+
+No token, no body. Added 2026-12-13 for channels that ask for the server address on the TV.
+
+Response `200`:
+
+```json
+{ "app": "spoolroom", "tvApi": 1 }
+```
+
+| Field | Notes |
+| --- | --- |
+| `app` | Always `"spoolroom"`. The TV accepts a typed address only when this matches. |
+| `tvApi` | The contract's version, an integer (1). It goes up only for a change an older channel can't read (a field removed or renamed); new optional fields keep it. The TV needs at least 1. |
+
+Nothing else: no app version, no name, no data, no database access. Rate limited to 30 per IP
+per minute (`429` with `Retry-After`), `Cache-Control: no-store`. Any other answer (`404` from a
+server that isn't SPOOLROOM, a SPOOLROOM too old to have this route, an HTML page, a
+certificate error) makes the TV say the address isn't SPOOLROOM or can't be reached, and it saves
+nothing.
+
+### The address on the TV
+
+- **Manifest:** `spoolroom_server` empty or a placeholder (`example.com` / `.net` / `.org`, a
+  `.test` name) means "ask on the TV". `npm run build -- --site https://<address>` writes a real
+  one (the TV then skips the screen and offers no way to change it); a dev build
+  (`--server http://<pc-ip>:8787`) points it at the mock.
+- **What can be typed:** `https://` only, the origin only (no path, query or user name; a
+  trailing `/` is dropped, as is `:443`). `http://` is accepted only for a private-network or
+  loopback host (`10.x`, `172.16-31.x`, `192.168.x`, `127.x`, `localhost`), for a dev server.
+  No scheme typed means `https://`.
+- **Saved:** after `/api/tv/hello` answers as above, in the registry (`roRegistrySection
+  "spoolroom"`, key `server`). Tokens are kept per server origin, so a token is only ever sent
+  to the server it came from.
+- **Change server address** (Options `*` on the dashboard or the pairing screen, only when the
+  address was typed on the TV): `POST /api/tv/unpair` (best effort), forget the token and the
+  address, show the address screen again with the old address to edit.
 
 ## `POST /api/tv/pair/start`
 
@@ -343,12 +384,13 @@ rely on this call (TVs get unplugged).
 - No expiry by default (a wall display should keep working); revocable at any
   time from Settings › People › TVs.
 - The TV keeps it only in its registry (`roRegistrySection "spoolroom"`, key
-  per server URL) and never prints or logs it.
+  per server origin) and never prints or logs it.
 
 ## What the TV does (for the server side)
 
 | Situation | TV behaviour |
 | --- | --- |
+| No server address (build without `--site`) | Shows "Your SPOOLROOM address"; `GET /api/tv/hello` on Connect (10 s timeout), saves it only when it says SPOOLROOM. |
 | No token | `pair/start`, show the code, poll every `intervalMs`. |
 | Code expires | Calls `pair/start` again by itself. |
 | `approved` | Saves the token, fetches the dashboard right away. |
@@ -358,6 +400,7 @@ rely on this call (TVs get unplugged).
 | Pairing failure | Shows "Can't reach SPOOLROOM", backs off the same way (at least 30 s after a `429`). |
 | Timeouts | 15 s for pairing calls, 20 s for the dashboard, 5 s for unpair. |
 | "Unpair this TV" | `POST /api/tv/unpair` (best effort), deletes the token, shows a new code. |
+| "Change server address" | The same unpair, then forgets the address and shows the address screen. |
 
 ## Roku platform notes (research behind the client)
 

@@ -16,7 +16,9 @@ splash_min_time=600
 ui_resolutions=fhd
 rsg_version=1.2
 
-# SPOOLROOM settings (read with roAppInfo.GetValue). A dev build points
-# spoolroom_server at the mock server (npm run build -- --server http://<pc-ip>:8787).
-spoolroom_server=https://spoolroom.my.test
+# SPOOLROOM settings (read with roAppInfo.GetValue). spoolroom_server empty: the TV
+# asks for its SPOOLROOM address on first start (one zip for every server).
+# npm run build -- --site https://<your address> bakes one in (no address screen);
+# a dev build points it at the mock (npm run build -- --server http://<pc-ip>:8787).
+spoolroom_server=
 spoolroom_keep_awake=1

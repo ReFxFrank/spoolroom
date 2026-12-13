@@ -69,6 +69,42 @@ sub Main()
     Expect(EstimateTextWidth("PLA Matte", 30, true) > EstimateTextWidth("PLA", 30, true), true, "longer is wider")
     Expect(EstimateTextWidth("厨房", 30, false), 60.0, "CJK is one em per character")
 
+    ' The server address typed on the TV: https origin only; http only on the home network.
+    ExpectAddress("spoolroom.example.org.uk", "https://spoolroom.example.org.uk", "no scheme: https assumed")
+    ExpectAddress("https://SpoolRoom.Home.Arpa/", "https://spoolroom.home.arpa", "lowercased, trailing slash dropped")
+    ExpectAddress("  https://spool.my-house.net:8443  ", "https://spool.my-house.net:8443", "port kept, trimmed")
+    ExpectAddress("https://spool.my-house.net:443", "https://spool.my-house.net", "default port dropped")
+    ExpectAddress("http://192.168.1.50:8787", "http://192.168.1.50:8787", "http on the LAN")
+    ExpectAddress("http://10.0.0.7", "http://10.0.0.7", "http on 10.x")
+    ExpectAddress("http://172.20.1.2:3000", "http://172.20.1.2:3000", "http on 172.16-31")
+    ExpectAddress("http://localhost:3000", "http://localhost:3000", "http on localhost")
+    ExpectAddressError("http://spool.my-house.net", "Use https://", "http on the internet")
+    ExpectAddressError("http://172.32.0.1", "Use https://", "172.32 is not private")
+    ExpectAddressError("http://192.168.1.300", "Use https://", "not an IPv4 address")
+    ExpectAddressError("https://", "Type your SPOOLROOM address", "only the prefill")
+    ExpectAddressError("", "Type your SPOOLROOM address", "empty")
+    ExpectAddressError("ftp://spool.my-house.net", "must start with https://", "other scheme")
+    ExpectAddressError("https://spool.my-house.net/settings", "no /page", "path")
+    ExpectAddressError("https://spool.my-house.net?x=1", "no /page", "query")
+    ExpectAddressError("https://me@spool.my-house.net", "user name", "user info")
+    ExpectAddressError("https://spool..net", "typos", "empty label")
+    ExpectAddressError("https://-spool.net", "typos", "leading hyphen")
+    ExpectAddressError("https://spool.my-house.net:99999", "port", "port too big")
+    ExpectAddressError("https://spool.my-house.net:", "port", "empty port")
+    ExpectAddressError("https://spoolroom.example.com", "example address", "placeholder .com")
+    ExpectAddressError("spoolroom.my.test", "example address", "placeholder .test")
+    Expect(IsPlaceholderHost("latest.net"), false, "a name ending in test is not .test")
+    Expect(IsPlaceholderHost("test"), true, "bare test")
+    ' The manifest value: lenient (a dev build may use any http mock), placeholders mean "ask".
+    Expect(BakedServer("https://spool.my-house.net/"), "https://spool.my-house.net", "baked https")
+    Expect(BakedServer("http://203.0.113.10:8787"), "http://203.0.113.10:8787", "baked dev mock")
+    Expect(BakedServer(""), "", "empty manifest: ask")
+    Expect(BakedServer("https://spoolroom.example.com"), "", "placeholder: ask")
+    Expect(BakedServer("https://spoolroom.my.test"), "", "public copy placeholder: ask")
+    Expect(BakedServer("spool.my-house.net"), "", "no scheme: ask")
+    Expect(BakedServer(invalid), "", "missing key: ask")
+    Expect(ServerLabel("https://spool.my-house.net:8443"), "spool.my-house.net:8443", "label")
+
     ' Numbers and text.
     Expect(NumText(41.6), "42", "NumText rounds")
     Expect(NumText(7), "7", "NumText int")
@@ -114,6 +150,18 @@ sub Expect(actual as dynamic, expected as dynamic, name as string)
         m.failures = m.failures + 1
         print "FAIL " + name + ": got [" + ToText(actual) + "] expected [" + ToText(expected) + "]"
     end if
+end sub
+
+sub ExpectAddress(text as string, origin as string, name as string)
+    parsed = ParseServerAddress(text)
+    Expect(parsed.ok, true, name + " (ok; error: " + parsed.error + ")")
+    Expect(parsed.origin, origin, name)
+end sub
+
+sub ExpectAddressError(text as string, wanted as string, name as string)
+    parsed = ParseServerAddress(text)
+    Expect(parsed.ok, false, name + " (refused)")
+    Expect(Instr(1, parsed.error, wanted) > 0, true, name + ": [" + parsed.error + "] mentions [" + wanted + "]")
 end sub
 
 sub ExpectList(actual as object, expected as object, name as string)

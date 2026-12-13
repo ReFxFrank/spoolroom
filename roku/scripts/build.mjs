@@ -2,13 +2,18 @@
 /**
  * Builds the sideloadable channel zip.
  *
- *   npm run build                                   production: https://spoolroom.my.test
- *   npm run build -- --site https://spoolroom.example.com   production build for your own server
+ *   npm run build                                   one zip for any SPOOLROOM: the TV asks for its address on first start
+ *   npm run build -- --site https://spoolroom.example.com   your address baked in: the TV skips that screen
  *   npm run build -- --server http://192.168.1.103:8787   dev build against the mock server
+ *
+ * The manifest's spoolroom_server decides: empty (or a placeholder such as example.com or a .test
+ * name) means "ask on the TV" ("Your SPOOLROOM address", changeable later in Options); a real https
+ * origin is baked in and can't be changed on the TV.
  *
  * 1. BrighterScript (bsc) validates every file with the bslint plugin and copies
  *    src/ to out/staging. Any error or warning fails the build (zero tolerance).
- * 2. For a dev build, the staged manifest gets the mock server URL and a "(dev)" title.
+ * 2. --site writes the address into the staged manifest; a dev build gets the mock server URL and a
+ *    "(dev)" title; otherwise a placeholder server is cleared (the TV asks).
  * 3. out/staging is zipped to out/spoolroom-roku.zip, then the zip is read back and
  *    checked: manifest at the root, and nothing but manifest, source/, components/, images/, fonts/.
  */
@@ -53,16 +58,22 @@ function parseArgs(argv) {
     }
     if (url.protocol !== "https:") throw new Error("--site must be https:// (the TV talks to your server over HTTPS)");
     if (url.pathname !== "/" || url.search || url.hash) throw new Error("--site must be an origin only (no path)");
+    if (isPlaceholderServer(url.origin)) {
+      throw new Error(`--site ${url.origin} is a placeholder: use your own SPOOLROOM address, or leave --site out and type the address on the TV`);
+    }
     args.site = url.origin;
   }
   if (args.site && args.server) throw new Error("use --site (production) or --server (dev build), not both");
   return args;
 }
 
-/** A placeholder host (example.com/.net/.org, or a reserved .test name) means the server was never set. */
+/**
+ * A placeholder host (example.com/.net/.org, or a reserved .test name) means the server was never
+ * set. Same rule as IsPlaceholderHost in src/components/common/values.brs.
+ */
 function isPlaceholderServer(server) {
   try {
-    return /((^|\.)example\.(com|net|org)|\.test)$/i.test(new URL(server).hostname);
+    return /((^|\.)example\.(com|net|org)|(^|\.)test)$/i.test(new URL(server).hostname);
   } catch {
     return false;
   }
@@ -97,12 +108,29 @@ function patchManifestForSite(site) {
   console.log(`spoolroom_server=${site}`);
 }
 
+/**
+ * Without --site / --server: an empty or placeholder spoolroom_server is cleared (the TV asks for
+ * the address on first start); a real one must be an https origin and is baked in.
+ */
 function checkManifestServer() {
-  const text = readFileSync(path.join(STAGING, "manifest"), "utf8");
+  const file = path.join(STAGING, "manifest");
+  const text = readFileSync(file, "utf8");
   const server = /^spoolroom_server=(.*)$/m.exec(text)?.[1]?.trim() ?? "";
   if (!server || isPlaceholderServer(server)) {
-    throw new Error("no server address: build with --site https://<your SPOOLROOM address> (see roku/README.md)");
+    writeFileSync(file, setManifestValue(text, "spoolroom_server", ""));
+    console.log("no server baked in: the TV asks for its SPOOLROOM address on first start (use --site to bake one in)");
+    return;
   }
+  let url;
+  try {
+    url = new URL(server);
+  } catch {
+    throw new Error(`manifest spoolroom_server "${server}" is not a URL: leave it empty (the TV asks) or build with --site`);
+  }
+  if (url.protocol !== "https:" || url.pathname !== "/" || url.search || url.hash) {
+    throw new Error(`manifest spoolroom_server must be an https:// origin (got "${server}"): leave it empty or build with --site`);
+  }
+  console.log(`spoolroom_server=${url.origin} (baked in: the TV skips the address screen)`);
 }
 
 function patchManifestForDev(server) {
@@ -128,7 +156,7 @@ try {
   const args = parseArgs(process.argv.slice(2));
   await compile();
   if (args.site) patchManifestForSite(args.site);
-  if (args.server) patchManifestForDev(args.server);
+  else if (args.server) patchManifestForDev(args.server);
   else checkManifestServer();
   const size = zipDirectory(STAGING, ZIP);
   verifyZip(ZIP);

@@ -8,6 +8,8 @@
 // "react-server" makes `import "server-only"` resolve to its empty module, exactly as inside
 // Next's server bundle. DATABASE_PATH must point at the test server's database.
 
+import fs from "node:fs";
+import { exportBackup, parseBackup, restoreBackup, wipeInventory } from "@/lib/inventory/backup";
 import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { openDatabase } from "@/db/client";
 import { householdInvites, householdMembers, knownDevices, sessions, webauthnCredentials } from "@/db/schema/auth";
@@ -464,6 +466,15 @@ async function run(db: Db, op: SeedOp): Promise<SeedResult> {
     }
     case "printHistory":
       return printHistory(db);
+    case "snapshotInventory":
+      fs.writeFileSync(op.file, JSON.stringify(exportBackup(db)));
+      return { op: "snapshotInventory" };
+    case "wipeInventory":
+      wipeInventory(db);
+      return { op: "wipeInventory" };
+    case "restoreInventory":
+      restoreBackup(db, parseBackup(JSON.parse(fs.readFileSync(op.file, "utf8"))));
+      return { op: "restoreInventory" };
   }
 }
 

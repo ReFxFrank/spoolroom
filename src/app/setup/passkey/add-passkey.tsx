@@ -10,7 +10,7 @@ import { useWebAuthnSupport } from "../../login/_components/use-webauthn-support
 
 type Status = { kind: "idle" } | { kind: "busy" } | { kind: "done"; passkey: PasskeySummary } | { kind: "error"; message: string };
 
-export function AddPasskey({ next, welcome, existingCount }: { next: string; welcome: boolean; existingCount: number }) {
+export function AddPasskey({ next, notice, existingCount }: { next: string; notice: string | null; existingCount: number }) {
   const supported = useWebAuthnSupport();
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [nickname, setNickname] = useState("");
@@ -45,10 +45,10 @@ export function AddPasskey({ next, welcome, existingCount }: { next: string; wel
   const busy = status.kind === "busy";
   return (
     <div className="space-y-5">
-      {welcome ? (
-        <p className="notice-success">
+      {notice ? (
+        <p className="notice-success" data-testid="passkey-step-notice">
           <CircleCheck aria-hidden className="size-[1.125rem] shrink-0 text-success" />
-          Account created and signed in
+          {notice}
         </p>
       ) : null}
       {existingCount > 0 ? (

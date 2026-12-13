@@ -330,3 +330,134 @@ function SlotsWithPictures(data as dynamic) as object
     end for
     return out
 end function
+
+' ------------------------------------------------------ server address ---
+' One zip works for every SPOOLROOM: a build without --site leaves the manifest's spoolroom_server
+' empty (or a placeholder), and the TV asks for the address on first start ("Your SPOOLROOM
+' address"). A build with --site (or --server for a dev build) bakes it in and skips that screen.
+
+' A placeholder host from the docs or the public copy (example.com/.net/.org, a reserved .test
+' name) means nobody set the server.
+function IsPlaceholderHost(host as string) as boolean
+    re = CreateObject("roRegex", "((^|\.)example\.(com|net|org)|(^|\.)test)$", "i")
+    return re.IsMatch(host)
+end function
+
+' A host on the home network or this machine: localhost, 127.x, 10.x, 172.16-31.x, 192.168.x.
+' Only these may use plain http:// (a dev server or the mock on the LAN).
+function IsPrivateHost(host as string) as boolean
+    h = LCase(host)
+    if h = "localhost" then return true
+    parts = h.Split(".")
+    if parts.Count() <> 4 then return false
+    nums = []
+    for each part in parts
+        if part = "" or Len(part) > 3 then return false
+        for i = 1 to Len(part)
+            if Instr(1, "0123456789", Mid(part, i, 1)) = 0 then return false
+        end for
+        n = Val(part, 10)
+        if n > 255 then return false
+        nums.Push(n)
+    end for
+    if nums[0] = 127 or nums[0] = 10 then return true
+    if nums[0] = 192 and nums[1] = 168 then return true
+    if nums[0] = 172 and nums[1] >= 16 and nums[1] <= 31 then return true
+    return false
+end function
+
+' What someone typed on the TV -> { ok, origin, error }. origin is scheme://host[:port], lowercase,
+' without a default port or trailing slash. https:// is assumed when no scheme is typed; http:// only
+' for a private-network or loopback host. No path, query, user name or placeholder host.
+function ParseServerAddress(text as dynamic) as object
+    result = { ok: false, origin: "", error: "" }
+    s = ""
+    if IsStringValue(text) then s = text.Trim()
+    lower = LCase(s)
+    if s = "" or lower = "https://" or lower = "http://"
+        result.error = "Type your SPOOLROOM address, like spoolroom.example.com."
+        return result
+    end if
+    scheme = "https"
+    if Left(lower, 8) = "https://"
+        s = Mid(s, 9)
+    else if Left(lower, 7) = "http://"
+        scheme = "http"
+        s = Mid(s, 8)
+    else if Instr(1, s, "://") > 0
+        result.error = "The address must start with https://."
+        return result
+    end if
+    while Right(s, 1) = "/"
+        s = Left(s, Len(s) - 1)
+    end while
+    if Instr(1, s, "/") > 0 or Instr(1, s, "?") > 0 or Instr(1, s, "#") > 0
+        result.error = "Just the address, with nothing after it (no /page)."
+        return result
+    end if
+    if Instr(1, s, "@") > 0
+        result.error = "Just the address, without a user name."
+        return result
+    end if
+    host = LCase(s)
+    port = ""
+    colon = Instr(1, host, ":")
+    if colon > 0
+        port = Mid(host, colon + 1)
+        host = Left(host, colon - 1)
+    end if
+    hostRe = CreateObject("roRegex", "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$", "")
+    if host = "" or Len(host) > 253 or not hostRe.IsMatch(host)
+        result.error = "That doesn't look like an address. Check it for typos."
+        return result
+    end if
+    if colon > 0
+        portRe = CreateObject("roRegex", "^[0-9]{1,5}$", "")
+        portOk = portRe.IsMatch(port)
+        if portOk then portOk = Val(port, 10) >= 1 and Val(port, 10) <= 65535
+        if not portOk
+            result.error = "The port after : must be a number from 1 to 65535."
+            return result
+        end if
+        port = NumText(Val(port, 10))
+    end if
+    if IsPlaceholderHost(host)
+        result.error = "That is the example address. Type your own SPOOLROOM address."
+        return result
+    end if
+    if scheme = "http" and not IsPrivateHost(host)
+        result.error = "Use https://. Plain http:// only works for a server on your home network."
+        return result
+    end if
+    if (scheme = "https" and port = "443") or (scheme = "http" and port = "80") then port = ""
+    origin = scheme + "://" + host
+    if port <> "" then origin = origin + ":" + port
+    result.ok = true
+    result.origin = origin
+    return result
+end function
+
+' The manifest's spoolroom_server as the channel uses it: the URL without trailing slashes, or ""
+' when it is empty, not http(s) or a placeholder (then the TV asks for the address). Lenient on
+' purpose: a dev build may point at any http:// mock.
+function BakedServer(raw as dynamic) as string
+    if not IsStringValue(raw) then return ""
+    url = raw.Trim()
+    while Right(url, 1) = "/"
+        url = Left(url, Len(url) - 1)
+    end while
+    lower = LCase(url)
+    if Left(lower, 8) <> "https://" and Left(lower, 7) <> "http://" then return ""
+    host = LCase(ServerLabel(url))
+    colon = Instr(1, host, ":")
+    if colon > 0 then host = Left(host, colon - 1)
+    if host = "" or IsPlaceholderHost(host) then return ""
+    return url
+end function
+
+' "https://spoolroom.example.com" -> "spoolroom.example.com" (shown small on the pairing screen).
+function ServerLabel(url as string) as string
+    if LCase(Left(url, 8)) = "https://" then return Mid(url, 9)
+    if LCase(Left(url, 7)) = "http://" then return Mid(url, 8)
+    return url
+end function

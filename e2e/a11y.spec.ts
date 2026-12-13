@@ -229,7 +229,7 @@ test.describe("keyboard and text size", () => {
 test.describe("accessibility, signed out", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  for (const route of ["/login", "/setup", "/join/not-a-real-invite", "/offline"]) {
+  for (const route of ["/login", "/setup", "/join/not-a-real-invite", "/recover/not-a-real-recovery-link", "/offline"]) {
     test(`signed out: ${route}`, async ({ page }) => {
       // The sign-in screens ask for a passkey challenge on load (autofill). Answer it here, so four
       // audits don't fill this IP's pending-challenge cap that the household passkey specs need.

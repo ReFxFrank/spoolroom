@@ -75,6 +75,17 @@ export function ensureProduct(fixture: ProductFixture): number {
   return one({ op: "product", ...fixture }).productId;
 }
 
+/** Sample-data spec: keep a copy of everything, start from an empty inventory, and put it back. */
+export function snapshotInventory(file: string): void {
+  seed([{ op: "snapshotInventory", file }]);
+}
+export function wipeInventory(): void {
+  seed([{ op: "wipeInventory" }]);
+}
+export function restoreInventory(file: string): void {
+  seed([{ op: "restoreInventory", file }]);
+}
+
 export function ensurePurchase(vendor: string, orderNumber: string, lines: Extract<SeedOp, { op: "purchase" }>["lines"]): number {
   return one({ op: "purchase", vendor, orderNumber, lines }).purchaseId;
 }

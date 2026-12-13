@@ -17,6 +17,7 @@ A tour of SPOOLROOM, screen by screen. On a phone the main screens sit in the bo
 - [Purchases and order import](#purchases-and-order-import)
 - [Alerts](#alerts)
 - [Stats](#stats)
+- [Sample data](#sample-data)
 - [Offline](#offline)
 - [Household members](#household-members)
 - [TV dashboard](#tv-dashboard)
@@ -174,6 +175,24 @@ and the owner can send them to a **Discord** channel. Each person has their own 
 most-used colors and a print summary, for the last 6 or 12 months, this year or all time. Every
 chart has **Show as table**. The counting rules are in [How it works](how-it-works.md#stats).
 
+## Sample data
+
+A brand-new SPOOLROOM can load a made-up household so you can try every screen: about 40 spools in
+every status across four fictional brands, orders with prices, shelves and dry boxes,
+two printers with AMS slots (recorded by hand, nothing from printer sync), six months of usage for
+Stats, staples and a shopping list, hotends, build plates, maintenance jobs and a drying session.
+Brands, lines and colors are all fictional and swatch colors are rough.
+
+- The owner finds **Load sample data** on Home while nothing has been added, and under
+  **Settings › Sample data**. It is only offered on an empty SPOOLROOM, so it never mixes with your
+  own spools.
+- While it is loaded, Home shows "You're looking at sample data" with a **Remove sample data**
+  button (household members see a note to ask the owner).
+- Removing takes out exactly what was loaded, plus the usage, shopping items and alerts that only
+  existed because of it, and nothing you added afterwards. If something you added uses a sample item
+  (a spool of a sample product, a place inside the sample rack), SPOOLROOM says what and removes
+  nothing; change those first, then remove.
+
 ## Offline
 
 SPOOLROOM keeps working without signal, which matters in a garage or a basement. Weigh-ins, status
@@ -191,9 +210,18 @@ made them ("by Sam"). Removing someone signs them out everywhere at once.
 ## TV dashboard
 
 A Roku channel shows each printer with its job and progress, every AMS slot with its color and
-grams, maintenance due and low stock, refreshed every 15 seconds. It's view-only and pairs with a
-short code that the owner approves in **Settings › People › TVs**. Building and installing it:
-[roku/README.md](../roku/README.md).
+grams, maintenance due and low stock, refreshed every 15 seconds. It's view-only. Building and
+installing it: [roku/README.md](../roku/README.md).
+
+1. **Your SPOOLROOM address.** On first start the TV asks for the address you open SPOOLROOM at
+   (like `spoolroom.example.com`; `https://` is filled in). Type it with the remote on the
+   on-screen keyboard (arrows and OK; **Replay** deletes, **Play** connects) and choose
+   **Connect**. The TV checks that the address really is a SPOOLROOM server before it goes on.
+   A channel built with your address baked in (`--site`) skips this step.
+2. **Pair it.** The TV shows a short code; the owner types it in **Settings › People › TVs** and
+   approves it. The pairing screen shows the server's address in small print at the bottom.
+3. **Move it to another server** (or fix a typo): press **\*** on the remote and choose **Change
+   server address**. The TV unpairs and asks for the address again.
 
 ## Keyboard shortcuts
 

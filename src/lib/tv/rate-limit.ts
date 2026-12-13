@@ -31,7 +31,8 @@ export interface TvRateLimitPolicy {
  * suggested 5 s interval, so a few TVs pairing at once from one home still fit). dashboard: 60 per
  * TV per minute (the TV fetches every refreshMs, 15 s by default, plus Refresh presses) and 4x that
  * per IP (a few TVs in one home), counted for every request, valid token or not. picture: 120 per
- * TV and 480 per IP per minute (a TV downloads each slot picture once and keeps it).
+ * TV and 480 per IP per minute (a TV downloads each slot picture once and keeps it). hello: 30 per IP
+ * per minute (a TV calls it when someone types its SPOOLROOM address on it).
  */
 export const TV_RATE_LIMITS = {
   pairStart: { max: 10, windowMs: 10 * 60_000 },
@@ -42,6 +43,8 @@ export const TV_RATE_LIMITS = {
   /** Slot pictures: the TV caches each key, so it only fetches new ones (at most 8 per refresh). */
   picture: { max: 120, windowMs: 60_000 },
   pictureIp: { max: 480, windowMs: 60_000 },
+  /** GET /api/tv/hello, the TV's "is this SPOOLROOM?" check (no token). */
+  hello: { max: 30, windowMs: 60_000 },
 } as const satisfies Record<string, TvRateLimitPolicy>;
 
 /**

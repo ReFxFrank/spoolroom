@@ -19,7 +19,7 @@ Only the latest release on the default branch gets security fixes. Keep your ins
 
 ## In scope
 
-- Authentication, sessions, passkeys, invites and the owner/member split
+- Authentication, sessions, passkeys, invites, owner recovery links (`/recover`) and the owner/member split
 - Authorization of Server Actions and routes, including the TV API
 - The picture fetcher (SSRF guard), uploads, backup and restore
 - Anything that could make SPOOLROOM send a command to a printer
@@ -27,6 +27,7 @@ Only the latest release on the default branch gets security fixes. Keep your ins
 
 ## Out of scope
 
-- Problems that need someone to already have the server's `.env` or shell access
+- Problems that need someone to already have the server's `.env` or shell access (for example
+  making an owner recovery link with `ops/recover-owner.mjs`: that is its purpose)
 - Missing hardening on servers set up differently from the docs
 - Denial of service by flooding a self-hosted instance

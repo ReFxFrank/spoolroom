@@ -1,6 +1,7 @@
 ' ApiTask: pairing, dashboard polling and the registry token.
 '
 ' Contract: docs/tv-api.md in the SPOOLROOM repository.
+'   GET  /api/tv/hello       -> { app: "spoolroom", tvApi } (checks a typed-in address, no token)
 '   POST /api/tv/pair/start  -> pairCode, pollToken, expiresInSec, intervalMs
 '   POST /api/tv/pair/poll   -> status pending | approved (+ token) | expired
 '   GET  /api/tv/dashboard   (Authorization: Bearer <token>) -> 200 JSON | 401
@@ -12,6 +13,12 @@
 ' and adds picture.localUri to the dashboard it publishes; the view points a Poster at that file.
 ' Keys are content hashes, so a cached file never goes stale. tmp: is emptied when the channel exits.
 '
+' The server: the manifest's spoolroom_server when a build baked one in (--site, or --server for a
+' dev build); otherwise the address typed on the TV ("Your SPOOLROOM address", mode "address"),
+' checked with /api/tv/hello and kept in the registry under "server". "changeServer" (Options ›
+' Change server address) unpairs, forgets that address and asks again. A baked-in server can't be
+' changed on the TV.
+'
 ' Never print or log the token, the poll token or request headers.
 
 sub init()
@@ -21,14 +28,15 @@ end sub
 sub serveApi()
     m.port = CreateObject("roMessagePort")
     m.top.observeField("command", m.port)
+    m.top.observeField("serverInput", m.port)
     m.clock = CreateObject("roTimespan")
     m.clock.Mark()
-    m.server = ServerUrl()
-    m.top.serverLabel = ServerLabel(m.server)
     m.registry = CreateObject("roRegistrySection", "spoolroom")
-    ' One token per server, so a dev build pointed at the mock never sends the real token anywhere.
-    m.tokenKey = "tvToken " + m.server
-    m.token = LoadToken()
+    m.baked = BakedServer(CreateObject("roAppInfo").GetValue("spoolroom_server"))
+    m.top.serverFixed = m.baked <> ""
+    m.server = ""
+    m.tokenKey = ""
+    m.token = ""
     m.failures = 0
     m.pairSession = invalid
     m.mode = ""
@@ -37,24 +45,36 @@ sub serveApi()
     m.pictures = {}
     m.pictureRetryAt = {}
 
-    if m.token = ""
-        EnterPairing()
+    server = m.baked
+    if server = "" then server = SavedServer()
+    if server = ""
+        EnterAddress("https://")
     else
-        EnterDashboard()
+        UseServer(server)
+        StartWithServer()
     end if
 
     while true
         if ClockMs() >= m.nextAt
             if m.mode = "pairing"
                 PairingStep()
-            else
+            else if m.mode = "dashboard"
                 DashboardStep()
+            else
+                ' "address": nothing to fetch until someone types an address (serverInput).
+                m.nextAt = ClockMs() + 3600000
             end if
         end if
         waitMs = m.nextAt - ClockMs()
         if waitMs < 20 then waitMs = 20
         msg = wait(waitMs, m.port)
-        if type(msg) = "roSGNodeEvent" then HandleCommand(msg.getData())
+        if type(msg) = "roSGNodeEvent"
+            if msg.getField() = "serverInput"
+                CheckAddress(msg.getData())
+            else
+                HandleCommand(msg.getData())
+            end if
+        end if
         RebaseClock()
     end while
 end sub
@@ -76,19 +96,111 @@ sub EnterDashboard()
     m.nextAt = ClockMs()
 end sub
 
+' The address screen: waits for serverInput. prefill is what the text field starts with.
+sub EnterAddress(prefill as string)
+    m.mode = "address"
+    m.pairSession = invalid
+    m.top.addressStatus = { state: "idle", message: "", prefill: prefill }
+    m.top.mode = "address"
+    m.nextAt = ClockMs() + 3600000
+end sub
+
+sub StartWithServer()
+    if m.token = ""
+        EnterPairing()
+    else
+        EnterDashboard()
+    end if
+end sub
+
+' Points everything at server (an origin). One token per server, so a dev build pointed at the
+' mock, or a TV moved to another SPOOLROOM, never sends a token anywhere it didn't come from.
+sub UseServer(server as string)
+    m.server = server
+    m.top.serverLabel = ServerLabel(server)
+    m.tokenKey = "tvToken " + server
+    m.token = LoadToken()
+end sub
+
+' The address saved on this TV, or "" (never set, or no longer a valid address).
+function SavedServer() as string
+    if not m.registry.Exists("server") then return ""
+    parsed = ParseServerAddress(m.registry.Read("server"))
+    if parsed.ok then return parsed.origin
+    return ""
+end function
+
+' Checks a typed address: valid (https, origin only), then GET /api/tv/hello must say SPOOLROOM.
+' Only then is it saved and pairing starts. No token is ever sent here.
+sub CheckAddress(text as dynamic)
+    if m.mode <> "address" then return
+    parsed = ParseServerAddress(text)
+    if not parsed.ok
+        m.top.addressStatus = { state: "error", message: parsed.error }
+        return
+    end if
+    label = ServerLabel(parsed.origin)
+    m.top.addressStatus = { state: "checking", message: "Checking " + label + "..." }
+    res = RequestAt(parsed.origin, "GET", "/api/tv/hello", invalid, false, 10000)
+    if res.code = 200 and StrOf(res.json, "app") = "spoolroom" and NumOr(res.json, "tvApi", 0) >= 1
+        m.registry.Write("server", parsed.origin)
+        m.registry.Flush()
+        m.top.addressStatus = { state: "ok", message: "Found SPOOLROOM at " + label + "." }
+        UseServer(parsed.origin)
+        StartWithServer()
+        return
+    end if
+    m.top.addressStatus = { state: "error", message: HelloProblem(res, label) }
+end sub
+
+function HelloProblem(res as object, label as string) as string
+    if res.code <= 0
+        reason = res.failure
+        if reason = "" then reason = "no connection"
+        return "Can't reach " + label + " (" + reason + "). Check the address and the TV's network."
+    end if
+    if res.code = 429 then return label + " says too many tries. Wait a minute, then try again."
+    if res.code >= 500 then return label + " has a problem (server error " + NumText(res.code) + "). Try again shortly."
+    return label + " answers, but it isn't a SPOOLROOM server (or its SPOOLROOM is too old for TVs)."
+end function
+
+' Options › Change server address: unpair (best effort), forget the address, ask again.
+sub ChangeServer()
+    if m.baked <> "" then return
+    previous = m.server
+    ForgetPairing()
+    m.registry.Delete("server")
+    m.registry.Flush()
+    m.server = ""
+    m.tokenKey = ""
+    m.top.serverLabel = ""
+    if previous = "" then previous = "https://"
+    EnterAddress(previous)
+end sub
+
+' Best effort: tell SPOOLROOM to forget this TV, then forget the token here either way.
+sub ForgetPairing()
+    if m.token <> ""
+        body = {}
+        Request("POST", "/api/tv/unpair", body, true, 5000)
+        ClearToken()
+    end if
+    m.top.dashboard = {}
+    ClearPictures()
+end sub
+
 sub HandleCommand(command as dynamic)
     if not IsStringValue(command) then return
+    if command = "changeServer"
+        ChangeServer()
+        return
+    end if
+    ' Nothing to refresh or unpair before there is a server.
+    if m.mode = "address" then return
     if command = "refresh"
         m.nextAt = ClockMs()
     else if command = "unpair"
-        if m.token <> ""
-            ' Best effort: tell SPOOLROOM to forget this TV, then forget the token here either way.
-            body = {}
-            Request("POST", "/api/tv/unpair", body, true, 5000)
-            ClearToken()
-        end if
-        m.top.dashboard = {}
-        ClearPictures()
+        ForgetPairing()
         EnterPairing()
     end if
 end sub
@@ -305,12 +417,17 @@ end function
 ' One JSON request with a hard timeout. Returns { code, json, failure }.
 ' code is the HTTP status, a negative transfer error, or 0 when it never completed.
 function Request(method as string, path as string, body as dynamic, useToken as boolean, timeoutMs as integer) as object
+    return RequestAt(m.server, method, path, body, useToken, timeoutMs)
+end function
+
+' The same against any server origin (the address check calls it before the server is saved).
+function RequestAt(server as string, method as string, path as string, body as dynamic, useToken as boolean, timeoutMs as integer) as object
     result = { code: 0, json: invalid, failure: "" }
     xfer = CreateObject("roUrlTransfer")
     port = CreateObject("roMessagePort")
     xfer.SetMessagePort(port)
-    xfer.SetUrl(m.server + path)
-    if LCase(Left(m.server, 8)) = "https://"
+    xfer.SetUrl(server + path)
+    if LCase(Left(server, 8)) = "https://"
         ' Roku's built-in CA bundle verifies the server's certificate.
         xfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
     end if
@@ -347,7 +464,7 @@ function Request(method as string, path as string, body as dynamic, useToken as 
     return result
 end function
 
-' --------------------------------------------------------- clock, config ---
+' ------------------------------------------------------------------ clock ---
 
 function ClockMs() as integer
     return m.clock.TotalMilliseconds()
@@ -362,20 +479,6 @@ sub RebaseClock()
     if m.pairSession <> invalid then m.pairSession.expiresAt = m.pairSession.expiresAt - elapsed
 end sub
 
-function ServerUrl() as string
-    url = CreateObject("roAppInfo").GetValue("spoolroom_server").Trim()
-    if url = "" then url = "https://spoolroom.my.test"
-    while Right(url, 1) = "/"
-        url = Left(url, Len(url) - 1)
-    end while
-    return url
-end function
-
-function ServerLabel(url as string) as string
-    if LCase(Left(url, 8)) = "https://" then return Mid(url, 9)
-    if LCase(Left(url, 7)) = "http://" then return Mid(url, 8)
-    return url
-end function
 
 ' --------------------------------------------------------------- registry ---
 

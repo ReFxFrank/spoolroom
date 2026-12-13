@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  MainScene: switches between pairing and the dashboard, handles the remote,
+  MainScene: switches between the address screen, pairing and the dashboard, handles the remote,
   and owns the dialogs. All data comes from ApiTask.
 -->
 <component name="MainScene" extends="Scene">
@@ -14,6 +14,7 @@
     <children>
         <DashboardView id="dashboardView" visible="false" />
         <PairingView id="pairingView" visible="false" />
+        <ServerAddressView id="addressView" visible="false" />
         <Timer id="ticker" repeat="true" duration="1" />
     </children>
 </component>

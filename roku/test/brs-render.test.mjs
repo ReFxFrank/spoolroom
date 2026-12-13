@@ -3,7 +3,8 @@
  * interpreter (@rokucommunity/brs) with the mock dashboard and checks what text
  * and fills end up in the node tree. Catches runtime errors in the view code
  * (wrong field names, type mismatches, bad indexes) without a Roku.
- * Not covered: real rendering, fonts, focus, the Task thread, networking,
+ * The address screen is driven with remote keys (the interpreter's triggerKeyEvent).
+ * Not covered: real rendering, fonts, the Task thread, networking,
  * ChoiceDialog (the interpreter has no LabelList) and MainScene.
  */
 import assert from "node:assert/strict";
@@ -36,12 +37,13 @@ before(() => {
   let current = null;
   for (const line of run.stdout.split(/\r?\n/)) {
     if (line.startsWith("== ")) {
-      current = { text: [], cjk: [], colors: [], posters: [], raw: [] };
+      current = { text: [], cjk: [], colors: [], posters: [], submit: null, raw: [] };
       scenarios.set(line.slice(3).trim(), current);
     } else if (current && line.startsWith("T ")) current.text.push(line.slice(2));
     else if (current && line.startsWith("F ")) current.cjk.push(line.slice(2));
     else if (current && line.startsWith("C ")) current.colors.push(line.slice(2).trim());
     else if (current && line.startsWith("P ")) current.posters.push(line.slice(2).trim());
+    else if (current && line.startsWith("S ")) current.submit = line.slice(2);
     if (current) current.raw.push(line);
   }
 });
@@ -225,6 +227,54 @@ test("pairing: big spaced code, where to enter it, countdown, problems", () => {
   has("pairing-code", "Settings > People > TVs");
   has("pairing-code", "Code expires in 10:00");
   has("pairing-code", "Waiting for approval...");
-  has("pairing-code", "Server: spoolroom.my.test");
+  has("pairing-code", "Server: spoolroom.example.com");
+  has("pairing-code", "Back: exit");
+  lacks("pairing-code", "change address");
   has("pairing-trouble", "Trying again in 10 s.");
+});
+
+test("pairing: an address typed on the TV can be changed with *; no server yet shows no Server line", () => {
+  has("pairing-typed-address", "Server: spoolroom.example.com");
+  has("pairing-typed-address", "*: change address");
+  lacks("pairing-no-server", "Server:");
+});
+
+const submitted = (name) => {
+  const s = scenarios.get(name);
+  assert.ok(s, `scenario ${name} ran`);
+  return s.submit;
+};
+
+test("address screen: title, example, https:// prefilled, the keyboard, nothing sent yet", () => {
+  const n = "address-start";
+  has(n, "Your SPOOLROOM address");
+  has(n, "spoolroom.example.com");
+  assert.ok(text(n).includes("https://|"), text(n).join("\n"));
+  for (const k of ["a", "m", "n", "z", "0", ".", "-", ":", "https://", "http://", ".com", ".net", ".org", "Delete", "Clear", "Connect"]) {
+    assert.ok(text(n).includes(k), `key "${k}"`);
+  }
+  has(n, "Back: exit");
+  assert.equal(submitted(n), "");
+  // The focused key ("a") is the accent; every fill is opaque.
+  assert.ok(scenarios.get(n).colors.includes("0xCC4A12FF"), "a focused key");
+});
+
+test("address screen: arrows + OK, Replay deletes, remote keyboard letters type; Connect sends the text", () => {
+  assert.ok(text("address-typed").includes("https://spool.my-house.net|"), text("address-typed").join("\n"));
+  assert.equal(submitted("address-typed"), "");
+  assert.equal(submitted("address-submitted"), "https://spool.my-house.net");
+});
+
+test("address screen: checking blocks a second Connect; errors and the old address show", () => {
+  has("address-checking", "Checking spool.my-house.net...");
+  assert.equal(submitted("address-checking"), "", "Play while checking sends nothing");
+  has("address-error", "isn't a SPOOLROOM server");
+  assert.ok(scenarios.get("address-error").colors.length > 0);
+  assert.ok(text("address-prefilled").includes("https://spool.my-house.net|"));
+  // Up from Connect is .net; two to the left is http://, which swaps the scheme.
+  assert.ok(text("address-http").includes("http://spool.my-house.net|"), text("address-http").join("\n"));
+  // Down from http:// is Clear: back to the prefill.
+  assert.ok(text("address-cleared").includes("https://|"), text("address-cleared").join("\n"));
+  // A long address shows its end.
+  assert.ok(text("address-long").some((t) => t.startsWith("...") && t.endsWith("dyn-dns.net|")), text("address-long").join("\n"));
 });

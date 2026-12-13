@@ -77,7 +77,7 @@ feature needs an RFID tag, a Bambu barcode or a Bambu catalog entry.
 - Installable app (PWA) for phone and desktop, light and dark, built phone-first
 - Works offline: weigh-ins, moves, scans and ticks queue on the phone and sync later with their original times
 - Household members: invite people with a link; they can do everything except admin
-- A Roku TV channel shows printers, AMS slots, maintenance and low stock on the big screen ([roku/](roku/README.md))
+- A Roku TV channel shows printers, AMS slots, maintenance and low stock on the big screen; type your address on the TV once and pair it with a code ([roku/](roku/README.md))
 
 ## Quick start
 
@@ -103,6 +103,9 @@ scripts/setup.sh --local
 docker compose -f docker-compose.yml -f docker-compose.local.yml pull app
 docker compose -f docker-compose.yml -f docker-compose.local.yml up -d app
 ```
+
+Want to look around first? On a fresh install, **Load sample data** on Home fills every screen with a
+made-up household, and **Remove sample data** takes it out again.
 
 The full walkthrough, with DNS, the optional features and installing the app on your phone,
 is in **[Getting started](docs/getting-started.md)**.

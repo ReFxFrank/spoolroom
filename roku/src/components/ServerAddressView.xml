@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ServerAddressView: "Your SPOOLROOM address". Shown when the build has no
+  server baked in (plain `npm run build`) and none is saved on this TV yet, or
+  after Options > Change server address. An on-screen keyboard made for web
+  addresses (letters, digits, . - :, https:// / http:// and .com/.net/.org),
+  so it looks and behaves the same on every Roku OS version.
+
+  MainScene gives it focus; it handles the arrows, OK, Replay (delete) and
+  Play (connect) itself and leaves Back and * to the scene.
+-->
+<component name="ServerAddressView" extends="Group">
+    <interface>
+        <!-- From ApiTask: { state: "idle" | "checking" | "error" | "ok", message, prefill? }.
+             A prefill string replaces the typed text. -->
+        <field id="status" type="assocarray" alwaysNotify="true" onChange="onStatus" />
+        <!-- Out: the address to check, set when Connect (or Play) is pressed. -->
+        <field id="submit" type="string" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/common/values.brs" />
+    <script type="text/brightscript" uri="pkg:/components/common/ui.brs" />
+    <script type="text/brightscript" uri="pkg:/components/ServerAddressView.brs" />
+</component>

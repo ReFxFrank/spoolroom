@@ -86,7 +86,14 @@ export type SeedOp =
    * Prints booked through the app's own bookPrintJob: "Dry Pod Holder" twice (100 g + 40 g, then
    * 20 g), "龙猫 摆件" failed at 50 % (30 g planned, no price), and "Cable clip" still printing.
    */
-  | { op: "printHistory" };
+  | { op: "printHistory" }
+  /**
+   * Sample-data spec: save every inventory table to a JSON file (the app's own backup), empty the
+   * inventory so SPOOLROOM looks brand new, and put the file back afterwards. Sign-in is untouched.
+   */
+  | { op: "snapshotInventory"; file: string }
+  | { op: "wipeInventory" }
+  | { op: "restoreInventory"; file: string };
 
 export type SeedSpool = { id: number; code: string };
 
@@ -231,6 +238,9 @@ export type SeedResult =
       op: "dryingInfo";
       spools: { code: string; driedAt: number | null; sessions: { startedAt: number; endedAt: number | null; quick: boolean; temperatureC: number | null; method: string | null }[] }[];
     }
+  | { op: "snapshotInventory" }
+  | { op: "wipeInventory" }
+  | { op: "restoreInventory" }
   | { op: "printHistory"; serials: { p1s: string; p2s: string }; spools: { white: SeedSpool; teal: SeedSpool; grey: SeedSpool }; jobs: Record<"pod1" | "pod2" | "cjk" | "running", number> };
 
 export type SeedLabelPhotoCall = {
