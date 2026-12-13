@@ -1,0 +1,22 @@
+title=SPOOLROOM
+subtitle=Filament and printers on the big screen
+major_version=1
+minor_version=0
+build_version=1
+
+mm_icon_focus_fhd=pkg:/images/channel-poster_fhd.png
+mm_icon_focus_hd=pkg:/images/channel-poster_hd.png
+mm_icon_focus_sd=pkg:/images/channel-poster_sd.png
+
+splash_screen_fhd=pkg:/images/splash_fhd.png
+splash_screen_hd=pkg:/images/splash_hd.png
+splash_color=#0F0F11
+splash_min_time=600
+
+ui_resolutions=fhd
+rsg_version=1.2
+
+# SPOOLROOM settings (read with roAppInfo.GetValue). A dev build points
+# spoolroom_server at the mock server (npm run build -- --server http://<pc-ip>:8787).
+spoolroom_server=https://spoolroom.my.test
+spoolroom_keep_awake=1

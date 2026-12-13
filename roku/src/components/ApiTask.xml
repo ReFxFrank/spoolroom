@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ApiTask: the channel's only network and registry code, run as a long-lived
+  Task ("continuous server" pattern from Roku's Task docs). It owns the TV
+  token: the token is read from and written to the registry here and never
+  leaves this thread, so no view can display or log it.
+
+  Inputs:  command ("refresh" | "unpair")
+  Outputs: mode, pairing, pairingStatus, dashboard, net, serverLabel
+-->
+<component name="ApiTask" extends="Task">
+    <interface>
+        <field id="command" type="string" alwaysNotify="true" />
+        <field id="mode" type="string" value="starting" />
+        <field id="pairing" type="assocarray" alwaysNotify="true" />
+        <field id="pairingStatus" type="string" alwaysNotify="true" />
+        <field id="dashboard" type="assocarray" alwaysNotify="true" />
+        <field id="net" type="assocarray" alwaysNotify="true" />
+        <field id="serverLabel" type="string" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/common/values.brs" />
+    <script type="text/brightscript" uri="pkg:/components/ApiTask.brs" />
+</component>

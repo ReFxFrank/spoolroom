@@ -1,0 +1,52 @@
+# Keep the build context small and secret-free. The image is built from source + lockfile.
+
+# Secrets and local data: never in an image
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-wal
+*.db-shm
+*.pem
+
+# Dependencies and build output are recreated inside the build
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+public/sw.js
+public/sw.js.map
+
+# VCS, editors, CI, local tooling
+.git/
+.github/
+.vscode/
+.idea/
+.claude/
+.DS_Store
+npm-debug.log*
+.pnpm-debug.log*
+test-results/
+playwright-report/
+blob-report/
+playwright/.auth/
+e2e/.videos/
+
+# Recreated inside the build by scripts/copy-wasm.mjs (pnpm build) from the installed zxing-wasm
+public/wasm/
+
+# Ops files the image does not need (ops/docker/* is needed by the build)
+docker-compose*.yml
+Dockerfile
+.dockerignore
+ops/caddy/
+ops/server/
+ops/deploy.sh
+docs/
+
+# Roku channel (its own toolchain; not part of the app image)
+roku/

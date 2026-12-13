@@ -1,0 +1,12 @@
+# Try SPOOLROOM on this computer without a domain or HTTPS, at http://localhost:3000.
+#
+#   scripts/setup.sh --local
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build app
+#
+# Starts only the app (no Caddy) and publishes it on the loopback address, so nothing outside
+# this computer can reach it. Passkeys work on http://localhost (not on 127.0.0.1).
+
+services:
+  app:
+    ports:
+      - "127.0.0.1:3000:3000"

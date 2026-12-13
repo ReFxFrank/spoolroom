@@ -1,0 +1,675 @@
+{
+  "checkedOn": "2026-12-12",
+  "source": "https://us.store.bambulab.com/sitemap_products_1.xml",
+  "pages": [
+    {
+      "handle": "abs-filament",
+      "url": "https://us.store.bambulab.com/products/abs-filament",
+      "name": "ABS",
+      "variants": [
+        {"id":"42851556556936","code":"40102","color":"Silver","format":"refill","weightG":1000},
+        {"id":"41195746295944","code":"40102","color":"Silver","format":"spool","weightG":1000},
+        {"id":"40475105460360","code":"40101","color":"Black","format":"refill","weightG":1000},
+        {"id":"41216786432136","code":"40101","color":"Black","format":"spool","weightG":1000},
+        {"id":"40475105493128","code":"40100","color":"White","format":"refill","weightG":1000},
+        {"id":"41216786694280","code":"40100","color":"White","format":"spool","weightG":1000},
+        {"id":"42512928833672","code":"40500","color":"Bambu Green","format":"refill","weightG":1000},
+        {"id":"42720053952648","code":"40502","color":"Olive","format":"refill","weightG":1000},
+        {"id":"42720059097224","code":"40402","color":"Tangerine Yellow","format":"refill","weightG":1000},
+        {"id":"42512931750024","code":"40300","color":"Orange","format":"refill","weightG":1000},
+        {"id":"40475105525896","code":"40200","color":"Red","format":"refill","weightG":1000},
+        {"id":"42720053362824","code":"40601","color":"Azure","format":"refill","weightG":1000},
+        {"id":"40475105591432","code":"40600","color":"Blue","format":"refill","weightG":1000},
+        {"id":"42720052707464","code":"40602","color":"Navy Blue","format":"refill","weightG":1000}
+      ]
+    },
+    {
+      "handle": "abs-gf",
+      "url": "https://us.store.bambulab.com/products/abs-gf",
+      "name": "ABS-GF",
+      "variants": [
+        {"id":"42166898163848","code":"41300","color":"Orange","format":"spool","weightG":1000},
+        {"id":"42166898229384","code":"41200","color":"Red","format":"spool","weightG":1000},
+        {"id":"42414474821768","code":"41600","color":"Blue","format":"spool","weightG":1000},
+        {"id":"42166898327688","code":"41100","color":"White","format":"spool","weightG":1000},
+        {"id":"42166898360456","code":"41102","color":"Gray","format":"spool","weightG":1000},
+        {"id":"42166898393224","code":"41101","color":"Black","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "asa-aero",
+      "url": "https://us.store.bambulab.com/products/asa-aero",
+      "name": "ASA Aero",
+      "variants": [
+        {"id":"42102807494792","code":"46100","color":"White","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "asa-cf",
+      "url": "https://us.store.bambulab.com/products/asa-cf",
+      "name": "ASA-CF",
+      "variants": [
+        {"id":"42935777525896","code":"46101","color":"Black","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "asa-filament",
+      "url": "https://us.store.bambulab.com/products/asa-filament",
+      "name": "ASA",
+      "variants": [
+        {"id":"41227780849800","code":"45100","color":"White","format":"spool","weightG":1000},
+        {"id":"41227780751496","code":"45500","color":"Green","format":"spool","weightG":1000},
+        {"id":"41227780817032","code":"45101","color":"Black","format":"spool","weightG":1000},
+        {"id":"41227780882568","code":"45102","color":"Gray","format":"spool","weightG":1000},
+        {"id":"41227780718728","code":"45200","color":"Red","format":"spool","weightG":1000},
+        {"id":"41227780784264","code":"45600","color":"Blue","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pa6-cf",
+      "url": "https://us.store.bambulab.com/products/pa6-cf",
+      "name": "PA6-CF",
+      "variants": [
+        {"id":"41270316564616","code":"72100","color":"Black","format":"spool","weightG":500},
+        {"id":"41270316630152","code":"72100","color":"Black","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pa6-gf",
+      "url": "https://us.store.bambulab.com/products/pa6-gf",
+      "name": "PA6-GF",
+      "variants": [
+        {"id":"41924135714952","code":"72600","color":"Blue","format":"spool","weightG":1000},
+        {"id":"41924135747720","code":"72200","color":"Orange","format":"spool","weightG":1000},
+        {"id":"41924135878792","code":"72102","color":"White","format":"spool","weightG":1000},
+        {"id":"41924135911560","code":"72103","color":"Gray","format":"spool","weightG":1000},
+        {"id":"41924135944328","code":"72104","color":"Black","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "paht-cf",
+      "url": "https://us.store.bambulab.com/products/paht-cf",
+      "name": "PAHT-CF",
+      "variants": [
+        {"id":"41009510711432","code":"70100","color":"Black","format":"spool","weightG":500},
+        {"id":"41009450483848","code":"70100","color":"Black","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pc-filament",
+      "url": "https://us.store.bambulab.com/products/pc-filament",
+      "name": "PC",
+      "variants": [
+        {"id":"41135409496200","code":"60103","color":"Transparent","format":"spool","weightG":1000},
+        {"id":"40741214617736","code":"60102","color":"Clear Black","format":"spool","weightG":1000},
+        {"id":"41135409528968","code":"60101","color":"Black","format":"spool","weightG":1000},
+        {"id":"40741214650504","code":"60100","color":"White","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pc-fr",
+      "url": "https://us.store.bambulab.com/products/pc-fr",
+      "name": "PC FR",
+      "variants": [
+        {"id":"43160588058760","code":"63100","color":"Black","format":"spool","weightG":1000},
+        {"id":"43160587993224","code":"63101","color":"White","format":"spool","weightG":1000},
+        {"id":"43160588025992","code":"63102","color":"Gray","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pet-cf",
+      "url": "https://us.store.bambulab.com/products/pet-cf",
+      "name": "PET-CF",
+      "variants": [
+        {"id":"41090354348168","code":"71100","color":"Black","format":"spool","weightG":500},
+        {"id":"41090354380936","code":"71100","color":"Black","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "petg-basic",
+      "url": "https://us.store.bambulab.com/products/petg-basic",
+      "name": "PETG Basic",
+      "variants": [
+        {"id":"738167451007287296","code":"30301","color":"Orange","format":"refill","weightG":1000},
+        {"id":"738167451007287302","code":"30301","color":"Orange","format":"spool","weightG":1000},
+        {"id":"703099511296864305","code":"30201","color":"Red","format":"refill","weightG":1000},
+        {"id":"703099511296864311","code":"30201","color":"Red","format":"spool","weightG":1000},
+        {"id":"804126468832546852","code":"30702","color":"Hot Pink","format":"refill","weightG":1000},
+        {"id":"804126468832546858","code":"30702","color":"Hot Pink","format":"spool","weightG":1000},
+        {"id":"804126468832546816","code":"30701","color":"Purple","format":"refill","weightG":1000},
+        {"id":"804126468832546822","code":"30701","color":"Purple","format":"spool","weightG":1000},
+        {"id":"703099511296864317","code":"30402","color":"Yellow","format":"refill","weightG":1000},
+        {"id":"703099511296864323","code":"30402","color":"Yellow","format":"spool","weightG":1000},
+        {"id":"804126468832546828","code":"30404","color":"Sunflower Yellow","format":"refill","weightG":1000},
+        {"id":"804126468832546834","code":"30404","color":"Sunflower Yellow","format":"spool","weightG":1000},
+        {"id":"738167451007287308","code":"30502","color":"Green","format":"refill","weightG":1000},
+        {"id":"738167451007287314","code":"30502","color":"Green","format":"spool","weightG":1000},
+        {"id":"804126468832546840","code":"30504","color":"Bright Green","format":"refill","weightG":1000},
+        {"id":"804126468832546846","code":"30504","color":"Bright Green","format":"spool","weightG":1000},
+        {"id":"738167451007287320","code":"30604","color":"Navy Blue","format":"refill","weightG":1000},
+        {"id":"738167451007287326","code":"30604","color":"Navy Blue","format":"spool","weightG":1000},
+        {"id":"703099511296864329","code":"30603","color":"Reflex Blue","format":"refill","weightG":1000},
+        {"id":"703099511296864335","code":"30603","color":"Reflex Blue","format":"spool","weightG":1000},
+        {"id":"703099511296864269","code":"30105","color":"Black","format":"refill","weightG":1000},
+        {"id":"703099511296864275","code":"30105","color":"Black","format":"spool","weightG":1000},
+        {"id":"703099511296864281","code":"30106","color":"White","format":"refill","weightG":1000},
+        {"id":"703099511296864287","code":"30106","color":"White","format":"spool","weightG":1000},
+        {"id":"738167451007287332","code":"30403","color":"Dark Beige","format":"refill","weightG":1000},
+        {"id":"738167451007287338","code":"30403","color":"Dark Beige","format":"spool","weightG":1000},
+        {"id":"703099511296864341","code":"30800","color":"Dark Brown","format":"refill","weightG":1000},
+        {"id":"703099511296864347","code":"30800","color":"Dark Brown","format":"spool","weightG":1000},
+        {"id":"703099511296864293","code":"30107","color":"Gray","format":"refill","weightG":1000},
+        {"id":"703099511296864299","code":"30107","color":"Gray","format":"spool","weightG":1000},
+        {"id":"738167451007287344","code":"30108","color":"Misty Blue","format":"refill","weightG":1000},
+        {"id":"738167451007287350","code":"30108","color":"Misty Blue","format":"spool","weightG":1000},
+        {"id":"738167451007287356","code":"30503","color":"Pine Green","format":"refill","weightG":1000},
+        {"id":"738167451007287362","code":"30503","color":"Pine Green","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "petg-cf",
+      "url": "https://us.store.bambulab.com/products/petg-cf",
+      "name": "PETG-CF",
+      "variants": [
+        {"id":"41230658011272","code":"31600","color":"Indigo Blue","format":"spool","weightG":1000},
+        {"id":"41230658044040","code":"31500","color":"Malachite Green","format":"spool","weightG":1000},
+        {"id":"41392116465800","code":"31101","color":"Titan Gray","format":"spool","weightG":1000},
+        {"id":"785018767322128385","code":"31101","color":"Titan Gray","format":"refill","weightG":1000},
+        {"id":"41230657978504","code":"31200","color":"Brick Red","format":"spool","weightG":1000},
+        {"id":"41230657945736","code":"31700","color":"Violet Purple","format":"spool","weightG":1000},
+        {"id":"41065287811208","code":"31100","color":"Black","format":"spool","weightG":1000},
+        {"id":"42831994126472","code":"31100","color":"Black","format":"refill","weightG":1000}
+      ]
+    },
+    {
+      "handle": "petg-hf",
+      "url": "https://us.store.bambulab.com/products/petg-hf",
+      "name": "PETG HF",
+      "variants": [
+        {"id":"42735939715208","code":"33102","color":"Black","format":"refill","weightG":1000},
+        {"id":"42735939682440","code":"33102","color":"Black","format":"spool","weightG":1000},
+        {"id":"42735939813512","code":"33100","color":"White","format":"spool","weightG":1000},
+        {"id":"42735939551368","code":"33200","color":"Red","format":"spool","weightG":1000},
+        {"id":"42735939747976","code":"33101","color":"Gray","format":"spool","weightG":1000},
+        {"id":"654207405072093185","code":"33103","color":"Dark Gray","format":"spool","weightG":1000},
+        {"id":"654207405072093191","code":"33401","color":"Cream","format":"spool","weightG":1000},
+        {"id":"654943233990885377","code":"33400","color":"Yellow","format":"spool","weightG":1000},
+        {"id":"654207405072093197","code":"33300","color":"Orange","format":"spool","weightG":1000},
+        {"id":"659540022699311104","code":"33801","color":"Peanut Brown","format":"spool","weightG":1000},
+        {"id":"654943233990885383","code":"33501","color":"Lime Green","format":"spool","weightG":1000},
+        {"id":"654207405072093203","code":"33500","color":"Green","format":"spool","weightG":1000},
+        {"id":"654943233990885389","code":"33502","color":"Forest Green","format":"spool","weightG":1000},
+        {"id":"654943233990885395","code":"33601","color":"Lake Blue","format":"spool","weightG":1000},
+        {"id":"42735939420296","code":"33600","color":"Blue","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "petg-matte",
+      "url": "https://us.store.bambulab.com/products/petg-matte",
+      "name": "PETG Matte",
+      "variants": [
+        {"id":"773790146574200858","code":"35101","color":"Black","format":"refill","weightG":1000},
+        {"id":"773790146574200864","code":"35101","color":"Black","format":"spool","weightG":1000},
+        {"id":"773790146574200846","code":"35100","color":"White","format":"refill","weightG":1000},
+        {"id":"773790146574200852","code":"35100","color":"White","format":"spool","weightG":1000},
+        {"id":"773790146574200882","code":"35102","color":"Gray","format":"refill","weightG":1000},
+        {"id":"773790146574200888","code":"35102","color":"Gray","format":"spool","weightG":1000},
+        {"id":"773790146574200894","code":"35700","color":"Pink","format":"refill","weightG":1000},
+        {"id":"773790146574200900","code":"35700","color":"Pink","format":"spool","weightG":1000},
+        {"id":"773790146574200918","code":"35702","color":"Violet","format":"refill","weightG":1000},
+        {"id":"773790146574200924","code":"35702","color":"Violet","format":"spool","weightG":1000},
+        {"id":"773790146574200906","code":"35600","color":"Baby Blue","format":"refill","weightG":1000},
+        {"id":"773790146574200912","code":"35600","color":"Baby Blue","format":"spool","weightG":1000},
+        {"id":"773790146574200930","code":"35501","color":"Avocado Green","format":"refill","weightG":1000},
+        {"id":"773790146574200936","code":"35501","color":"Avocado Green","format":"spool","weightG":1000},
+        {"id":"773790146574200870","code":"35500","color":"Lime","format":"refill","weightG":1000},
+        {"id":"773790146574200876","code":"35500","color":"Lime","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "petg-translucent",
+      "url": "https://us.store.bambulab.com/products/petg-translucent",
+      "name": "PETG Translucent",
+      "variants": [
+        {"id":"42720024952968","code":"32501","color":"Teal","format":"refill","weightG":1000},
+        {"id":"41638808092808","code":"32501","color":"Teal","format":"spool","weightG":1000},
+        {"id":"42720023445640","code":"32600","color":"Light Blue","format":"refill","weightG":1000},
+        {"id":"41638807994504","code":"32600","color":"Light Blue","format":"spool","weightG":1000},
+        {"id":"42479468281992","code":"32101","color":"Clear","format":"refill","weightG":1000},
+        {"id":"42235108098184","code":"32101","color":"Clear","format":"spool","weightG":1000},
+        {"id":"42828180390024","code":"32100","color":"Gray","format":"refill","weightG":1000},
+        {"id":"42720025804936","code":"32500","color":"Olive","format":"refill","weightG":1000},
+        {"id":"42797055869064","code":"32800","color":"Brown","format":"refill","weightG":1000},
+        {"id":"42720026656904","code":"32300","color":"Orange","format":"refill","weightG":1000},
+        {"id":"42720032653448","code":"32200","color":"Pink","format":"refill","weightG":1000},
+        {"id":"42720027771016","code":"32700","color":"Purple","format":"refill","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-aero",
+      "url": "https://us.store.bambulab.com/products/pla-aero",
+      "name": "PLA Aero",
+      "variants": [
+        {"id":"41238296625288","code":"14102","color":"White","format":"spool","weightG":1000},
+        {"id":"42742670524552","code":"14104","color":"Gray","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-basic-filament",
+      "url": "https://us.store.bambulab.com/products/pla-basic-filament",
+      "name": "PLA Basic",
+      "variants": [
+        {"id":"40475106640008","code":"10100","color":"Jade White","format":"refill","weightG":1000},
+        {"id":"41078274687112","code":"10100","color":"Jade White","format":"spool","weightG":1000},
+        {"id":"40475106771080","code":"10201","color":"Beige","format":"refill","weightG":1000},
+        {"id":"42844628975752","code":"10104","color":"Light Gray","format":"refill","weightG":1000},
+        {"id":"40475106836616","code":"10400","color":"Yellow","format":"refill","weightG":1000},
+        {"id":"43045596233864","code":"10402","color":"Sunflower Yellow","format":"refill","weightG":1000},
+        {"id":"565815336288092161","code":"10402","color":"Sunflower Yellow","format":"spool","weightG":1000},
+        {"id":"43045599543432","code":"10301","color":"Pumpkin Orange","format":"refill","weightG":1000},
+        {"id":"565815336288092167","code":"10301","color":"Pumpkin Orange","format":"spool","weightG":1000},
+        {"id":"40475106672776","code":"10300","color":"Orange","format":"refill","weightG":1000},
+        {"id":"807090194875465728","code":"10300","color":"Orange","format":"spool","weightG":1000},
+        {"id":"41884191195272","code":"10401","color":"Gold","format":"refill","weightG":1000},
+        {"id":"43045598167176","code":"10503","color":"Bright Green","format":"refill","weightG":1000},
+        {"id":"41884190146696","code":"10501","color":"Bambu Green","format":"refill","weightG":1000},
+        {"id":"41135419228296","code":"10501","color":"Bambu Green","format":"spool","weightG":1000},
+        {"id":"41884193030280","code":"10502","color":"Mistletoe Green","format":"refill","weightG":1000},
+        {"id":"43257238290568","code":"10502","color":"Mistletoe Green","format":"spool","weightG":1000},
+        {"id":"40475106902152","code":"10203","color":"Pink","format":"refill","weightG":1000},
+        {"id":"43045599019144","code":"10204","color":"Hot Pink","format":"refill","weightG":1000},
+        {"id":"565815336288092173","code":"10204","color":"Hot Pink","format":"spool","weightG":1000},
+        {"id":"41884192211080","code":"10202","color":"Magenta","format":"refill","weightG":1000},
+        {"id":"40475107000456","code":"10200","color":"Red","format":"refill","weightG":1000},
+        {"id":"41078274621576","code":"10200","color":"Red","format":"spool","weightG":1000},
+        {"id":"43045591679112","code":"10205","color":"Maroon Red","format":"refill","weightG":1000},
+        {"id":"41884191752328","code":"10700","color":"Purple","format":"refill","weightG":1000},
+        {"id":"43045597446280","code":"10701","color":"Indigo Purple","format":"refill","weightG":1000},
+        {"id":"565815336288092179","code":"10701","color":"Indigo Purple","format":"spool","weightG":1000},
+        {"id":"43045596921992","code":"10605","color":"Turquoise","format":"refill","weightG":1000},
+        {"id":"41884192571528","code":"10603","color":"Cyan","format":"refill","weightG":1000},
+        {"id":"43257238749320","code":"10603","color":"Cyan","format":"spool","weightG":1000},
+        {"id":"43045599215752","code":"10604","color":"Cobalt Blue","format":"refill","weightG":1000},
+        {"id":"40475106705544","code":"10601","color":"Blue","format":"refill","weightG":1000},
+        {"id":"41142110093448","code":"10601","color":"Blue","format":"spool","weightG":1000},
+        {"id":"40475106967688","code":"10800","color":"Brown","format":"refill","weightG":1000},
+        {"id":"43045598724232","code":"10802","color":"Cocoa Brown","format":"refill","weightG":1000},
+        {"id":"565815336288092185","code":"10802","color":"Cocoa Brown","format":"spool","weightG":1000},
+        {"id":"41884190703752","code":"10801","color":"Bronze","format":"refill","weightG":1000},
+        {"id":"40475106738312","code":"10103","color":"Gray","format":"refill","weightG":1000},
+        {"id":"41211562819720","code":"10103","color":"Gray","format":"spool","weightG":1000},
+        {"id":"40475106803848","code":"10102","color":"Silver","format":"refill","weightG":1000},
+        {"id":"40475106869384","code":"10602","color":"Blue Grey","format":"refill","weightG":1000},
+        {"id":"42844629008520","code":"10105","color":"Dark Gray","format":"refill","weightG":1000},
+        {"id":"40988815556744","code":"10101","color":"Black","format":"refill","weightG":1000},
+        {"id":"41078274654344","code":"10101","color":"Black","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-basic-gradient",
+      "url": "https://us.store.bambulab.com/products/pla-basic-gradient",
+      "name": "PLA Basic Gradient",
+      "variants": [
+        {"id":"43158301278344","code":"10903","color":"Pink Citrus","format":"spool","weightG":1000},
+        {"id":"43176275312776","code":"10906","color":"Dusk Glare","format":"spool","weightG":1000},
+        {"id":"41215835570312","code":"10900","color":"Arctic Whisper","format":"spool","weightG":1000},
+        {"id":"41215835603080","code":"10901","color":"Solar Breeze","format":"spool","weightG":1000},
+        {"id":"43158301212808","code":"10905","color":"Blueberry Bubblegum","format":"spool","weightG":1000},
+        {"id":"43158301245576","code":"10904","color":"Mint Lime","format":"spool","weightG":1000},
+        {"id":"41215835635848","code":"10902","color":"Ocean to Meadow","format":"spool","weightG":1000},
+        {"id":"43158301180040","code":"10907","color":"Cotton Candy Cloud","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-cf",
+      "url": "https://us.store.bambulab.com/products/pla-cf",
+      "name": "PLA-CF",
+      "variants": [
+        {"id":"41145212076168","code":"14200","color":"Burgundy Red","format":"spool","weightG":1000},
+        {"id":"41158283591816","code":"14500","color":"Matcha Green","format":"spool","weightG":1000},
+        {"id":"41145212108936","code":"14101","color":"Lava Gray","format":"spool","weightG":1000},
+        {"id":"42831855714440","code":"14101","color":"Lava Gray","format":"refill","weightG":1000},
+        {"id":"41145212043400","code":"14600","color":"Jeans Blue","format":"spool","weightG":1000},
+        {"id":"41003202248840","code":"14100","color":"Black","format":"spool","weightG":1000},
+        {"id":"42831855747208","code":"14100","color":"Black","format":"refill","weightG":1000},
+        {"id":"41286543278216","code":"14601","color":"Royal Blue","format":"spool","weightG":1000},
+        {"id":"41286543245448","code":"14700","color":"Iris Purple","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-galaxy",
+      "url": "https://us.store.bambulab.com/products/pla-galaxy",
+      "name": "PLA Galaxy",
+      "variants": [
+        {"id":"41834260168840","code":"13602","color":"Purple","format":"spool","weightG":1000},
+        {"id":"41834260070536","code":"13503","color":"Green","format":"spool","weightG":1000},
+        {"id":"41834260103304","code":"13504","color":"Nebulae","format":"spool","weightG":1000},
+        {"id":"41834260037768","code":"13203","color":"Brown","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-glow",
+      "url": "https://us.store.bambulab.com/products/pla-glow",
+      "name": "PLA Glow",
+      "variants": [
+        {"id":"41558487859336","code":"15500","color":"Glow Green","format":"spool","weightG":1000},
+        {"id":"41558487892104","code":"15200","color":"Glow Pink","format":"spool","weightG":1000},
+        {"id":"41558487793800","code":"15300","color":"Glow Orange","format":"spool","weightG":1000},
+        {"id":"41558487924872","code":"15400","color":"Glow Yellow","format":"spool","weightG":1000},
+        {"id":"41558487826568","code":"15600","color":"Glow Blue","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-marble",
+      "url": "https://us.store.bambulab.com/products/pla-marble",
+      "name": "PLA Marble",
+      "variants": [
+        {"id":"41143160668296","code":"13201","color":"Red Granite","format":"spool","weightG":1000},
+        {"id":"41003162992776","code":"13103","color":"White Marble","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-matte",
+      "url": "https://us.store.bambulab.com/products/pla-matte",
+      "name": "PLA Matte",
+      "variants": [
+        {"id":"40489681780872","code":"11100","color":"Ivory White","format":"refill","weightG":1000},
+        {"id":"41078280159368","code":"11100","color":"Ivory White","format":"spool","weightG":1000},
+        {"id":"43292383936648","code":"11103","color":"Bone White","format":"refill","weightG":1000},
+        {"id":"40489681911944","code":"11400","color":"Lemon Yellow","format":"refill","weightG":1000},
+        {"id":"40489681846408","code":"11300","color":"Mandarin Orange","format":"refill","weightG":1000},
+        {"id":"42984890040456","code":"11300","color":"Mandarin Orange","format":"spool","weightG":1000},
+        {"id":"40489681879176","code":"11201","color":"Sakura Pink","format":"refill","weightG":1000},
+        {"id":"40489682108552","code":"11700","color":"Lilac purple","format":"refill","weightG":1000},
+        {"id":"43292383969416","code":"11204","color":"Plum","format":"refill","weightG":1000},
+        {"id":"40489682043016","code":"11200","color":"Scarlet Red","format":"refill","weightG":1000},
+        {"id":"41078280061064","code":"11200","color":"Scarlet Red","format":"spool","weightG":1000},
+        {"id":"41884207415432","code":"11202","color":"Dark Red","format":"refill","weightG":1000},
+        {"id":"43292384034952","code":"11502","color":"Apple Green","format":"refill","weightG":1000},
+        {"id":"40489681977480","code":"11500","color":"Grass Green","format":"refill","weightG":1000},
+        {"id":"41884210233480","code":"11501","color":"Dark Green","format":"refill","weightG":1000},
+        {"id":"40489682075784","code":"11601","color":"Ice Blue","format":"refill","weightG":1000},
+        {"id":"43292384002184","code":"11603","color":"Sky Blue","format":"refill","weightG":1000},
+        {"id":"40489682141320","code":"11600","color":"Marine Blue","format":"refill","weightG":1000},
+        {"id":"41078280093832","code":"11600","color":"Marine Blue","format":"spool","weightG":1000},
+        {"id":"41884207972488","code":"11602","color":"Dark Blue","format":"refill","weightG":1000},
+        {"id":"42259062620296","code":"11401","color":"Desert Tan","format":"refill","weightG":1000},
+        {"id":"807090169793552385","code":"11401","color":"Desert Tan","format":"spool","weightG":1000},
+        {"id":"40489682010248","code":"11800","color":"Latte Brown","format":"refill","weightG":1000},
+        {"id":"43292384100488","code":"11803","color":"Caramel","format":"refill","weightG":1000},
+        {"id":"43292384133256","code":"11203","color":"Terracotta","format":"refill","weightG":1000},
+        {"id":"41884208529544","code":"11801","color":"Dark Brown","format":"refill","weightG":1000},
+        {"id":"43292384067720","code":"11802","color":"Dark Chocolate","format":"refill","weightG":1000},
+        {"id":"40489681813640","code":"11102","color":"Ash Gray","format":"refill","weightG":1000},
+        {"id":"41078280192136","code":"11102","color":"Ash Gray","format":"spool","weightG":1000},
+        {"id":"43292384166024","code":"11104","color":"Nardo Gray","format":"refill","weightG":1000},
+        {"id":"40489681944712","code":"11101","color":"Charcoal","format":"refill","weightG":1000},
+        {"id":"41078280126600","code":"11101","color":"Charcoal","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-metal",
+      "url": "https://us.store.bambulab.com/products/pla-metal",
+      "name": "PLA Metal",
+      "variants": [
+        {"id":"41002951770248","code":"13600","color":"Cobalt Blue Metallic","format":"spool","weightG":1000},
+        {"id":"41002960552072","code":"13500","color":"Oxide Green Metallic","format":"spool","weightG":1000},
+        {"id":"41002951737480","code":"13400","color":"Iridium Gold Metallic","format":"spool","weightG":1000},
+        {"id":"41150855577736","code":"13800","color":"Copper Brown Metallic","format":"spool","weightG":1000},
+        {"id":"41150855610504","code":"13100","color":"Iron Gray Metallic","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-palette",
+      "url": "https://us.store.bambulab.com/products/pla-palette",
+      "name": "PLA Palette",
+      "variants": [
+        {"id":"792646054741835786","code":"18600","color":"Cyan","format":"spool","weightG":1000},
+        {"id":"792646054746030080","code":"18200","color":"Magenta","format":"spool","weightG":1000},
+        {"id":"792646054746030086","code":"18400","color":"Yellow","format":"spool","weightG":1000},
+        {"id":"792646054746030092","code":"18101","color":"Key","format":"spool","weightG":1000},
+        {"id":"792646054746030098","code":"18100","color":"White","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-pure",
+      "url": "https://us.store.bambulab.com/products/pla-pure",
+      "name": "PLA Pure",
+      "variants": [
+        {"id":"738885389516173323","code":"17200","color":"Milky Pink","format":"refill","weightG":1000},
+        {"id":"738885389516173329","code":"17200","color":"Milky Pink","format":"spool","weightG":1000},
+        {"id":"738885389516173335","code":"17600","color":"Baby Blue","format":"refill","weightG":1000},
+        {"id":"738885389516173341","code":"17600","color":"Baby Blue","format":"spool","weightG":1000},
+        {"id":"738885389516173347","code":"17300","color":"Apricot","format":"refill","weightG":1000},
+        {"id":"738885389516173353","code":"17300","color":"Apricot","format":"spool","weightG":1000},
+        {"id":"738885389516173359","code":"17100","color":"Pure White","format":"refill","weightG":1000},
+        {"id":"738885389516173365","code":"17100","color":"Pure White","format":"spool","weightG":1000},
+        {"id":"738885389516173371","code":"17101","color":"Absolute Black","format":"refill","weightG":1000},
+        {"id":"738885389516173377","code":"17101","color":"Absolute Black","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-silk-multi-color",
+      "url": "https://us.store.bambulab.com/products/pla-silk-multi-color",
+      "name": "PLA Silk Multi-Color",
+      "variants": [
+        {"id":"601310725769670660","code":"13912","color":"Dawn Radiance","format":"spool","weightG":1000},
+        {"id":"601310725769670666","code":"13909","color":"Aurora Purple","format":"spool","weightG":1000},
+        {"id":"601310725769670672","code":"13906","color":"South Beach","format":"spool","weightG":1000},
+        {"id":"665320147333804041","code":"13916","color":"Phantom Blue","format":"spool","weightG":1000},
+        {"id":"665320147333804035","code":"13913","color":"Mystic Magenta","format":"spool","weightG":1000},
+        {"id":"41629533372552","code":"13903","color":"Neon City","format":"spool","weightG":1000},
+        {"id":"41629533339784","code":"13902","color":"Midnight Blaze","format":"spool","weightG":1000},
+        {"id":"41629533307016","code":"13901","color":"Gilded Rose","format":"spool","weightG":1000},
+        {"id":"41629533405320","code":"13904","color":"Blue Hawaii","format":"spool","weightG":1000},
+        {"id":"43097174704264","code":"13905","color":"Velvet Eclipse","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-silk-upgrade",
+      "url": "https://us.store.bambulab.com/products/pla-silk-upgrade",
+      "name": "PLA Silk+",
+      "variants": [
+        {"id":"43128679792776","code":"13405","color":"Gold","format":"spool","weightG":1000},
+        {"id":"669699942791499778","code":"13405","color":"Gold","format":"refill","weightG":1000},
+        {"id":"43128679858312","code":"13108","color":"Titan Gray","format":"spool","weightG":1000},
+        {"id":"669699942791499784","code":"13108","color":"Titan Gray","format":"refill","weightG":1000},
+        {"id":"43128679760008","code":"13109","color":"Silver","format":"spool","weightG":1000},
+        {"id":"669699942791499790","code":"13109","color":"Silver","format":"refill","weightG":1000},
+        {"id":"43128679727240","code":"13110","color":"White","format":"spool","weightG":1000},
+        {"id":"669699942791499796","code":"13110","color":"White","format":"refill","weightG":1000},
+        {"id":"43128680022152","code":"13205","color":"Candy Red","format":"spool","weightG":1000},
+        {"id":"43128679989384","code":"13506","color":"Candy Green","format":"spool","weightG":1000},
+        {"id":"43128679825544","code":"13507","color":"Mint","format":"spool","weightG":1000},
+        {"id":"43128679628936","code":"13604","color":"Blue","format":"spool","weightG":1000},
+        {"id":"43128679956616","code":"13603","color":"Baby Blue","format":"spool","weightG":1000},
+        {"id":"43128679661704","code":"13702","color":"Purple","format":"spool","weightG":1000},
+        {"id":"43128679891080","code":"13206","color":"Rose Gold","format":"spool","weightG":1000},
+        {"id":"43128679694472","code":"13207","color":"Pink","format":"spool","weightG":1000},
+        {"id":"43128679923848","code":"13404","color":"Champagne","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-sparkle",
+      "url": "https://us.store.bambulab.com/products/pla-sparkle",
+      "name": "PLA Sparkle",
+      "variants": [
+        {"id":"41002885349512","code":"13501","color":"Alpine Green Sparkle","format":"spool","weightG":1000},
+        {"id":"41158137544840","code":"13102","color":"Slate Gray Sparkle","format":"spool","weightG":1000},
+        {"id":"41158137577608","code":"13700","color":"Royal Purple Sparkle","format":"spool","weightG":1000},
+        {"id":"41002885382280","code":"13200","color":"Crimson Red Sparkle","format":"spool","weightG":1000},
+        {"id":"41002885415048","code":"13101","color":"Onyx Black Sparkle","format":"spool","weightG":1000},
+        {"id":"42259081789576","code":"13402","color":"Classic Gold Sparkle","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-tough-upgrade",
+      "url": "https://us.store.bambulab.com/products/pla-tough-upgrade",
+      "name": "PLA Tough+",
+      "variants": [
+        {"id":"624483921975980080","code":"12104","color":"Black","format":"spool","weightG":1000},
+        {"id":"656734648064118798","code":"12104","color":"Black","format":"refill","weightG":1000},
+        {"id":"624483921975980044","code":"12107","color":"White","format":"spool","weightG":1000},
+        {"id":"656734648064118786","code":"12107","color":"White","format":"refill","weightG":1000},
+        {"id":"624483921975980050","code":"12401","color":"Yellow","format":"spool","weightG":1000},
+        {"id":"624483921975980056","code":"12301","color":"Orange","format":"spool","weightG":1000},
+        {"id":"624483921975980062","code":"12105","color":"Gray","format":"spool","weightG":1000},
+        {"id":"656734648064118792","code":"12105","color":"Gray","format":"refill","weightG":1000},
+        {"id":"624483921975980068","code":"12106","color":"Silver","format":"spool","weightG":1000},
+        {"id":"624483921975980074","code":"12601","color":"Cyan","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-translucent",
+      "url": "https://us.store.bambulab.com/products/pla-translucent",
+      "name": "PLA Translucent",
+      "variants": [
+        {"id":"593999615827689487","code":"13612","color":"Teal","format":"spool","weightG":1000},
+        {"id":"593999615827689493","code":"13611","color":"Blue","format":"spool","weightG":1000},
+        {"id":"593999615827689505","code":"13301","color":"Orange","format":"spool","weightG":1000},
+        {"id":"593999615827689499","code":"13710","color":"Purple","format":"spool","weightG":1000},
+        {"id":"593999615827689511","code":"13210","color":"Red","format":"spool","weightG":1000},
+        {"id":"593999615827689517","code":"13510","color":"Light Jade","format":"spool","weightG":1000},
+        {"id":"593999615827689523","code":"13410","color":"Mellow Yellow","format":"spool","weightG":1000},
+        {"id":"593999615827689529","code":"13211","color":"Cherry Pink","format":"spool","weightG":1000},
+        {"id":"593999615827689535","code":"13610","color":"Ice Blue","format":"spool","weightG":1000},
+        {"id":"593999615827689541","code":"13711","color":"Lavender","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "pla-wood",
+      "url": "https://us.store.bambulab.com/products/pla-wood",
+      "name": "PLA Wood",
+      "variants": [
+        {"id":"43075831955592","code":"13107","color":"Black Walnut","format":"spool","weightG":1000},
+        {"id":"43075831988360","code":"13204","color":"Rosewood","format":"spool","weightG":1000},
+        {"id":"43075832021128","code":"13801","color":"Clay Brown","format":"spool","weightG":1000},
+        {"id":"43075832053896","code":"13505","color":"Classic Birch","format":"spool","weightG":1000},
+        {"id":"43075832086664","code":"13106","color":"White Oak","format":"spool","weightG":1000},
+        {"id":"43075832119432","code":"13403","color":"Ochre Yellow","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "ppa-cf",
+      "url": "https://us.store.bambulab.com/products/ppa-cf",
+      "name": "PPA-CF",
+      "variants": [
+        {"id":"42842506756232","code":"73100","color":"Black","format":"spool","weightG":750}
+      ]
+    },
+    {
+      "handle": "pps-cf",
+      "url": "https://us.store.bambulab.com/products/pps-cf",
+      "name": "PPS-CF",
+      "variants": [
+        {"id":"42857957884040","code":"76100","color":"Black","format":"spool","weightG":750}
+      ]
+    },
+    {
+      "handle": "pva",
+      "url": "https://us.store.bambulab.com/products/pva",
+      "name": "PVA",
+      "variants": [
+        {"id":"41880801542280","code":"66400","color":"Clear","format":"spool","weightG":500}
+      ]
+    },
+    {
+      "handle": "support-for-abs",
+      "url": "https://us.store.bambulab.com/products/support-for-abs",
+      "name": "Support for ABS",
+      "variants": [
+        {"id":"42731123900552","code":"66100","color":"White","format":"spool","weightG":500}
+      ]
+    },
+    {
+      "handle": "support-for-pa-pet",
+      "url": "https://us.store.bambulab.com/products/support-for-pa-pet",
+      "name": "Support for PA/PET",
+      "variants": [
+        {"id":"40524454592648","code":"65500","color":"Green","format":"spool","weightG":500}
+      ]
+    },
+    {
+      "handle": "support-for-pla-new",
+      "url": "https://us.store.bambulab.com/products/support-for-pla-new",
+      "name": "Support for PLA (New Version)",
+      "variants": [
+        {"id":"578872019709923335","code":"65104","color":"White","format":"spool","weightG":500}
+      ]
+    },
+    {
+      "handle": "support-for-pla-petg",
+      "url": "https://us.store.bambulab.com/products/support-for-pla-petg",
+      "name": "Support for PLA/PETG",
+      "variants": [
+        {"id":"42609462345864","code":"65102","color":"Nature","format":"spool","weightG":500},
+        {"id":"43112360181896","code":"65103","color":"Black","format":"spool","weightG":500}
+      ]
+    },
+    {
+      "handle": "tpu-75a-2-85mm",
+      "url": "https://us.store.bambulab.com/products/tpu-75a-2-85mm",
+      "name": "TPU 75A (2.85mm)",
+      "variants": [
+        {"id":"784659041048600638","code":"56100","color":"Black","format":"spool","weightG":1000},
+        {"id":"784659041048600614","code":"56501","color":"Grass Green","format":"spool","weightG":1000},
+        {"id":"784659041048600620","code":"56500","color":"Dark Green","format":"spool","weightG":1000},
+        {"id":"784659041048600590","code":"56200","color":"Red","format":"spool","weightG":1000},
+        {"id":"784659041048600596","code":"56701","color":"Pink","format":"spool","weightG":1000},
+        {"id":"784659041048600602","code":"56700","color":"Purple","format":"spool","weightG":1000},
+        {"id":"784659041048600626","code":"56401","color":"Dark Ivory","format":"spool","weightG":1000},
+        {"id":"784659041048600632","code":"56400","color":"Lemon Yellow","format":"spool","weightG":1000},
+        {"id":"784659041048600644","code":"56600","color":"Cyan","format":"spool","weightG":1000},
+        {"id":"784659041048600608","code":"56300","color":"Mandarin Orange","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "tpu-85a-tpu-90a",
+      "url": "https://us.store.bambulab.com/products/tpu-85a-tpu-90a",
+      "name": "TPU 85A / TPU 90A",
+      "variants": [
+        {"id":"667270238289068033","code":"51105","color":"White","format":null,"weightG":1000},
+        {"id":"573761693833371690","code":"51103","color":"Black","format":null,"weightG":1000},
+        {"id":"679919133694869516","code":"51800","color":"Cocoa Brown","format":null,"weightG":1000},
+        {"id":"697573986952392706","code":"51106","color":"Quicksilver","format":null,"weightG":1000},
+        {"id":"573761693833371672","code":"51900","color":"Frozen","format":null,"weightG":1000},
+        {"id":"573761693833371678","code":"51901","color":"Blaze","format":null,"weightG":1000},
+        {"id":"679919133694869504","code":"51700","color":"Grape Jelly","format":null,"weightG":1000},
+        {"id":"679919133694869510","code":"51601","color":"Crystal Blue","format":null,"weightG":1000},
+        {"id":"679919133694869522","code":"51107","color":"Black","format":null,"weightG":1000},
+        {"id":"654149975560871937","code":"51305","color":"Neon Orange","format":null,"weightG":1000},
+        {"id":"573761693833371666","code":"51500","color":"Light Cyan","format":null,"weightG":1000},
+        {"id":"753817759838019585","code":"51201","color":"Rose Beige/Flesh","format":null,"weightG":1000},
+        {"id":"679919133694869534","code":"51501","color":"Lime Green","format":null,"weightG":1000}
+      ]
+    },
+    {
+      "handle": "tpu-95a-hf",
+      "url": "https://us.store.bambulab.com/products/tpu-95a-hf",
+      "name": "TPU 95A HF",
+      "variants": [
+        {"id":"41469410508936","code":"51102","color":"White","format":"spool","weightG":1000},
+        {"id":"41469410541704","code":"51101","color":"Gray","format":"spool","weightG":1000},
+        {"id":"41469410574472","code":"51400","color":"Yellow","format":"spool","weightG":1000},
+        {"id":"41469410607240","code":"51600","color":"Blue","format":"spool","weightG":1000},
+        {"id":"41469410640008","code":"51200","color":"Red","format":"spool","weightG":1000},
+        {"id":"41469410377864","code":"51100","color":"Black","format":"spool","weightG":1000}
+      ]
+    },
+    {
+      "handle": "tpu-for-ams",
+      "url": "https://us.store.bambulab.com/products/tpu-for-ams",
+      "name": "TPU for AMS",
+      "variants": [
+        {"id":"43059884654728","code":"53600","color":"Blue","format":"spool","weightG":1000},
+        {"id":"43059884589192","code":"53200","color":"Red","format":"spool","weightG":1000},
+        {"id":"43059884621960","code":"53400","color":"Yellow","format":"spool","weightG":1000},
+        {"id":"43059884687496","code":"53500","color":"Neon Green","format":"spool","weightG":1000},
+        {"id":"43059884720264","code":"53100","color":"White","format":"spool","weightG":1000},
+        {"id":"43059884753032","code":"53102","color":"Gray","format":"spool","weightG":1000},
+        {"id":"43059884785800","code":"53101","color":"Black","format":"spool","weightG":1000},
+        {"id":"669699943569420290","code":"53101","color":"Black","format":"refill","weightG":1000}
+      ]
+    }
+  ]
+}

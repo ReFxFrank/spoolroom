@@ -1,0 +1,2718 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "194792b8-c129-4c8d-b318-bde89b7932bf",
+  "prevId": "a55a326c-0c0d-4c13-bbe1-95daf94c74c3",
+  "tables": {
+    "auth_challenges": {
+      "name": "auth_challenges",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "challenge": {
+          "name": "challenge",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ip": {
+          "name": "ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ip_group": {
+          "name": "ip_group",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "auth_challenges_expires_at_idx": {
+          "name": "auth_challenges_expires_at_idx",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        },
+        "auth_challenges_ip_expires_at_idx": {
+          "name": "auth_challenges_ip_expires_at_idx",
+          "columns": [
+            "ip",
+            "expires_at"
+          ],
+          "isUnique": false
+        },
+        "auth_challenges_ip_group_expires_at_idx": {
+          "name": "auth_challenges_ip_group_expires_at_idx",
+          "columns": [
+            "ip_group",
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "known_devices": {
+      "name": "known_devices",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "known_devices_expires_at_idx": {
+          "name": "known_devices_expires_at_idx",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "login_attempts": {
+      "name": "login_attempts",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "ip": {
+          "name": "ip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "at": {
+          "name": "at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "success": {
+          "name": "success",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "login_attempts_ip_at_idx": {
+          "name": "login_attempts_ip_at_idx",
+          "columns": [
+            "ip",
+            "at"
+          ],
+          "isUnique": false
+        },
+        "login_attempts_at_idx": {
+          "name": "login_attempts_at_idx",
+          "columns": [
+            "at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "owner": {
+      "name": "owner",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "webauthn_user_id": {
+          "name": "webauthn_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "owner_singleton": {
+          "name": "owner_singleton",
+          "value": "\"owner\".\"id\" = 1"
+        }
+      }
+    },
+    "sessions": {
+      "name": "sessions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "sessions_expires_at_idx": {
+          "name": "sessions_expires_at_idx",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "webauthn_credentials": {
+      "name": "webauthn_credentials",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "public_key": {
+          "name": "public_key",
+          "type": "blob",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "counter": {
+          "name": "counter",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "transports": {
+          "name": "transports",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "device_type": {
+          "name": "device_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "backed_up": {
+          "name": "backed_up",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "nickname": {
+          "name": "nickname",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "ams_units": {
+      "name": "ams_units",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "printer_id": {
+          "name": "printer_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "unit_index": {
+          "name": "unit_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "tray_count": {
+          "name": "tray_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "serial": {
+          "name": "serial",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "ams_units_printer_unit_uq": {
+          "name": "ams_units_printer_unit_uq",
+          "columns": [
+            "printer_id",
+            "unit_index"
+          ],
+          "isUnique": true
+        },
+        "ams_units_id_printer_uq": {
+          "name": "ams_units_id_printer_uq",
+          "columns": [
+            "id",
+            "printer_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "ams_units_printer_id_printers_id_fk": {
+          "name": "ams_units_printer_id_printers_id_fk",
+          "tableFrom": "ams_units",
+          "tableTo": "printers",
+          "columnsFrom": [
+            "printer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "ams_units_kind_chk": {
+          "name": "ams_units_kind_chk",
+          "value": "\"kind\" in ('ams', 'ams2_pro', 'ams_lite', 'ams_ht', 'external')"
+        },
+        "ams_units_unit_index_chk": {
+          "name": "ams_units_unit_index_chk",
+          "value": "\"unit_index\" >= 0"
+        },
+        "ams_units_tray_count_chk": {
+          "name": "ams_units_tray_count_chk",
+          "value": "\"tray_count\" between 1 and 16"
+        }
+      }
+    },
+    "app_settings": {
+      "name": "app_settings",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "app_settings_key_not_blank": {
+          "name": "app_settings_key_not_blank",
+          "value": "length(trim(\"key\")) > 0"
+        },
+        "app_settings_value_json": {
+          "name": "app_settings_value_json",
+          "value": "json_valid(\"value\")"
+        }
+      }
+    },
+    "barcodes": {
+      "name": "barcodes",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "symbology": {
+          "name": "symbology",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'manual'"
+        },
+        "verified_at": {
+          "name": "verified_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "first_seen_at": {
+          "name": "first_seen_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "barcodes_symbology_code_uq": {
+          "name": "barcodes_symbology_code_uq",
+          "columns": [
+            "symbology",
+            "code"
+          ],
+          "isUnique": true
+        },
+        "barcodes_code_idx": {
+          "name": "barcodes_code_idx",
+          "columns": [
+            "code"
+          ],
+          "isUnique": false
+        },
+        "barcodes_product_idx": {
+          "name": "barcodes_product_idx",
+          "columns": [
+            "product_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "barcodes_product_id_products_id_fk": {
+          "name": "barcodes_product_id_products_id_fk",
+          "tableFrom": "barcodes",
+          "tableTo": "products",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "barcodes_code_not_blank": {
+          "name": "barcodes_code_not_blank",
+          "value": "length(trim(\"code\")) > 0"
+        },
+        "barcodes_symbology_chk": {
+          "name": "barcodes_symbology_chk",
+          "value": "\"symbology\" in ('ean13', 'upca', 'qr', 'code128', 'datamatrix', 'other')"
+        },
+        "barcodes_source_chk": {
+          "name": "barcodes_source_chk",
+          "value": "\"source\" in ('seeded-unverified', 'seeded', 'learned', 'manual')"
+        }
+      }
+    },
+    "brands": {
+      "name": "brands",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text(120)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "website": {
+          "name": "website",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "logo_path": {
+          "name": "logo_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "default_empty_spool_weight_g": {
+          "name": "default_empty_spool_weight_g",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "barcode_prefixes": {
+          "name": "barcode_prefixes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "data_source": {
+          "name": "data_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'manual'"
+        },
+        "source_ref": {
+          "name": "source_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "brands_name_nocase_uq": {
+          "name": "brands_name_nocase_uq",
+          "columns": [
+            "\"name\" collate nocase"
+          ],
+          "isUnique": true
+        },
+        "brands_source_uq": {
+          "name": "brands_source_uq",
+          "columns": [
+            "data_source",
+            "source_ref"
+          ],
+          "isUnique": true,
+          "where": "\"source_ref\" is not null"
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "brands_name_not_blank": {
+          "name": "brands_name_not_blank",
+          "value": "length(trim(\"name\")) > 0"
+        },
+        "brands_data_source_chk": {
+          "name": "brands_data_source_chk",
+          "value": "\"data_source\" in ('manual', 'bambu_seed', 'open_filament_db', 'spoolmandb', 'label_photo', 'order_import')"
+        },
+        "brands_barcode_prefixes_json": {
+          "name": "brands_barcode_prefixes_json",
+          "value": "json_valid(\"barcode_prefixes\") and json_type(\"barcode_prefixes\") = 'array'"
+        },
+        "brands_empty_spool_weight_chk": {
+          "name": "brands_empty_spool_weight_chk",
+          "value": "\"default_empty_spool_weight_g\" is null or \"default_empty_spool_weight_g\" >= 0"
+        }
+      }
+    },
+    "locations": {
+      "name": "locations",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "printer_id": {
+          "name": "printer_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ams_unit_id": {
+          "name": "ams_unit_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tray_index": {
+          "name": "tray_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "locations_ams_tray_uq": {
+          "name": "locations_ams_tray_uq",
+          "columns": [
+            "ams_unit_id",
+            "tray_index"
+          ],
+          "isUnique": true
+        },
+        "locations_parent_idx": {
+          "name": "locations_parent_idx",
+          "columns": [
+            "parent_id"
+          ],
+          "isUnique": false
+        },
+        "locations_printer_idx": {
+          "name": "locations_printer_idx",
+          "columns": [
+            "printer_id"
+          ],
+          "isUnique": false
+        },
+        "locations_type_idx": {
+          "name": "locations_type_idx",
+          "columns": [
+            "type"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "locations_parent_id_locations_id_fk": {
+          "name": "locations_parent_id_locations_id_fk",
+          "tableFrom": "locations",
+          "tableTo": "locations",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "locations_printer_id_printers_id_fk": {
+          "name": "locations_printer_id_printers_id_fk",
+          "tableFrom": "locations",
+          "tableTo": "printers",
+          "columnsFrom": [
+            "printer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "locations_ams_unit_id_ams_units_id_fk": {
+          "name": "locations_ams_unit_id_ams_units_id_fk",
+          "tableFrom": "locations",
+          "tableTo": "ams_units",
+          "columnsFrom": [
+            "ams_unit_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "locations_ams_unit_printer_fk": {
+          "name": "locations_ams_unit_printer_fk",
+          "tableFrom": "locations",
+          "tableTo": "ams_units",
+          "columnsFrom": [
+            "ams_unit_id",
+            "printer_id"
+          ],
+          "columnsTo": [
+            "id",
+            "printer_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "locations_name_not_blank": {
+          "name": "locations_name_not_blank",
+          "value": "length(trim(\"name\")) > 0"
+        },
+        "locations_type_chk": {
+          "name": "locations_type_chk",
+          "value": "\"type\" in ('shelf', 'dry_box', 'ams_slot', 'external_holder', 'other')"
+        },
+        "locations_not_own_parent": {
+          "name": "locations_not_own_parent",
+          "value": "\"parent_id\" is null or \"parent_id\" <> \"id\""
+        },
+        "locations_slot_pair_chk": {
+          "name": "locations_slot_pair_chk",
+          "value": "(\"ams_unit_id\" is null) = (\"tray_index\" is null)"
+        },
+        "locations_tray_index_chk": {
+          "name": "locations_tray_index_chk",
+          "value": "\"tray_index\" is null or \"tray_index\" >= 0"
+        },
+        "locations_slot_printer_chk": {
+          "name": "locations_slot_printer_chk",
+          "value": "\"ams_unit_id\" is null or \"printer_id\" is not null"
+        },
+        "locations_ams_slot_requires_unit": {
+          "name": "locations_ams_slot_requires_unit",
+          "value": "\"type\" <> 'ams_slot' or \"ams_unit_id\" is not null"
+        },
+        "locations_unit_only_for_slots": {
+          "name": "locations_unit_only_for_slots",
+          "value": "\"ams_unit_id\" is null or \"type\" in ('ams_slot', 'external_holder')"
+        }
+      }
+    },
+    "printers": {
+      "name": "printers",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'other'"
+        },
+        "serial": {
+          "name": "serial",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cloud_device_id": {
+          "name": "cloud_device_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "printers_serial_uq": {
+          "name": "printers_serial_uq",
+          "columns": [
+            "serial"
+          ],
+          "isUnique": true
+        },
+        "printers_cloud_device_uq": {
+          "name": "printers_cloud_device_uq",
+          "columns": [
+            "cloud_device_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "printers_name_not_blank": {
+          "name": "printers_name_not_blank",
+          "value": "length(trim(\"name\")) > 0"
+        },
+        "printers_model_not_blank": {
+          "name": "printers_model_not_blank",
+          "value": "length(trim(\"model\")) > 0"
+        }
+      }
+    },
+    "products": {
+      "name": "products",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "brand_id": {
+          "name": "brand_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "line": {
+          "name": "line",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "material": {
+          "name": "material",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "modifiers": {
+          "name": "modifiers",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "color_name": {
+          "name": "color_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "color_hexes": {
+          "name": "color_hexes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "store_hex": {
+          "name": "store_hex",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ams_hex": {
+          "name": "ams_hex",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bambu_color_code": {
+          "name": "bambu_color_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bambu_filament_id": {
+          "name": "bambu_filament_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "diameter_mm": {
+          "name": "diameter_mm",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1.75
+        },
+        "net_weight_g": {
+          "name": "net_weight_g",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'spool'"
+        },
+        "empty_spool_weight_g": {
+          "name": "empty_spool_weight_g",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "density": {
+          "name": "density",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nozzle_temp_min_c": {
+          "name": "nozzle_temp_min_c",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nozzle_temp_max_c": {
+          "name": "nozzle_temp_max_c",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bed_temp_min_c": {
+          "name": "bed_temp_min_c",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bed_temp_max_c": {
+          "name": "bed_temp_max_c",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "store_url": {
+          "name": "store_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "default_price_cents": {
+          "name": "default_price_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "data_source": {
+          "name": "data_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'manual'"
+        },
+        "source_ref": {
+          "name": "source_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "locally_edited_at": {
+          "name": "locally_edited_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "products_brand_idx": {
+          "name": "products_brand_idx",
+          "columns": [
+            "brand_id"
+          ],
+          "isUnique": false
+        },
+        "products_material_idx": {
+          "name": "products_material_idx",
+          "columns": [
+            "material"
+          ],
+          "isUnique": false
+        },
+        "products_bambu_filament_idx": {
+          "name": "products_bambu_filament_idx",
+          "columns": [
+            "bambu_filament_id"
+          ],
+          "isUnique": false
+        },
+        "products_bambu_color_code_idx": {
+          "name": "products_bambu_color_code_idx",
+          "columns": [
+            "bambu_color_code"
+          ],
+          "isUnique": false
+        },
+        "products_ams_hex_idx": {
+          "name": "products_ams_hex_idx",
+          "columns": [
+            "ams_hex"
+          ],
+          "isUnique": false
+        },
+        "products_source_uq": {
+          "name": "products_source_uq",
+          "columns": [
+            "data_source",
+            "source_ref"
+          ],
+          "isUnique": true,
+          "where": "\"source_ref\" is not null"
+        }
+      },
+      "foreignKeys": {
+        "products_brand_id_brands_id_fk": {
+          "name": "products_brand_id_brands_id_fk",
+          "tableFrom": "products",
+          "tableTo": "brands",
+          "columnsFrom": [
+            "brand_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "products_material_not_blank": {
+          "name": "products_material_not_blank",
+          "value": "length(trim(\"material\")) > 0"
+        },
+        "products_color_name_not_blank": {
+          "name": "products_color_name_not_blank",
+          "value": "length(trim(\"color_name\")) > 0"
+        },
+        "products_modifiers_json": {
+          "name": "products_modifiers_json",
+          "value": "json_valid(\"modifiers\") and json_type(\"modifiers\") = 'array'"
+        },
+        "products_color_hexes_json": {
+          "name": "products_color_hexes_json",
+          "value": "json_valid(\"color_hexes\") and json_type(\"color_hexes\") = 'array'"
+        },
+        "products_store_hex_chk": {
+          "name": "products_store_hex_chk",
+          "value": "\"store_hex\" is null or \"store_hex\" glob '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]'"
+        },
+        "products_ams_hex_chk": {
+          "name": "products_ams_hex_chk",
+          "value": "\"ams_hex\" is null or \"ams_hex\" glob '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]' or \"ams_hex\" glob '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]'"
+        },
+        "products_bambu_color_code_chk": {
+          "name": "products_bambu_color_code_chk",
+          "value": "\"bambu_color_code\" is null or \"bambu_color_code\" glob '[0-9][0-9][0-9][0-9][0-9]'"
+        },
+        "products_format_chk": {
+          "name": "products_format_chk",
+          "value": "\"format\" in ('spool', 'refill', 'bulk')"
+        },
+        "products_data_source_chk": {
+          "name": "products_data_source_chk",
+          "value": "\"data_source\" in ('manual', 'bambu_seed', 'open_filament_db', 'spoolmandb', 'label_photo', 'order_import')"
+        },
+        "products_diameter_chk": {
+          "name": "products_diameter_chk",
+          "value": "\"diameter_mm\" > 0"
+        },
+        "products_net_weight_chk": {
+          "name": "products_net_weight_chk",
+          "value": "\"net_weight_g\" > 0"
+        },
+        "products_empty_spool_weight_chk": {
+          "name": "products_empty_spool_weight_chk",
+          "value": "\"empty_spool_weight_g\" is null or \"empty_spool_weight_g\" >= 0"
+        },
+        "products_density_chk": {
+          "name": "products_density_chk",
+          "value": "\"density\" is null or \"density\" > 0"
+        },
+        "products_default_price_chk": {
+          "name": "products_default_price_chk",
+          "value": "\"default_price_cents\" is null or \"default_price_cents\" >= 0"
+        },
+        "products_nozzle_temp_chk": {
+          "name": "products_nozzle_temp_chk",
+          "value": "\"nozzle_temp_min_c\" is null or \"nozzle_temp_max_c\" is null or \"nozzle_temp_min_c\" <= \"nozzle_temp_max_c\""
+        },
+        "products_bed_temp_chk": {
+          "name": "products_bed_temp_chk",
+          "value": "\"bed_temp_min_c\" is null or \"bed_temp_max_c\" is null or \"bed_temp_min_c\" <= \"bed_temp_max_c\""
+        }
+      }
+    },
+    "purchases": {
+      "name": "purchases",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "vendor": {
+          "name": "vendor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "order_number": {
+          "name": "order_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ordered_at": {
+          "name": "ordered_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "subtotal_cents": {
+          "name": "subtotal_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "shipping_cents": {
+          "name": "shipping_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "tax_cents": {
+          "name": "tax_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "discount_cents": {
+          "name": "discount_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "total_cents": {
+          "name": "total_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'USD'"
+        },
+        "attachment_path": {
+          "name": "attachment_path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "purchases_vendor_order_uq": {
+          "name": "purchases_vendor_order_uq",
+          "columns": [
+            "vendor",
+            "order_number"
+          ],
+          "isUnique": true,
+          "where": "\"order_number\" is not null"
+        },
+        "purchases_ordered_at_idx": {
+          "name": "purchases_ordered_at_idx",
+          "columns": [
+            "ordered_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "purchases_vendor_not_blank": {
+          "name": "purchases_vendor_not_blank",
+          "value": "length(trim(\"vendor\")) > 0"
+        },
+        "purchases_currency_chk": {
+          "name": "purchases_currency_chk",
+          "value": "\"currency\" glob '[A-Z][A-Z][A-Z]'"
+        },
+        "purchases_amounts_chk": {
+          "name": "purchases_amounts_chk",
+          "value": "(\"subtotal_cents\" is null or \"subtotal_cents\" >= 0)\n        and \"shipping_cents\" >= 0 and \"tax_cents\" >= 0 and \"discount_cents\" >= 0\n        and (\"total_cents\" is null or \"total_cents\" >= 0)"
+        }
+      }
+    },
+    "reorder_rules": {
+      "name": "reorder_rules",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "staple": {
+          "name": "staple",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "min_sealed": {
+          "name": "min_sealed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "reorder_rules_product_uq": {
+          "name": "reorder_rules_product_uq",
+          "columns": [
+            "product_id"
+          ],
+          "isUnique": true
+        },
+        "reorder_rules_staple_idx": {
+          "name": "reorder_rules_staple_idx",
+          "columns": [
+            "staple"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "reorder_rules_product_id_products_id_fk": {
+          "name": "reorder_rules_product_id_products_id_fk",
+          "tableFrom": "reorder_rules",
+          "tableTo": "products",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "reorder_rules_min_sealed_chk": {
+          "name": "reorder_rules_min_sealed_chk",
+          "value": "\"min_sealed\" >= 0"
+        }
+      }
+    },
+    "spools": {
+      "name": "spools",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "seq": {
+          "name": "seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'sealed'"
+        },
+        "purchase_id": {
+          "name": "purchase_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "price_paid_cents": {
+          "name": "price_paid_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ordered_at": {
+          "name": "ordered_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "emptied_at": {
+          "name": "emptied_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "initial_net_g": {
+          "name": "initial_net_g",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "remaining_g": {
+          "name": "remaining_g",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "remaining_source": {
+          "name": "remaining_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'estimate'"
+        },
+        "remaining_updated_at": {
+          "name": "remaining_updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "location_id": {
+          "name": "location_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_slot_location_id": {
+          "name": "last_slot_location_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "batch_number": {
+          "name": "batch_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bambu_tray_uuid": {
+          "name": "bambu_tray_uuid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tag_uid": {
+          "name": "tag_uid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "dried_at": {
+          "name": "dried_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "label_printed_at": {
+          "name": "label_printed_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "spools_seq_uq": {
+          "name": "spools_seq_uq",
+          "columns": [
+            "seq"
+          ],
+          "isUnique": true
+        },
+        "spools_code_uq": {
+          "name": "spools_code_uq",
+          "columns": [
+            "code"
+          ],
+          "isUnique": true
+        },
+        "spools_bambu_tray_uuid_uq": {
+          "name": "spools_bambu_tray_uuid_uq",
+          "columns": [
+            "bambu_tray_uuid"
+          ],
+          "isUnique": true,
+          "where": "\"bambu_tray_uuid\" is not null"
+        },
+        "spools_status_idx": {
+          "name": "spools_status_idx",
+          "columns": [
+            "status"
+          ],
+          "isUnique": false
+        },
+        "spools_product_status_idx": {
+          "name": "spools_product_status_idx",
+          "columns": [
+            "product_id",
+            "status"
+          ],
+          "isUnique": false
+        },
+        "spools_location_idx": {
+          "name": "spools_location_idx",
+          "columns": [
+            "location_id"
+          ],
+          "isUnique": false
+        },
+        "spools_last_slot_idx": {
+          "name": "spools_last_slot_idx",
+          "columns": [
+            "last_slot_location_id"
+          ],
+          "isUnique": false
+        },
+        "spools_purchase_idx": {
+          "name": "spools_purchase_idx",
+          "columns": [
+            "purchase_id"
+          ],
+          "isUnique": false
+        },
+        "spools_tag_uid_idx": {
+          "name": "spools_tag_uid_idx",
+          "columns": [
+            "tag_uid"
+          ],
+          "isUnique": false
+        },
+        "spools_unlabeled_idx": {
+          "name": "spools_unlabeled_idx",
+          "columns": [
+            "label_printed_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "spools_product_id_products_id_fk": {
+          "name": "spools_product_id_products_id_fk",
+          "tableFrom": "spools",
+          "tableTo": "products",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "spools_purchase_id_purchases_id_fk": {
+          "name": "spools_purchase_id_purchases_id_fk",
+          "tableFrom": "spools",
+          "tableTo": "purchases",
+          "columnsFrom": [
+            "purchase_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "spools_location_id_locations_id_fk": {
+          "name": "spools_location_id_locations_id_fk",
+          "tableFrom": "spools",
+          "tableTo": "locations",
+          "columnsFrom": [
+            "location_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "spools_last_slot_location_id_locations_id_fk": {
+          "name": "spools_last_slot_location_id_locations_id_fk",
+          "tableFrom": "spools",
+          "tableTo": "locations",
+          "columnsFrom": [
+            "last_slot_location_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "spools_seq_chk": {
+          "name": "spools_seq_chk",
+          "value": "\"seq\" >= 1"
+        },
+        "spools_code_matches_seq": {
+          "name": "spools_code_matches_seq",
+          "value": "\"code\" = 'S-' || printf('%04d', \"seq\")"
+        },
+        "spools_status_chk": {
+          "name": "spools_status_chk",
+          "value": "\"status\" in ('ordered', 'sealed', 'open', 'loaded', 'empty', 'archived')"
+        },
+        "spools_remaining_source_chk": {
+          "name": "spools_remaining_source_chk",
+          "value": "\"remaining_source\" in ('weigh_in', 'ams', 'manual', 'estimate')"
+        },
+        "spools_price_chk": {
+          "name": "spools_price_chk",
+          "value": "\"price_paid_cents\" is null or \"price_paid_cents\" >= 0"
+        },
+        "spools_initial_net_chk": {
+          "name": "spools_initial_net_chk",
+          "value": "\"initial_net_g\" > 0"
+        },
+        "spools_remaining_chk": {
+          "name": "spools_remaining_chk",
+          "value": "\"remaining_g\" >= 0"
+        },
+        "spools_archived_has_date": {
+          "name": "spools_archived_has_date",
+          "value": "\"status\" <> 'archived' or \"archived_at\" is not null"
+        },
+        "spools_tray_uuid_chk": {
+          "name": "spools_tray_uuid_chk",
+          "value": "\"bambu_tray_uuid\" is null or (length(\"bambu_tray_uuid\") > 0 and \"bambu_tray_uuid\" glob '*[^0]*')"
+        }
+      }
+    },
+    "usage_events": {
+      "name": "usage_events",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "spool_id": {
+          "name": "spool_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "grams_delta": {
+          "name": "grams_delta",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "remaining_g": {
+          "name": "remaining_g",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "gross_g": {
+          "name": "gross_g",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ams_percent": {
+          "name": "ams_percent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "usage_events_spool_time_idx": {
+          "name": "usage_events_spool_time_idx",
+          "columns": [
+            "spool_id",
+            "occurred_at"
+          ],
+          "isUnique": false
+        },
+        "usage_events_time_idx": {
+          "name": "usage_events_time_idx",
+          "columns": [
+            "occurred_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "usage_events_spool_id_spools_id_fk": {
+          "name": "usage_events_spool_id_spools_id_fk",
+          "tableFrom": "usage_events",
+          "tableTo": "spools",
+          "columnsFrom": [
+            "spool_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "usage_events_kind_chk": {
+          "name": "usage_events_kind_chk",
+          "value": "\"kind\" in ('weigh_in', 'ams_sync', 'manual', 'initial')"
+        },
+        "usage_events_has_amount": {
+          "name": "usage_events_has_amount",
+          "value": "\"grams_delta\" is not null or \"remaining_g\" is not null"
+        },
+        "usage_events_weigh_in_gross": {
+          "name": "usage_events_weigh_in_gross",
+          "value": "\"kind\" <> 'weigh_in' or \"gross_g\" is not null"
+        },
+        "usage_events_ams_percent_present": {
+          "name": "usage_events_ams_percent_present",
+          "value": "\"kind\" <> 'ams_sync' or \"ams_percent\" is not null"
+        },
+        "usage_events_ams_percent_range": {
+          "name": "usage_events_ams_percent_range",
+          "value": "\"ams_percent\" is null or \"ams_percent\" between 0 and 100"
+        },
+        "usage_events_remaining_chk": {
+          "name": "usage_events_remaining_chk",
+          "value": "\"remaining_g\" is null or \"remaining_g\" >= 0"
+        },
+        "usage_events_gross_chk": {
+          "name": "usage_events_gross_chk",
+          "value": "\"gross_g\" is null or \"gross_g\" >= 0"
+        }
+      }
+    },
+    "catalog_gtins": {
+      "name": "catalog_gtins",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "gtin": {
+          "name": "gtin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "catalog_item_id": {
+          "name": "catalog_item_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "format": {
+          "name": "format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "format_conflict": {
+          "name": "format_conflict",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "net_weight_g": {
+          "name": "net_weight_g",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "empty_spool_weight_g": {
+          "name": "empty_spool_weight_g",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "catalog_gtins_gtin_item_uq": {
+          "name": "catalog_gtins_gtin_item_uq",
+          "columns": [
+            "gtin",
+            "catalog_item_id"
+          ],
+          "isUnique": true
+        },
+        "catalog_gtins_gtin_idx": {
+          "name": "catalog_gtins_gtin_idx",
+          "columns": [
+            "gtin"
+          ],
+          "isUnique": false
+        },
+        "catalog_gtins_item_idx": {
+          "name": "catalog_gtins_item_idx",
+          "columns": [
+            "catalog_item_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "catalog_gtins_catalog_item_id_catalog_items_id_fk": {
+          "name": "catalog_gtins_catalog_item_id_catalog_items_id_fk",
+          "tableFrom": "catalog_gtins",
+          "tableTo": "catalog_items",
+          "columnsFrom": [
+            "catalog_item_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "catalog_gtins_gtin_digits": {
+          "name": "catalog_gtins_gtin_digits",
+          "value": "length(\"gtin\") between 8 and 14 and \"gtin\" not glob '*[^0-9]*'"
+        },
+        "catalog_gtins_format_chk": {
+          "name": "catalog_gtins_format_chk",
+          "value": "\"format\" is null or \"format\" in ('spool', 'refill')"
+        },
+        "catalog_gtins_format_conflict_chk": {
+          "name": "catalog_gtins_format_conflict_chk",
+          "value": "\"format_conflict\" in (0, 1) and (\"format_conflict\" = 0 or \"format\" is null)"
+        },
+        "catalog_gtins_source_chk": {
+          "name": "catalog_gtins_source_chk",
+          "value": "\"source\" in ('bambustudio', 'ofd', 'spoolmandb')"
+        }
+      }
+    },
+    "catalog_items": {
+      "name": "catalog_items",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "source_ref": {
+          "name": "source_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "brand_name": {
+          "name": "brand_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "brand_key": {
+          "name": "brand_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "line": {
+          "name": "line",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "material": {
+          "name": "material",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "color_name": {
+          "name": "color_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "hexes": {
+          "name": "hexes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "hex": {
+          "name": "hex",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "maker_code": {
+          "name": "maker_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bambu_filament_id": {
+          "name": "bambu_filament_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "color_type": {
+          "name": "color_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "diameter_mm": {
+          "name": "diameter_mm",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "density": {
+          "name": "density",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nozzle_temp_min_c": {
+          "name": "nozzle_temp_min_c",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "nozzle_temp_max_c": {
+          "name": "nozzle_temp_max_c",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bed_temp_min_c": {
+          "name": "bed_temp_min_c",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "bed_temp_max_c": {
+          "name": "bed_temp_max_c",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "empty_spool_weight_g": {
+          "name": "empty_spool_weight_g",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "default_net_weight_g": {
+          "name": "default_net_weight_g",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "search_text": {
+          "name": "search_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "stale_at": {
+          "name": "stale_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {
+        "catalog_items_source_ref_uq": {
+          "name": "catalog_items_source_ref_uq",
+          "columns": [
+            "source",
+            "source_ref"
+          ],
+          "isUnique": true
+        },
+        "catalog_items_brand_idx": {
+          "name": "catalog_items_brand_idx",
+          "columns": [
+            "brand_key",
+            "material",
+            "line"
+          ],
+          "isUnique": false
+        },
+        "catalog_items_maker_code_idx": {
+          "name": "catalog_items_maker_code_idx",
+          "columns": [
+            "maker_code"
+          ],
+          "isUnique": false
+        },
+        "catalog_items_hex_idx": {
+          "name": "catalog_items_hex_idx",
+          "columns": [
+            "hex"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "catalog_items_source_chk": {
+          "name": "catalog_items_source_chk",
+          "value": "\"source\" in ('bambustudio', 'ofd', 'spoolmandb')"
+        },
+        "catalog_items_source_ref_not_blank": {
+          "name": "catalog_items_source_ref_not_blank",
+          "value": "length(trim(\"source_ref\")) > 0"
+        },
+        "catalog_items_brand_not_blank": {
+          "name": "catalog_items_brand_not_blank",
+          "value": "length(trim(\"brand_name\")) > 0"
+        },
+        "catalog_items_material_not_blank": {
+          "name": "catalog_items_material_not_blank",
+          "value": "length(trim(\"material\")) > 0"
+        },
+        "catalog_items_color_not_blank": {
+          "name": "catalog_items_color_not_blank",
+          "value": "length(trim(\"color_name\")) > 0"
+        },
+        "catalog_items_hexes_json": {
+          "name": "catalog_items_hexes_json",
+          "value": "json_valid(\"hexes\") and json_type(\"hexes\") = 'array'"
+        },
+        "catalog_items_hex_chk": {
+          "name": "catalog_items_hex_chk",
+          "value": "\"hex\" is null or \"hex\" glob '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]' or \"hex\" glob '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]'"
+        }
+      }
+    },
+    "catalog_sources": {
+      "name": "catalog_sources",
+      "columns": {
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "version": {
+          "name": "version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "etag": {
+          "name": "etag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_modified": {
+          "name": "last_modified",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "imported_at": {
+          "name": "imported_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "item_count": {
+          "name": "item_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "gtin_count": {
+          "name": "gtin_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(cast(unixepoch('subsec') * 1000 as integer))"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "catalog_sources_source_chk": {
+          "name": "catalog_sources_source_chk",
+          "value": "\"source\" in ('bambustudio', 'ofd', 'spoolmandb')"
+        },
+        "catalog_sources_counts_chk": {
+          "name": "catalog_sources_counts_chk",
+          "value": "\"item_count\" >= 0 and \"gtin_count\" >= 0"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {
+      "brands_name_nocase_uq": {
+        "columns": {
+          "\"name\" collate nocase": {
+            "isExpression": true
+          }
+        }
+      }
+    }
+  }
+}

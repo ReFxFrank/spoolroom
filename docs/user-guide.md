@@ -1,0 +1,201 @@
+# User guide
+
+A tour of SPOOLROOM, screen by screen. On a phone the main screens sit in the bottom bar
+(**Home, Inventory, Scan, Shopping, More**); on a computer they are in the sidebar, grouped into
+**Filament**, **Printers** and **Money**, with **Settings** at the bottom.
+
+- [The basics](#the-basics)
+- [Adding spools](#adding-spools)
+- [Scanning](#scanning)
+- [Inventory and the spool page](#inventory-and-the-spool-page)
+- [Locations and labels](#locations-and-labels)
+- [Drying](#drying)
+- [Printers and the AMS](#printers-and-the-ams)
+- [Print history](#print-history)
+- [Hotends, build plates and maintenance](#hotends-build-plates-and-maintenance)
+- [Staples, shopping and reordering](#staples-shopping-and-reordering)
+- [Purchases and order import](#purchases-and-order-import)
+- [Alerts](#alerts)
+- [Stats](#stats)
+- [Offline](#offline)
+- [Household members](#household-members)
+- [TV dashboard](#tv-dashboard)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+
+## The basics
+
+- **Product:** a filament you can buy, such as *Bambu Lab PLA Matte, Charcoal*: brand, line,
+  material, color (name and hex), net weight, barcode and store link.
+- **Spool:** one physical spool of a product, with its own code (`S-0042`), status, location and
+  grams left. Statuses: **Ordered → Sealed → Open → Loaded** (in a printer) **→ Empty**, and
+  **Archived** for spools you want out of the way. Spools are never deleted, so their history and
+  costs stay correct.
+- **Colors** always show as a solid swatch with the color name and hex next to it, so you never
+  have to guess from a screen's color rendering.
+- Every change is kept in the spool's history with who did it and when.
+
+## Adding spools
+
+Pick whichever is quickest for what's in front of you:
+
+| You have | Do this |
+| --- | --- |
+| A box with a barcode | **Scan** it. A known barcode fills in brand, line and color; an unknown one asks once and is remembered. |
+| A spool or box label | **Take a photo** (needs Claude, see [Configuration](configuration.md)). It reads brand, material, color, weight and barcode, shows how sure it is about each, and saves nothing until you confirm. |
+| An order confirmation | **Purchases › Import** the email text, a screenshot or a PDF. Every line becomes an *ordered* spool. |
+| A few spools already on your shelf | **Count** mode (Inventory › Count), see below. |
+| Nothing but the spool | **Add spools** and pick brand → line → color from about 20,000 catalog colors, with swatches. Type a 5-digit Bambu code or a color name to jump straight to it. |
+| A filament no catalog knows | Add it by hand: name, material, color and hex. Third-party filament works everywhere. |
+
+Adding several of the same? Set the quantity; each spool gets its own code.
+
+**Receive** (under Filament) is for deliveries: scan everything in the box and the matching
+*ordered* spools become *sealed*, with the date. Items on the shopping list that the delivery covers
+are ticked off.
+
+## Scanning
+
+The **Scan** button opens the camera (or press **S** on a computer). It reads EAN/UPC barcodes on
+boxes and the QR codes on SPOOLROOM's own labels. A USB or Bluetooth barcode scanner works too:
+scan anywhere in the app.
+
+What happens next depends on what you scanned:
+
+- **A spool label:** the spool's quick actions: weigh in, mark open or empty, move, dry, open the page.
+- **A known product barcode:** add a spool of it, or receive an ordered one.
+- **An unknown barcode:** link it to a product once; next time it's known. Mistakes can be fixed in
+  **Settings › Learned barcodes**.
+
+## Inventory and the spool page
+
+**Inventory** lists every spool. Filter by status with the chips, search by code, brand, material,
+color or batch, sort, and **Group by product** to see how many of each you have. On a computer it's
+a table; on a phone, cards. Select several spools for bulk actions such as **Move** or **Dry**.
+
+**Count** mode is the fastest way to enter spools you already own: pick the product, set how full
+it is and where it lives, tap **Add**, repeat. The location stays set for the next spool, and it
+works offline.
+
+A spool's page has everything about it: the picture, color, grams left with a **weigh-in** (enter
+the scale reading; the empty spool weight is subtracted), status buttons, location, purchase and
+cost, drying, the prints it was used in, and the full history.
+
+**Pictures:** each item shows your own photo if you added one, otherwise the maker's store
+picture, otherwise a drawn spool in the filament's color. **Find picture** looks it up again, **Use a
+link** takes a picture from a product page you paste.
+
+## Locations and labels
+
+**Locations** are your shelves, drawers, dry boxes and printers, nested as deep as you like
+("Rack 2 › Shelf 3"). Printer AMS slots are locations too.
+
+**Labels** prints QR labels for spools (several Avery sheet layouts, PDF). Scanning a label later
+opens that spool. Each label shows the code, color and product.
+
+## Drying
+
+Start a drying session for one spool or several (spool page, bulk select, or a scan). Running
+sessions show their progress on cards and on Home; **Done** records the drying date on each spool.
+**Mark dried today** records a drying you did without a timer.
+
+SPOOLROOM flags spools that have been open too long (30 days by default; change it per material in
+**Settings › Drying**; spools kept in a dry box are exempt). The **Drying log** keeps the history.
+
+## Printers and the AMS
+
+With [Bambu printer sync](printer-sync.md) connected, **Printers** shows each printer's state, the
+current job and progress, and every AMS slot with the spool in it: picture, swatch, hex, color
+name, grams and whether that number is weighed, estimated or the AMS's own reading.
+
+- **RFID spools** (Bambu filament) are matched to your inventory automatically; a spool SPOOLROOM
+  doesn't know yet asks to be claimed or added.
+- **Third-party spools** have no tag: tap the slot once and pick the spool. The choice sticks until
+  the slot changes.
+- A slot whose spool you marked empty, while the AMS still reads filament, offers **Put back in use**.
+- **Refresh from printer** asks for an up-to-date status (only if you turned that on; see
+  [Bambu printer sync](printer-sync.md)).
+
+Without printer sync, record what's in each slot by hand under **Locations**.
+
+## Print history
+
+**Prints** lists every print by day with its printer, result, filament swatches, grams and filament
+cost. Filter by printer, result or name. A print's page shows each spool's grams and why it was (or
+wasn't) booked. **By model** groups repeated prints: how often, how often they succeed, and what
+they cost. Print names in other scripts get an English title next to them (with Claude configured).
+
+## Hotends, build plates and maintenance
+
+**Accessories** tracks hotends and build plates: what you have in stock, what is installed on which
+printer, and the print hours each one has done. Pick them from a built-in catalog of Bambu and
+popular third-party parts, or add your own. Set a minimum stock to get reorder alerts.
+
+**Maintenance** holds jobs that come due by **print hours** (due soon at 90 %, overdue past the
+interval): clean the rods, check the belts, clean the nozzle. **Add SPOOLROOM's suggested jobs**
+offers a starting set for each printer and each hotend or plate; every interval is a suggestion
+you can change, and the source of each care step is linked. **Mark done** keeps a log of who did
+what and when.
+
+## Staples, shopping and reordering
+
+A **staple** is something you always want on hand. On a product page, set a minimum number of
+sealed spools and/or a minimum number of grams. Or make an **any-brand staple** ("any brand of
+PLA Matte Charcoal") that counts every product of that material and color.
+
+When a staple runs low it goes on the **Shopping** list by itself (and comes off again when stock
+is back), with the product you bought last suggested. Add your own items too. **Copy as text**
+gives you the list for a message or a store's search box.
+
+**Reorder** (from Shopping, Home, a purchase or a spool) groups what you need by store with links
+to the product pages, then **I placed the order** records the purchase with *ordered* spools, ready
+to be received.
+
+## Purchases and order import
+
+**Purchases** records what you bought, from where, for how much, with tax and shipping. The total is
+split over the purchase's spools, so every spool knows its real cost per gram, which feeds print
+costs and Stats.
+
+**Import** reads an order confirmation (paste the email, or upload screenshots or a PDF), matches
+each line to your products, and shows it all for review before saving one purchase with *ordered*
+spools. It warns you if that order number was imported before.
+
+## Alerts
+
+Alerts cover low staples, low hotend or plate stock, drying time up, the Bambu sign-in expiring,
+printer sync being down for 15 minutes and the label photo spending cap. Maintenance that is due
+shows on Home, the Maintenance screen and the TV. They appear as a badge in the
+app; each person can also get them as **phone notifications** (**Settings › Alerts**, per device),
+and the owner can send them to a **Discord** channel. Each person has their own read state.
+
+## Stats
+
+**Stats** shows spend per month, grams used per month by material, cost per kg by brand, your
+most-used colors and a print summary, for the last 6 or 12 months, this year or all time. Every
+chart has **Show as table**. The counting rules are in [How it works](how-it-works.md#stats).
+
+## Offline
+
+SPOOLROOM keeps working without signal, which matters in a garage or a basement. Weigh-ins, status
+changes, moves, count mode, scans, drying, maintenance and shopping ticks are saved on the phone
+and sent when the connection is back, **with the time you actually did them**. A bar at the top
+shows what's waiting; **Sync** lists it, with retry or discard if the server refused something.
+Recently viewed pages, spool pages and scans keep working while offline.
+
+## Household members
+
+The owner invites people from **Settings › People**. Members can do everything day to day; only
+the owner manages people, the Bambu connection, alerts, TVs, backups and restore. Changes show who
+made them ("by Sam"). Removing someone signs them out everywhere at once.
+
+## TV dashboard
+
+A Roku channel shows each printer with its job and progress, every AMS slot with its color and
+grams, maintenance due and low stock, refreshed every 15 seconds. It's view-only and pairs with a
+short code that the owner approves in **Settings › People › TVs**. Building and installing it:
+[roku/README.md](../roku/README.md).
+
+## Keyboard shortcuts
+
+On a computer: **/** focuses search, **S** opens the scanner. The full list is under **Keyboard
+shortcuts** at the bottom of the sidebar.

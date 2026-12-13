@@ -1,0 +1,44 @@
+Bambu Lab US Store <no-reply@example.invalid>
+Subject: Order #US-E2E-100245 confirmed
+
+Thank you for your purchase!
+
+Hi Alex,
+We're getting your order ready to be shipped. We will notify you when it has been sent.
+
+Order #US-E2E-100245
+Placed on December 3, 2026
+
+Order summary
+
+PLA Basic - E2E Test Lagoon (99001) / 1 kg / Filament with spool × 2
+$39.98
+
+PLA Basic - E2E Test Ember (99002) / 1 kg / Refill × 1
+$15.99
+
+PLA Basic - E2E Test Meadow (99003) / 1 kg / Filament with spool × 1
+$19.99
+
+PLA Matte - E2E Test Charcoal (99404) / 1 kg / Filament with spool × 1
+$19.99
+
+Textured PEI Plate × 1
+$39.99
+
+Subtotal            $135.94
+Shipping            $5.99
+Taxes               $11.22
+Total               $153.15 USD
+
+Customer information
+Shipping address            Billing address
+Alex Example                Alex Example
+123 Example Street          123 Example Street
+Springfield ST 00000        Springfield ST 00000
+United States               United States
+
+Shipping method: Standard Shipping
+Payment method: card ending in 0000
+
+If you have any questions, reply to this email.

@@ -1,0 +1,394 @@
+import { Barcode, Download, ExternalLink, FileSpreadsheet, ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import { Suspense, type ReactNode } from "react";
+import { getDb } from "@/db/client";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { PageSkeleton } from "@/components/shell/page-skeleton";
+import { actorMemberId, askOwnerText, isOwnerActor } from "@/lib/auth/actor";
+import { getActiveMember, listMembers, listPendingInvites } from "@/lib/auth/household";
+import { listPasskeys } from "@/lib/auth/passkeys";
+import { requireSession } from "@/lib/auth/session";
+import { AUTO_REFRESH_MARKER, getCatalogStatus, isCatalogRefreshRunning } from "@/lib/catalog/refresh";
+import type { CatalogSourceStatus } from "@/lib/catalog/types";
+import { LabelPhotoSettings } from "@/components/label-photo/label-photo-settings";
+import { TranslateSettings } from "@/components/label-photo/translate-settings";
+import { bannerViewer } from "@/components/printer-sync/printer-sync-logic";
+import { getLabelSettings, getOwnerDisplayName, getSettings, getTranslateEnabled } from "@/lib/inventory/settings";
+import { getDiscordStatus, listPushDevices } from "@/lib/alerts/service";
+import { vapidStatus } from "@/lib/alerts/push";
+import { isLabelPhotoConfigured } from "@/lib/label-photo/client";
+import { labelPhotoStatus } from "@/lib/label-photo/service";
+import { translationStatus } from "@/lib/translate/service";
+import { getPrinterSyncStatus } from "@/lib/printer-sync/status";
+import { syncClock } from "@/lib/printer-sync/view";
+import { countPendingPairings, listTvs } from "@/lib/tv/pairing";
+import { barcodeCountsBySource } from "@/lib/scan/barcodes";
+import { CatalogRefreshForm } from "./catalog-refresh-form";
+import { GeneralForm } from "./general-form";
+import { LabelSettings } from "./label-settings";
+import { PrinterSyncSection } from "./printer-sync-section";
+import { Passkeys } from "./passkeys";
+import { PasswordForm } from "./password-form";
+import { PeopleSettings } from "./people/people-settings";
+import { TvSettings } from "./people/tv-settings";
+import { RestoreForm } from "./restore-form";
+import { AlertSettings } from "./alerts/alert-settings";
+import { DryingSettings } from "./drying-settings";
+import { listFilamentTypes } from "@/lib/inventory/products";
+import {
+  describeBarcodeCounts,
+  describeCatalogCounts,
+  describeCatalogState,
+  formatCatalogTime,
+  shortCatalogVersion,
+} from "./settings-logic";
+
+export const metadata: Metadata = { title: "Settings" };
+
+const COMING_LATER = ["API keys"];
+
+export default function SettingsPage(props: PageProps<"/settings">) {
+  return (
+    <>
+      <PageHeader title="Settings" />
+      <Suspense fallback={<PageSkeleton />}>
+        <SettingsData searchParams={props.searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+async function SettingsData({ searchParams }: { searchParams: PageProps<"/settings">["searchParams"] }) {
+  const session = await requireSession();
+  const params = await searchParams;
+  await connection();
+  const db = getDb();
+  const settings = getSettings(db);
+  // Owner-only parts (people, label-photo settings, backups, the Bambu account connection) are
+  // hidden from household members, who get "Ask <owner>" text instead; the actions and routes
+  // check requireOwner as well.
+  const isOwner = isOwnerActor(session.actor);
+  const memberId = actorMemberId(session.actor);
+  const member = memberId === null ? undefined : getActiveMember(db, memberId);
+  const ownerName = getOwnerDisplayName(db);
+  const askOwner = (what?: string) => askOwnerText(ownerName, what);
+  // Same source as GET /api/auth/passkeys (the caller's own); rendered on the server so the list shows at once.
+  const passkeys = listPasskeys(db, memberId);
+  const hasPassword = isOwner || Boolean(member?.passwordHash);
+  const labels = getLabelSettings(db);
+  const barcodeCounts = barcodeCountsBySource(db);
+  const catalogs = getCatalogStatus(db);
+  const catalogRefreshing = isCatalogRefreshRunning();
+  const now = syncClock();
+  const printerSync = getPrinterSyncStatus(db, { now });
+  const labelPhotos = labelPhotoStatus(db, isLabelPhotoConfigured());
+  const translations = translationStatus(db);
+  const translateEnabled = getTranslateEnabled(db);
+  const vapid = vapidStatus();
+  const discord = getDiscordStatus(db);
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-4 lg:gap-5">
+      {params["owner-only"] === "1" && !isOwner ? (
+        <p className="notice-error" role="alert" data-testid="owner-only-notice">
+          <ShieldAlert className="size-[1.125rem] shrink-0" aria-hidden="true" />
+          That page is for the owner. {askOwner("help with it")}
+        </p>
+      ) : null}
+
+      {isOwner ? (
+        <Section
+          id="settings-people"
+          title="People"
+          description="Give the people you live with their own sign-in. They can do everything except these admin settings."
+        >
+          <PeopleSettings ownerName={ownerName} members={listMembers(db)} invites={listPendingInvites(db)} />
+          <div className="mt-6">
+            <TvSettings tvs={listTvs(db, now)} pendingCodes={countPendingPairings(db, now)} />
+          </div>
+        </Section>
+      ) : (
+        <Section id="settings-account" title="Your account">
+          <p className="text-sm text-fg-2" data-testid="member-account">
+            Signed in as <span className="font-medium text-fg">{member?.displayName}</span>
+            {member ? (
+              <>
+                {" "}
+                (sign-in name <span className="mono">{member.loginName}</span>)
+              </>
+            ) : null}
+            . {askOwner("invite or remove people")}
+          </p>
+          <p className="mt-2 text-sm text-fg-2" data-testid="member-tvs">
+            TVs: {askOwner("pair a TV")}
+          </p>
+        </Section>
+      )}
+
+      <Section id="settings-general" title="General">
+        <GeneralForm currency={settings.currency} defaultVendor={settings.default_vendor} />
+      </Section>
+
+      <Section
+        id="settings-printers"
+        title="Printers"
+        description="Connect your Bambu account so SPOOLROOM sees what's in each AMS slot and books the grams each print uses."
+      >
+        <PrinterSyncSection status={printerSync} now={now} viewer={bannerViewer(session.actor, ownerName)} />
+      </Section>
+
+      <Section
+        id="settings-alerts"
+        title="Alerts"
+        description="When a staple runs out of sealed spools, a spare part runs low or printer sync has a problem, SPOOLROOM adds a badge on Shopping and can notify your phones and a Discord channel."
+      >
+        <AlertSettings
+          push={{ configured: vapid.ok, publicKey: vapid.ok ? vapid.config.publicKey : null, message: vapid.ok ? null : vapid.message }}
+          devices={listPushDevices(db, memberId)}
+          isOwner={isOwner}
+          askOwner={askOwner("change Discord alerts and the alert switches")}
+          discord={{ masked: discord.masked, lastTestAt: discord.lastTestAt, lastResult: discord.lastResult }}
+          routes={settings.alert_routes}
+        />
+      </Section>
+
+      <Section
+        id="settings-drying"
+        title="Drying"
+        description="When an open spool counts as open too long without drying. Flagged spools show on their cards and under Needs drying in the drying log."
+      >
+        <DryingSettings
+          value={settings.drying_open_days}
+          types={listFilamentTypes(db)}
+          canEdit={isOwner}
+          readOnlyNote={askOwner("change these")}
+        />
+      </Section>
+
+      <Section
+        id="settings-labels"
+        title="Labels"
+        description="The sheet you print spool QR labels on, and a nudge for printers that feed a little off."
+      >
+        <LabelSettings templateId={labels.templateId} nudge={labels.nudgeMm} nextCell={labels.nextCell} />
+      </Section>
+
+      <Section
+        id="settings-barcodes"
+        title="Learned barcodes"
+        description="Box barcodes SPOOLROOM remembers, so a known box adds a spool in one tap."
+      >
+        <p className="text-sm text-fg-2" data-testid="barcode-counts">
+          {describeBarcodeCounts(barcodeCounts)}
+        </p>
+        <Link href="/settings/barcodes" className={`${buttonVariants({ variant: "secondary" })} mt-3`}>
+          <Barcode className="size-4" aria-hidden="true" />
+          {barcodeCounts.total > 0 ? "Review and fix barcodes" : "Open learned barcodes"}
+        </Link>
+      </Section>
+
+      <Section
+        id="settings-catalogs"
+        title="Catalogs"
+        description="Filament brands, lines and colors from open sources, kept on this server so a scan or a pick can fill in the details."
+      >
+        <CatalogSources statuses={catalogs} refreshing={catalogRefreshing} />
+      </Section>
+
+      <Section
+        id="settings-label-photos"
+        title="Label photos"
+        description="Photograph a filament box or spool label, or import an order confirmation, and SPOOLROOM reads it with Claude, then lets you check every field before anything is saved. One switch and one monthly limit cover both."
+      >
+        <LabelPhotoSettings status={labelPhotos} canEdit={isOwner} readOnlyNote={askOwner("change label-photo settings")} />
+        <div className="mt-4">
+          <TranslateSettings
+            enabled={translateEnabled}
+            translated={translations.translated}
+            waiting={translations.waiting}
+            canEdit={isOwner}
+            readOnlyNote={askOwner("change translation settings")}
+          />
+        </div>
+      </Section>
+
+      <Section
+        id="settings-data"
+        title="Your data"
+        description={
+          isOwner
+            ? "Download everything as a JSON backup, or spreadsheets of your spools and purchases."
+            : "Download spreadsheets of the spools and purchases."
+        }
+      >
+        {/* Plain <a>: these are file downloads from route handlers, not app pages. */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {isOwner ? (
+            <a href="/api/backup" download className={buttonVariants({ variant: "secondary" })}>
+              <Download className="size-4" aria-hidden="true" />
+              Download backup (JSON)
+            </a>
+          ) : null}
+          <a href="/api/export/spools.csv" download className={buttonVariants({ variant: "secondary" })}>
+            <FileSpreadsheet className="size-4" aria-hidden="true" />
+            Export spools (CSV)
+          </a>
+          <a href="/api/export/purchases.csv" download className={buttonVariants({ variant: "secondary" })}>
+            <FileSpreadsheet className="size-4" aria-hidden="true" />
+            Export purchases (CSV)
+          </a>
+        </div>
+        <p className="muted mt-3 text-xs leading-relaxed" data-testid="backup-note">
+          {isOwner
+            ? "Sign-in details are never included in a download. Keep server backups too: see the self-hosting guide."
+            : `Backups and restores: ${askOwner("download or restore a backup")}`}
+        </p>
+      </Section>
+
+      {isOwner ? (
+        <Section id="settings-restore" title="Restore from backup">
+          <RestoreForm />
+        </Section>
+      ) : null}
+
+      <Section
+        id="settings-passkeys"
+        title="Passkeys"
+        description="Sign in with Face ID, Touch ID or Windows Hello. Add one for each device you use."
+      >
+        <Passkeys initial={passkeys} hasPassword={hasPassword} />
+      </Section>
+
+      <Section
+        id="settings-password"
+        title="Password"
+        description={hasPassword ? "Your fallback when a passkey isn't handy." : "You sign in with passkeys only. Add a password as a fallback."}
+      >
+        <PasswordForm hasPassword={hasPassword} loginName={member?.loginName ?? "spoolroom"} />
+      </Section>
+
+      <Section id="settings-later" title="Coming later">
+        <ul className="muted list-disc space-y-1 pl-5 text-sm">
+          {COMING_LATER.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </Section>
+    </div>
+  );
+}
+
+function ExternalA({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={`link inline-flex items-center gap-1 ${className ?? ""}`}>
+      {children}
+      <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
+
+/** Settings > Catalogs: one row per source, the Update now form and the credit lines. */
+function CatalogSources({ statuses, refreshing }: { statuses: readonly CatalogSourceStatus[]; refreshing: boolean }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-fg-2" data-testid="catalog-state">
+        {describeCatalogState(statuses)}
+      </p>
+      <ul className="surface-raised divide-y divide-line" aria-label="Catalog sources">
+        {statuses.map((s) => {
+          const version = shortCatalogVersion(s.version);
+          return (
+            <li key={s.source} className="flex flex-col gap-1 px-3 py-3" data-testid={`catalog-source-${s.source}`}>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <ExternalA href={s.url} className="text-sm font-medium">
+                  {s.label}
+                </ExternalA>
+                <span className="text-xs text-fg-muted">License: {s.license}</span>
+              </div>
+              <p className="text-sm text-fg-2 tabular">{describeCatalogCounts(s.itemCount, s.gtinCount)}</p>
+              <p className="muted text-xs leading-relaxed">
+                Updated {formatCatalogTime(s.importedAt)} · Checked {formatCatalogTime(s.checkedAt)}
+                {version ? (
+                  <>
+                    {" · Version "}
+                    <span className="mono">{version}</span>
+                  </>
+                ) : null}
+              </p>
+              {refreshing && (!s.lastError || s.lastError === AUTO_REFRESH_MARKER) ? (
+                <p className="muted text-xs">Updating now…</p>
+              ) : s.lastError ? (
+                <p role="alert" className="notice-error mt-1 text-xs">
+                  Last update failed: {s.lastError}
+                </p>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+
+      <CatalogRefreshForm refreshing={refreshing} />
+
+      <section className="border-t border-line pt-4" aria-labelledby="catalog-credits">
+        <h3 id="catalog-credits" className="label">
+          Credits
+        </h3>
+        <ul className="mt-2 flex flex-col gap-2 text-sm leading-relaxed text-fg-2">
+          <li>
+            Filament data from the <ExternalA href="https://openfilamentdatabase.org">Open Filament Database</ExternalA>.
+            Copyright © 2025 SimplyPrint ApS and the Open Filament Database contributors, MIT license. Missing or wrong
+            filament? Add it there.
+          </li>
+          <li>
+            Community filament data from <ExternalA href="https://github.com/Donkie/SpoolmanDB">SpoolmanDB</ExternalA>,
+            Copyright (c) 2024 Donkie, MIT license. Its colors may be sampled from product photos.
+          </li>
+          <li>
+            Bambu Lab lines, color names, color codes and store hexes from the{" "}
+            <ExternalA href="https://github.com/bambulab/BambuStudio">BambuStudio</ExternalA> filament color table
+            (AGPL-3.0). Only these facts are used; the file is downloaded by this server and not redistributed. The store
+            hex is not the AMS reading.
+          </li>
+        </ul>
+        <details className="group mt-3">
+          <summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm lg:min-h-0">
+            License notices
+          </summary>
+          <div className="mt-2 flex flex-col gap-2 text-xs leading-relaxed text-fg-muted">
+            {statuses.map((s) => (
+              <p key={s.source}>
+                <span className="font-medium text-fg-2">{s.label}</span> ({s.license}): {s.attribution}
+              </p>
+            ))}
+            <p>The full license texts are in THIRD_PARTY_NOTICES.md in the SPOOLROOM source.</p>
+          </div>
+        </details>
+      </section>
+    </div>
+  );
+}
+
+function Section({
+  id,
+  title,
+  description,
+  children,
+}: {
+  id: string;
+  title: string;
+  description?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Card aria-labelledby={id}>
+      <CardTitle id={id}>{title}</CardTitle>
+      {description ? <p className="muted mt-1 text-sm leading-relaxed">{description}</p> : null}
+      <div className="mt-4">{children}</div>
+    </Card>
+  );
+}

@@ -1,0 +1,21 @@
+{
+  "rules": {
+    "inline-if-style": "then",
+    "block-if-style": "no-then",
+    "condition-style": "no-group",
+    "aa-comma-style": "no-dangling",
+    "no-print": "error",
+    "no-todo": "off",
+    "no-stop": "error",
+    "eol-last": "always",
+    "color-format": "off",
+    "assign-all-paths": "error",
+    "unsafe-path-loop": "error",
+    "unsafe-iterators": "error",
+    "unreachable-code": "warn",
+    "case-sensitivity": "warn",
+    "unused-variable": "warn",
+    "unused-parameter": "warn",
+    "consistent-return": "error"
+  }
+}

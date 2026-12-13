@@ -1,0 +1,291 @@
+/**
+ * Phase 7 performance guard: the data behind every list screen costs the same number of SQL
+ * statements for 60 spools as for 480. A loop that queries per spool, product or event (an N+1)
+ * makes the counts differ and fails here long before the owner's iPhone notices.
+ *
+ * Counting: drizzle on better-sqlite3 prepares one statement per query it runs, so wrapping
+ * `sqlite.prepare` counts queries (raw `sqlite.prepare` users are counted too).
+ */
+import { afterEach, describe, expect, it } from "vitest";
+import { purchases, SPOOL_STATUSES } from "@/db/schema/inventory";
+import { reorderAlerts } from "@/lib/accessories/service";
+import {
+  alertDeliverySettled,
+  configureAlertDelivery,
+} from "@/lib/alerts/deliver";
+import { openNozzleChecks } from "@/lib/accessories/nozzle";
+import { listBrands } from "@/lib/inventory/brands";
+import { locationOptions } from "@/lib/inventory/locations";
+import {
+  listFilamentTypes,
+  listProducts,
+  productPickerItems,
+} from "@/lib/inventory/products";
+import { getPurchaseDetail } from "@/lib/inventory/purchases";
+import { listSpools } from "@/lib/inventory/spools";
+import { listUnlabeledSpools } from "@/lib/labels/data";
+import { homeSummary, listLowStock } from "@/lib/inventory/summary";
+import { dueSummary } from "@/lib/maintenance/service";
+import { productPictures } from "@/lib/pictures/service";
+import { getHomeStripView, getPrintersView } from "@/lib/printer-sync/view";
+import { loadShoppingScreen } from "@/lib/shopping/screen";
+import { buildStats } from "@/lib/stats/service";
+import { dryingCardContext, finishDrying, listDryingHistory, listRunningSessions, needsDrying, recentDryingMethods, startDrying } from "@/lib/drying/service";
+import { spools } from "@/db/schema/inventory";
+import { inArray } from "drizzle-orm";
+import { getPrintDetail, listPrintModels, listPrints, printsForSpool } from "@/lib/prints/service";
+import { itemPictures } from "@/db/schema/pictures";
+import { createBrand } from "@/lib/inventory/brands";
+import { findSlotLocation } from "@/lib/inventory/locations";
+import { createProduct } from "@/lib/inventory/products";
+import { createSpools, moveSpool } from "@/lib/inventory/spools";
+import { p1sFull } from "@/lib/printer-sync/__fixtures__/p1s-scenario";
+import { confirmPrinterSetup, listOpenPrompts } from "@/lib/printer-sync/claims";
+import { PrinterSyncDomain } from "@/lib/printer-sync/domain";
+import { replaceDevices } from "@/lib/printer-sync/store";
+import { openTestDb, type TestDb } from "../db/test-db";
+import { seedLargeHousehold } from "./seed-large";
+
+const NOW = new Date("2026-12-01T12:00:00Z");
+
+/** What each screen loads, as its page does (see the page files named in each key). */
+const SCREENS: Record<string, (t: TestDb) => unknown> = {
+  // src/app/(app)/inventory/page.tsx
+  inventory: ({ db }) => {
+    const all = listSpools(db, { status: [...SPOOL_STATUSES] });
+    const list = listSpools(db, { sort: "recent" });
+    productPictures(
+      db,
+      list.map((s) => s.productId),
+    );
+    locationOptions(db);
+    dryingCardContext(db, NOW.getTime());
+    recentDryingMethods(db);
+    return all.length;
+  },
+  "inventory search": ({ db }) =>
+    listSpools(db, { q: "pla ivory", sort: "remaining_asc" }),
+  // src/app/(app)/page.tsx
+  home: ({ db }) => {
+    homeSummary(db, NOW);
+    getHomeStripView(db);
+    dueSummary(db, NOW.getTime());
+    reorderAlerts(db, NOW.getTime());
+    openNozzleChecks(db);
+    dryingCardContext(db, NOW.getTime());
+    listRunningSessions(db);
+    needsDrying(db, NOW.getTime());
+  },
+  // src/app/(app)/drying/page.tsx
+  drying: ({ db }) => {
+    listRunningSessions(db);
+    needsDrying(db, NOW.getTime());
+    listDryingHistory(db, { limit: 100 });
+    recentDryingMethods(db);
+  },
+  // src/app/(app)/catalog/page.tsx
+  catalog: ({ db }) => {
+    const products = listProducts(db, {});
+    productPictures(
+      db,
+      products.map((p) => p.id),
+    );
+    listBrands(db);
+    listFilamentTypes(db);
+  },
+  // src/app/(app)/stats/page.tsx
+  stats: ({ db }) => {
+    buildStats(db, "12m", NOW);
+    buildStats(db, "all", NOW);
+  },
+  // src/app/(app)/shopping/page.tsx
+  shopping: ({ db }) => {
+    loadShoppingScreen(db, null, NOW.getTime());
+    productPickerItems(db);
+    listLowStock(db);
+  },
+  // src/app/(app)/purchases/[id]/page.tsx
+  "purchase detail": ({ db }) => {
+    const first = db.select({ id: purchases.id }).from(purchases).orderBy(purchases.id).limit(1).get();
+    const detail = first ? getPurchaseDetail(db, first.id) : null;
+    productPictures(
+      db,
+      (detail?.spools ?? []).map((s) => s.productId),
+    );
+    return detail;
+  },
+  // src/app/(app)/labels/page.tsx
+  labels: ({ db }) => {
+    const rows = listUnlabeledSpools(db, { includeOpen: true });
+    productPictures(
+      db,
+      rows.map((r) => r.productId),
+    );
+  },
+  // src/app/(app)/inventory/count/page.tsx
+  count: ({ db }) => {
+    const items = productPickerItems(db);
+    productPictures(
+      db,
+      items.map((i) => i.id),
+    );
+  },
+  // src/app/(app)/receive/data.ts: the saved-delivery summary reads every spool's product once
+  "receive summary pictures": ({ db }) => {
+    const ids = listSpools(db, { sort: "recent" }).map((s) => s.productId);
+    productPictures(db, ids);
+  },
+  // src/app/(app)/printers/page.tsx
+  printers: ({ db }) => getPrintersView(db, listSpools(db, {})),
+  // src/app/(app)/prints/page.tsx (default view, a search and a filtered page of 200)
+  prints: ({ db }) => {
+    listPrints(db);
+    listPrints(db, { q: "dry pod", outcome: "finished", limit: 200 });
+    listPrints(db, { printer: "01P00APERF00001", limit: 1000 });
+  },
+  // src/app/(app)/prints/models/page.tsx
+  "prints by model": ({ db }) => {
+    listPrintModels(db, "count");
+    listPrintModels(db, "cost", { printer: "22E00APERF00002" });
+  },
+  // src/app/(app)/prints/[id]/page.tsx and the spool page Prints section
+  "print detail": ({ db }) => {
+    const first = listPrints(db, { limit: 1 }).items[0];
+    if (first) getPrintDetail(db, first.id);
+    printsForSpool(db, first?.lines[0]?.spool?.id ?? 1);
+  },
+};
+
+function countQueries(t: TestDb, run: () => unknown): number {
+  const original = t.sqlite.prepare.bind(t.sqlite);
+  let n = 0;
+  t.sqlite.prepare = ((source: string) => {
+    n++;
+    return original(source);
+  }) as typeof t.sqlite.prepare;
+  try {
+    run();
+  } finally {
+    t.sqlite.prepare = original as typeof t.sqlite.prepare;
+  }
+  return n;
+}
+
+function seeded(spoolCount: number): TestDb {
+  const t = openTestDb();
+  seedLargeHousehold(t.db, {
+    spools: spoolCount,
+    products: Math.max(30, Math.round(spoolCount / 3.5)),
+    brands: 12,
+    months: 8,
+    now: NOW.getTime(),
+  });
+  // Drying log: one finished session per 10 open or loaded spools (two spools each), one running.
+  const dryable = t.db.select({ id: spools.id }).from(spools).where(inArray(spools.status, ["open", "loaded"])).all().map((r) => r.id);
+  const pairs = Math.floor(dryable.length / 10);
+  for (let i = 0; i < pairs; i++) {
+    const at = NOW.getTime() - (i + 2) * 86_400_000;
+    const { session } = startDrying(t.db, { spoolIds: dryable.slice(i * 2, i * 2 + 2), method: i % 2 ? "Sunlu S4" : "oven", temperatureC: 55 }, null, at);
+    finishDrying(t.db, session.key, null, at + 6 * 3_600_000);
+  }
+  startDrying(t.db, { spoolIds: dryable.slice(-3), plannedHours: 8 }, null, NOW.getTime() - 3_600_000);
+  return t;
+}
+
+describe("list screens stay O(1) in queries", () => {
+  let small: TestDb | null = null;
+  let large: TestDb | null = null;
+  afterEach(async () => {
+    // Shopping opens alerts and queues a delivery run: let it finish on the test database.
+    await alertDeliverySettled();
+    small?.close();
+    large?.close();
+    small = large = null;
+  });
+
+  it("costs the same number of queries for 60 spools as for 480", async () => {
+    small = seeded(60);
+    large = seeded(480);
+    const target = large;
+    configureAlertDelivery({ getDb: () => target.db });
+    const counts: Record<string, [number, number]> = {};
+    for (const [name, load] of Object.entries(SCREENS)) {
+      // Warm up once: the first Shopping visit files the list items for every staple that needs
+      // one (a write per new need, once). Every later visit is the steady state measured here.
+      load(small);
+      load(large);
+      counts[name] = [
+        countQueries(small, () => load(small!)),
+        countQueries(large, () => load(large!)),
+      ];
+    }
+    // One readable failure listing every screen whose count grew with the data.
+    const grew = Object.entries(counts).filter(([, [a, b]]) => b !== a);
+    expect(grew, JSON.stringify(counts)).toEqual([]);
+    // And none of them is chatty to begin with (the prints screen runs listPrints three times, each with one query for the English titles).
+    for (const [name, [, b]] of Object.entries(counts))
+      expect(b, name).toBeLessThan(50);
+  }, 60_000);
+});
+
+/**
+ * AMS slot pictures: the large seed's printers aren't synced (no slot tiles), so this builds a synced
+ * P1S + AMS from the test fixture with 1 and then 4 loaded slots, each spool a different product
+ * with a picture, and counts the statements that read item_pictures: one per page, never per slot.
+ */
+describe("AMS slot pictures", () => {
+  const SERIAL = "01P00A391800123";
+  let t: TestDb | null = null;
+  afterEach(() => {
+    t?.close();
+    t = null;
+  });
+
+  function syncedPrinter(loadedSlots: number): TestDb {
+    const db = openTestDb();
+    let clock = 1_800_000_000_000;
+    const domain = new PrinterSyncDomain({ getDb: () => db.db, now: () => clock, setTimer: () => ({}), clearTimer: () => {} });
+    replaceDevices(db.db, [{ serial: SERIAL, name: "Perf P1S", modelCode: "C12", productName: "P1S", online: true }]);
+    domain.handleReport(SERIAL, p1sFull(), clock);
+    clock += 1000;
+    const [setup] = listOpenPrompts(db.db, { kind: "printer_setup" });
+    const printer = confirmPrinterSetup(db.db, { promptId: setup!.id, printerId: null, name: "Perf P1S" }, clock);
+    domain.stop();
+    const brand = createBrand(db.db, { name: "Polymaker" });
+    for (let tray = 0; tray < loadedSlots; tray++) {
+      const product = createProduct(db.db, { brandId: brand.id, material: "PLA", colorName: `Color ${tray}`, storeHex: "#D357FE", netWeightG: 1000 });
+      db.db.insert(itemPictures).values({ productId: product.id, source: "own", ownKind: "upload", status: "ready", fileKey: String(tray + 1).padStart(32, "0"), width: 256, height: 256 }).run();
+      const [spool] = createSpools(db.db, { productId: product.id, status: "open" });
+      moveSpool(db.db, spool!.id, findSlotLocation(db.db, printer.id, 0, tray)!.id);
+    }
+    return db;
+  }
+
+  function pictureQueries(db: TestDb, run: () => unknown): number {
+    const original = db.sqlite.prepare.bind(db.sqlite);
+    let n = 0;
+    db.sqlite.prepare = ((source: string) => {
+      if (source.includes("item_pictures")) n++;
+      return original(source);
+    }) as typeof db.sqlite.prepare;
+    try {
+      run();
+    } finally {
+      db.sqlite.prepare = original as typeof db.sqlite.prepare;
+    }
+    return n;
+  }
+
+  it("loads every slot's picture in one query on Printers and Home, for 1 or 4 loaded slots", () => {
+    for (const loaded of [1, 4]) {
+      t = syncedPrinter(loaded);
+      const db = t;
+      const slots = getPrintersView(db.db, listSpools(db.db, {})).printers[0]!.units[0]!.slots;
+      expect(slots.filter((s) => s.picture?.source === "own")).toHaveLength(loaded);
+      expect(pictureQueries(db, () => getPrintersView(db.db, listSpools(db.db, {}))), `printers, ${loaded} loaded`).toBe(1);
+      expect(pictureQueries(db, () => getHomeStripView(db.db)), `home, ${loaded} loaded`).toBe(1);
+      t.close();
+      t = null;
+    }
+  });
+});

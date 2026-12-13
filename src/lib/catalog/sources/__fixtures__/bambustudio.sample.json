@@ -1,0 +1,87 @@
+{
+  "_comment": "SPOOLROOM unit-test fixture shaped like BambuStudio filaments_color_codes.json. Fictional colors and codes (99xxx); not real Bambu data.",
+  "data": [
+    {
+      "fila_color_code": "99001",
+      "fila_id": "GFA00",
+      "fila_color_type": "单色",
+      "fila_type": "PLA Basic",
+      "fila_color_name": { "de": "Testgrün", "en": "Test Lagoon", "zh": "测试" },
+      "color_code": "Z0",
+      "fila_color": ["#1a2b3cFF"]
+    },
+    {
+      "fila_color_code": "99002",
+      "fila_id": "GFA00",
+      "fila_color_type": "渐变色",
+      "fila_type": "PLA Basic",
+      "fila_color_name": { "en": "Test Sunrise Fade" },
+      "color_code": "Z1",
+      "fila_color": ["#FF0000FF", "#0000ffFF"]
+    },
+    {
+      "fila_color_code": "99003",
+      "fila_id": "GFG02",
+      "fila_color_type": "单色",
+      "fila_type": "PETG Translucent",
+      "fila_color_name": { "en": "Test Clear Mist" },
+      "color_code": "Z2",
+      "fila_color": ["#7EB4E180"]
+    },
+    {
+      "fila_color_code": "99004",
+      "fila_id": "GFS02",
+      "fila_color_type": "单色",
+      "fila_type": "Support for PLA/PETG",
+      "fila_color_name": { "en": "Test Support White" },
+      "color_code": "Z3",
+      "fila_color": ["#FFFFFFFF"]
+    },
+    {
+      "fila_color_code": "99005",
+      "fila_id": "GFU04",
+      "fila_color_type": "多拼色",
+      "fila_type": "TPU 99A (2.85mm)",
+      "fila_color_name": { "en": "Test Duo" },
+      "color_code": "Z4",
+      "fila_color": ["#112233FF", "not-a-hex"]
+    },
+    {
+      "fila_color_code": "99006",
+      "fila_id": "GFN04",
+      "fila_color_type": "单色",
+      "fila_type": "PAHT-CF",
+      "fila_color_name": { "en": "Test Carbon" },
+      "color_code": "Z5",
+      "fila_color": ["#000000FF"]
+    },
+    {
+      "fila_color_code": "9900",
+      "fila_id": "GFA00",
+      "fila_color_type": "单色",
+      "fila_type": "PLA Basic",
+      "fila_color_name": { "en": "Bad Code" },
+      "color_code": "Z6",
+      "fila_color": ["#000000FF"]
+    },
+    {
+      "fila_color_code": "99001",
+      "fila_id": "GFA00",
+      "fila_color_type": "单色",
+      "fila_type": "PLA Basic",
+      "fila_color_name": { "en": "Duplicate Code" },
+      "color_code": "Z7",
+      "fila_color": ["#000000FF"]
+    },
+    {
+      "fila_color_code": "99007",
+      "fila_id": "GFA00",
+      "fila_color_type": "单色",
+      "fila_type": "PLA Basic",
+      "fila_color_name": { "zh": "无英文" },
+      "color_code": "Z8",
+      "fila_color": ["#000000FF"]
+    }
+  ],
+  "total": 9
+}

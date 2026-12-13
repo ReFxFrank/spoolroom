@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  DashboardView: the big-screen, read-only dashboard (1920x1080).
+  MainScene feeds it through fields; it never talks to the network.
+-->
+<component name="DashboardView" extends="Group">
+    <interface>
+        <!-- Parsed GET /api/tv/dashboard body (docs/tv-api.md). {} = no data yet. -->
+        <field id="data" type="assocarray" alwaysNotify="true" onChange="onData" />
+        <!-- { ok, message, retryInSec, failures } after every fetch. -->
+        <field id="net" type="assocarray" alwaysNotify="true" onChange="onNet" />
+        <field id="detailed" type="boolean" value="false" onChange="onDetailed" />
+        <!-- -1 / +1: previous / next printer page (Left / Right). -->
+        <field id="pageDelta" type="integer" alwaysNotify="true" onChange="onPageDelta" />
+        <!-- Set every second by MainScene to refresh "Updated 12 s ago". -->
+        <field id="tick" type="integer" alwaysNotify="true" onChange="onTick" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/common/values.brs" />
+    <script type="text/brightscript" uri="pkg:/components/common/ui.brs" />
+    <script type="text/brightscript" uri="pkg:/components/DashboardView.brs" />
+    <children>
+        <Group id="header" />
+        <Group id="banner" visible="false" />
+        <Group id="printers" />
+        <Group id="bottom" />
+        <Group id="footer" />
+    </children>
+</component>

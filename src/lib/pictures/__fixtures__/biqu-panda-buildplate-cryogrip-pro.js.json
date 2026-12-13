@@ -1,0 +1,88 @@
+{
+  "id": 7218848628834,
+  "title": "BIQU Panda BuildPlate CryoGrip Pro for Bambu X2D/X1/P1/P2/A1/A1 mini/A2L/H2D/H2S/H2C/H3C Printers - Double-Sided 7-Layer Composite with High Magnetic Spring Steel, Low Energy Printing",
+  "handle": "biqu-panda-buildplate-cryogrip-pro",
+  "featured_image": "https://cdn.shopify.com/s/files/1/1619/4791/files/2_4423883f-8590-46c3-9a31-af2beafa7f73.jpg?v=1760705893",
+  "variants": [
+    {
+      "id": 41446028902498,
+      "title": "Blue / Frostbite (Coarse Textures) / 256mm*256mm(For Bambulab X2D,P1,P2,X1,A1)",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/3010200040-CryoGrip_Pro_1000_2.jpg?v=1760705893"
+      }
+    },
+    {
+      "id": 41446028935266,
+      "title": "Blue / Glacier (Fine Textures) / 256mm*256mm(For Bambulab X2D,P1,P2,X1,A1)",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/2_4423883f-8590-46c3-9a31-af2beafa7f73.jpg?v=1760705893"
+      }
+    },
+    {
+      "id": 41574696157282,
+      "title": "Blue / Frostbite (Coarse Textures) / 180mm*180mm(For Bambulab A1 mini)",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/1_1060000764_BIQU_CryoGrip_pro_frostbite_V1.0_A1mini_bq_logo.jpg?v=1760705893"
+      }
+    },
+    {
+      "id": 41574696190050,
+      "title": "Blue / Glacier (Fine Textures) / 180mm*180mm(For Bambulab A1 mini)",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/184X184.png?v=1760705893"
+      }
+    },
+    {
+      "id": 41840545333346,
+      "title": "Blue / Glacier (Fine Textures) / 350mm*325mm(For Bambulab H2D/H2S)",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/bambu_h2d_cryogrip_glacier.png?v=1760705893"
+      }
+    },
+    {
+      "id": 41997159530594,
+      "title": "Blue / Frostbite (Coarse Textures) / 350mm*325mm(For Bambulab H2D/H2S)",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/3010200074-H2D_Frostbite_1000_1.jpg?v=1760705893"
+      }
+    },
+    {
+      "id": 42255826124898,
+      "title": "Matte Orange / Frostbite (Coarse Textures) / 256mm*256mm(For Bambulab X2D,P1,P2,X1,A1)",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/3010200086-Frostbite_A1P1X1_1.png?v=1761127240"
+      }
+    },
+    {
+      "id": 42255826157666,
+      "title": "Matte Orange / Frostbite (Coarse Textures) / 180mm*180mm(For Bambulab A1 mini)",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/3010200083-Frostbite_A1_mini_1.png?v=1761127218"
+      }
+    },
+    {
+      "id": 42381362462818,
+      "title": "Blue / Frostbite (Coarse Textures) / 330mm*320mm(For Bambulab H2C/A2L/H3C)",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/3010200094-Frostbite_H2C_1000_7.png?v=1766051851"
+      }
+    },
+    {
+      "id": 42381362495586,
+      "title": "Blue / Glacier (Fine Textures) / 330mm*320mm(For Bambulab H2C/A2L/H3C)",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/3010200095-Glacier_H2C_1000_8.png?v=1766051972"
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "_comment": "e2e: Claude declines to read the photo (stop_reason refusal). The fake returns no content.",
+  "stopReason": "refusal",
+  "usage": { "input_tokens": 1900, "output_tokens": 40 }
+}

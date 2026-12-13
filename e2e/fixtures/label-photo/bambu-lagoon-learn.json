@@ -1,0 +1,15 @@
+{
+  "_comment": "FICTIONAL e2e canned label read for the learn-sheet spec: 'E2E Test Lagoon' (code 99001) with the barcode digits the spec scans (2005555000015, a GS1 restricted-circulation number in no catalog fixture).",
+  "output": {
+    "brand": { "value": "Bambu Lab", "confidence": 0.97 },
+    "line": { "value": "PLA Basic", "confidence": 0.94 },
+    "material": { "value": "PLA", "confidence": 0.96 },
+    "colorName": { "value": "E2E Test Lagoon", "confidence": 0.92 },
+    "makerCode": { "value": "99001", "confidence": 0.95 },
+    "hexOnLabel": { "value": null, "confidence": 0 },
+    "netWeightG": { "value": 1000, "confidence": 0.9 },
+    "diameterMm": { "value": 1.75, "confidence": 0.95 },
+    "format": { "value": "spool", "confidence": 0.9 },
+    "barcode": { "value": "2005555000015", "confidence": 0.9 }
+  }
+}

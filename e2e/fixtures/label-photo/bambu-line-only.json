@@ -1,0 +1,15 @@
+{
+  "_comment": "FICTIONAL e2e canned label read where only brand, line and material are legible (no color name, no code): every color of that line in the fixture catalog is a candidate.",
+  "output": {
+    "brand": { "value": "Bambu Lab", "confidence": 0.95 },
+    "line": { "value": "PLA Basic", "confidence": 0.9 },
+    "material": { "value": "PLA", "confidence": 0.93 },
+    "colorName": { "value": null, "confidence": 0 },
+    "makerCode": { "value": null, "confidence": 0 },
+    "hexOnLabel": { "value": null, "confidence": 0 },
+    "netWeightG": { "value": 1000, "confidence": 0.7 },
+    "diameterMm": { "value": 1.75, "confidence": 0.9 },
+    "format": { "value": null, "confidence": 0 },
+    "barcode": { "value": null, "confidence": 0 }
+  }
+}

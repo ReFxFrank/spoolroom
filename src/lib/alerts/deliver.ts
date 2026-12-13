@@ -1,0 +1,162 @@
+/**
+ * Alert delivery (Phase 6, server-only): sends "pending" alerts to web push and Discord.
+ *
+ * - Runs off the write path: scheduleAlertDelivery() queues one run in this process (single flight;
+ *   a request while one runs makes it run once more afterwards) and returns at once.
+ * - One attempt per alert and channel, with timeouts (push 8 s, Discord 8 s). The outcome is stored
+ *   on the alert (sent / failed / skipped with a short reason); nothing is thrown and nothing retries,
+ *   so a dead webhook can't cause a storm.
+ * - An alert that cleared or was dismissed before its turn, or is older than a day, is skipped.
+ * - Which groups go where: the owner's switches (app setting alert_routes). Push needs the VAPID env
+ *   keys and at least one device; Discord a saved webhook URL.
+ */
+import "server-only";
+import { eq } from "drizzle-orm";
+import { alerts, type Alert, type AlertDeliveryStatus } from "@/db/schema/alerts";
+import type { DbLike } from "@/lib/inventory/db";
+import { describeUnexpectedError } from "@/lib/inventory/errors";
+import { getAlertRoutes } from "@/lib/inventory/settings";
+import { discordMessage, postToDiscord, type FetchLike } from "./discord";
+import { ALERT_KIND_GROUP } from "./logic";
+import { sendPush, vapidStatus, type PushSender } from "./push";
+import { getDiscordWebhookUrl, listAllPushSubscriptions, pendingDeliveries } from "./service";
+
+/** Alerts older than this when their turn comes are not sent any more. */
+export const DELIVERY_MAX_AGE_MS = 24 * 3600_000;
+
+export interface DeliveryDeps {
+  now?: () => number;
+  env?: Record<string, string | undefined>;
+  pushSender?: PushSender;
+  fetch?: FetchLike;
+}
+
+type Outcome = { status: Exclude<AlertDeliveryStatus, "pending">; detail: string | null };
+
+function setPush(db: DbLike, id: number, o: Outcome, now: number) {
+  db.update(alerts).set({ pushStatus: o.status, pushDetail: o.detail, pushAt: now }).where(eq(alerts.id, id)).run();
+}
+
+function setDiscord(db: DbLike, id: number, o: Outcome, now: number) {
+  db.update(alerts).set({ discordStatus: o.status, discordDetail: o.detail, discordAt: now }).where(eq(alerts.id, id)).run();
+}
+
+/** Short title for the notification banner ("Low stock", "Printer sync"). */
+function pushTitle(a: Alert): string {
+  return ALERT_KIND_GROUP[a.kind] === "stock" ? "SPOOLROOM: low stock" : ALERT_KIND_GROUP[a.kind] === "sync" ? "SPOOLROOM: printer sync" : "SPOOLROOM";
+}
+
+/** Delivers every pending alert once. Returns how many alerts it handled. Never throws. */
+export async function deliverPendingAlerts(db: DbLike, deps: DeliveryDeps = {}): Promise<number> {
+  const now = deps.now ?? Date.now;
+  const env = deps.env ?? process.env;
+  let handled = 0;
+  // Bounded: at most a few batches per run (new alerts arriving meanwhile wait for the next run).
+  for (let batch = 0; batch < 5; batch += 1) {
+    const pending = pendingDeliveries(db, 20);
+    if (pending.length === 0) break;
+    for (const a of pending) {
+      handled += 1;
+      try {
+        await deliverOne(db, a, deps, env, now);
+      } catch (e) {
+        // A bug must not leave the alert pending forever (that would retry every minute).
+        const o: Outcome = { status: "failed", detail: "internal error" };
+        if (a.pushStatus === "pending") setPush(db, a.id, o, now());
+        if (a.discordStatus === "pending") setDiscord(db, a.id, o, now());
+        console.error(`[alerts] delivery error: ${describeUnexpectedError(e)}`);
+      }
+    }
+  }
+  return handled;
+}
+
+async function deliverOne(db: DbLike, a: Alert, deps: DeliveryDeps, env: Record<string, string | undefined>, now: () => number): Promise<void> {
+  const current = db.select().from(alerts).where(eq(alerts.id, a.id)).get();
+  if (!current) return;
+  const stale = current.clearedAt !== null ? "Cleared before it was sent" : current.dismissedAt !== null ? "Dismissed before it was sent" : now() - current.openedAt > DELIVERY_MAX_AGE_MS ? "Too old to send" : null;
+  const group = ALERT_KIND_GROUP[current.kind];
+  const routes = getAlertRoutes(db);
+
+  if (current.pushStatus === "pending") {
+    let o: Outcome;
+    const vapid = vapidStatus(env);
+    if (stale) o = { status: "skipped", detail: stale };
+    else if (!routes.push[group]) o = { status: "skipped", detail: "Push is off for this kind" };
+    else if (!vapid.ok) o = { status: "skipped", detail: "Push not configured" };
+    else {
+      const subs = listAllPushSubscriptions(db);
+      if (subs.length === 0) o = { status: "skipped", detail: "No devices" };
+      else {
+        const r = await sendPush(
+          db,
+          subs,
+          { title: pushTitle(current), body: [current.title, current.body].filter(Boolean).join("\n"), url: current.href, tag: current.subjectKey },
+          { sender: deps.pushSender, vapid: vapid.config, now, urgency: current.severity === "error" ? "high" : "normal" },
+        );
+        o = r.sent > 0 ? { status: "sent", detail: r.detail } : r.failed > 0 ? { status: "failed", detail: r.detail } : { status: "skipped", detail: "No devices" };
+      }
+    }
+    setPush(db, current.id, o, now());
+  }
+
+  if (current.discordStatus === "pending") {
+    let o: Outcome;
+    const url = getDiscordWebhookUrl(db);
+    if (stale) o = { status: "skipped", detail: stale };
+    else if (!routes.discord[group]) o = { status: "skipped", detail: "Discord is off for this kind" };
+    else if (!url) o = { status: "skipped", detail: "Discord not set up" };
+    else {
+      const r = await postToDiscord(url, discordMessage(current, env.APP_URL ?? null), deps.fetch);
+      o = r.ok ? { status: "sent", detail: null } : { status: "failed", detail: r.error };
+    }
+    setDiscord(db, current.id, o, now());
+  }
+}
+
+// ---------------------------------------------------------------------------
+// In-process queue
+// ---------------------------------------------------------------------------
+
+const globalForQueue = globalThis as unknown as {
+  __spoolroomAlertDelivery?: { running: Promise<void> | null; again: boolean; deps: DeliveryDeps | null; getDb: (() => DbLike) | null };
+};
+
+function queue() {
+  return (globalForQueue.__spoolroomAlertDelivery ??= { running: null, again: false, deps: null, getDb: null });
+}
+
+/** Tests / the runner: which database and dependencies the queue uses (default: getDb(), real senders). */
+export function configureAlertDelivery(config: { getDb?: () => DbLike; deps?: DeliveryDeps | null }): void {
+  const q = queue();
+  if (config.getDb) q.getDb = config.getDb;
+  if (config.deps !== undefined) q.deps = config.deps;
+}
+
+/** Queues a delivery run and returns at once (never throws, never blocks the caller). */
+export function scheduleAlertDelivery(): void {
+  const q = queue();
+  if (q.running) {
+    q.again = true;
+    return;
+  }
+  q.running = (async () => {
+    try {
+      do {
+        q.again = false;
+        await new Promise((r) => setTimeout(r, 0));
+        const db = q.getDb ? q.getDb() : (await import("@/db/client")).getDb();
+        await deliverPendingAlerts(db, q.deps ?? {});
+      } while (q.again);
+    } catch (e) {
+      console.error(`[alerts] delivery run failed: ${describeUnexpectedError(e)}`);
+    } finally {
+      q.running = null;
+    }
+  })();
+}
+
+/** Resolves when the queued run (if any) has finished (tests). */
+export async function alertDeliverySettled(): Promise<void> {
+  while (queue().running) await queue().running;
+}

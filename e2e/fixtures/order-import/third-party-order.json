@@ -1,0 +1,21 @@
+{
+  "_comment": "FICTIONAL TEST DATA for SPOOLROOM e2e: the canned read of third-party-order.txt (brand and colors from the e2e catalog fixture's OFD records).",
+  "output": {
+    "isOrderConfirmation": true,
+    "vendor": "E2E Filaments Shop",
+    "orderNumber": "7781-E2E",
+    "orderDate": "2026-11-28",
+    "currency": "USD",
+    "lines": [
+      { "title": "E2E Silk PLA 1.75mm 1kg — E2E Test Coral", "isFilament": true, "brand": "E2E Filaments", "line": "E2E Silk PLA", "material": "PLA", "colorName": "E2E Test Coral", "colorCode": null, "variant": null, "netWeightG": 1000, "diameterMm": 1.75, "quantity": 3, "unitPrice": 22.5, "lineTotal": 67.5, "confidence": 0.95 },
+      { "title": "E2E Silk PLA 1.75mm 1kg — E2E Test Graphite (refill, no spool)", "isFilament": true, "brand": "E2E Filaments", "line": "E2E Silk PLA", "material": "PLA", "colorName": "E2E Test Graphite", "colorCode": null, "variant": "refill", "netWeightG": 1000, "diameterMm": 1.75, "quantity": 1, "unitPrice": 22.5, "lineTotal": 22.5, "confidence": 0.9 },
+      { "title": "Gift card (digital)", "isFilament": false, "brand": null, "line": null, "material": null, "colorName": null, "colorCode": null, "variant": null, "netWeightG": null, "diameterMm": null, "quantity": 1, "unitPrice": 10, "lineTotal": 10, "confidence": 0.95 }
+    ],
+    "subtotal": 100,
+    "shipping": 0,
+    "tax": 6.3,
+    "discount": 10,
+    "total": 96.3,
+    "confidence": 0.9
+  }
+}

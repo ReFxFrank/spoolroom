@@ -1,0 +1,6 @@
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+  better-sqlite3: true
+  esbuild: true
+  "@swc/core": false

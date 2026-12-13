@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  PairingView: first run, or after SPOOLROOM revoked this TV (401).
+  Shows the pairing code big enough to read from the bed or the couch.
+-->
+<component name="PairingView" extends="Group">
+    <interface>
+        <!-- { code, expiresInSec } from ApiTask. code "" = getting a new code. -->
+        <field id="pairing" type="assocarray" alwaysNotify="true" onChange="onPairing" />
+        <!-- "waiting", "approved" or a user-facing problem message. -->
+        <field id="status" type="string" alwaysNotify="true" onChange="onStatus" />
+        <field id="serverLabel" type="string" onChange="onServer" />
+        <field id="tick" type="integer" alwaysNotify="true" onChange="onTick" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/common/values.brs" />
+    <script type="text/brightscript" uri="pkg:/components/common/ui.brs" />
+    <script type="text/brightscript" uri="pkg:/components/PairingView.brs" />
+</component>

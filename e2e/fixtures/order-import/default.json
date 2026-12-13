@@ -1,0 +1,24 @@
+{
+  "_comment": "FICTIONAL TEST DATA for SPOOLROOM e2e (SPOOLROOM_ORDER_PARSE_FAKE): the canned read of bambu-us-order.txt. The colors and codes 99001-99003 are the e2e catalog fixture's invented colors; 99404 is in no fixture (stays unmatched).",
+  "output": {
+    "isOrderConfirmation": true,
+    "vendor": "Bambu Lab US Store",
+    "orderNumber": "US-E2E-100245",
+    "orderDate": "2026-12-03",
+    "currency": "USD",
+    "lines": [
+      { "title": "PLA Basic - E2E Test Lagoon (99001) / 1 kg / Filament with spool", "isFilament": true, "brand": "Bambu Lab", "line": "PLA Basic", "material": "PLA", "colorName": "E2E Test Lagoon", "colorCode": "99001", "variant": "spool", "netWeightG": 1000, "diameterMm": null, "quantity": 2, "unitPrice": 19.99, "lineTotal": 39.98, "confidence": 0.95 },
+      { "title": "PLA Basic - E2E Test Ember (99002) / 1 kg / Refill", "isFilament": true, "brand": "Bambu Lab", "line": "PLA Basic", "material": "PLA", "colorName": "E2E Test Ember", "colorCode": "99002", "variant": "refill", "netWeightG": 1000, "diameterMm": null, "quantity": 1, "unitPrice": 15.99, "lineTotal": 15.99, "confidence": 0.95 },
+      { "title": "PLA Basic - E2E Test Meadow (99003) / 1 kg / Filament with spool", "isFilament": true, "brand": "Bambu Lab", "line": "PLA Basic", "material": "PLA", "colorName": "E2E Test Meadow", "colorCode": "99003", "variant": "spool", "netWeightG": 1000, "diameterMm": null, "quantity": 1, "unitPrice": 19.99, "lineTotal": 19.99, "confidence": 0.95 },
+      { "title": "PLA Matte - E2E Test Charcoal (99404) / 1 kg / Filament with spool", "isFilament": true, "brand": "Bambu Lab", "line": "PLA Matte", "material": "PLA", "colorName": "E2E Test Charcoal", "colorCode": "99404", "variant": "spool", "netWeightG": 1000, "diameterMm": null, "quantity": 1, "unitPrice": 19.99, "lineTotal": 19.99, "confidence": 0.9 },
+      { "title": "Textured PEI Plate", "isFilament": false, "brand": "Bambu Lab", "line": null, "material": null, "colorName": null, "colorCode": null, "variant": null, "netWeightG": null, "diameterMm": null, "quantity": 1, "unitPrice": 39.99, "lineTotal": 39.99, "confidence": 0.95 }
+    ],
+    "subtotal": 135.94,
+    "shipping": 5.99,
+    "tax": 11.22,
+    "discount": null,
+    "total": 153.15,
+    "confidence": 0.95
+  },
+  "usage": { "input_tokens": 4200, "output_tokens": 1600 }
+}

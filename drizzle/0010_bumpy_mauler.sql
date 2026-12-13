@@ -1,0 +1,1 @@
+ALTER TABLE `reorder_rules` ADD `min_grams` real;

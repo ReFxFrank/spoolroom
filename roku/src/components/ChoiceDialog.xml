@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ChoiceDialog: a small modal with a title, a message and a list of choices.
+  The backdrop is opaque, so nothing behind it (swatches included) is ever
+  shown dimmed or tinted. result: index of the chosen item, -1 for Back.
+-->
+<component name="ChoiceDialog" extends="Group">
+    <interface>
+        <field id="title" type="string" />
+        <field id="message" type="string" />
+        <field id="choices" type="array" onChange="onChoices" />
+        <field id="result" type="integer" alwaysNotify="true" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/common/values.brs" />
+    <script type="text/brightscript" uri="pkg:/components/common/ui.brs" />
+    <script type="text/brightscript" uri="pkg:/components/ChoiceDialog.brs" />
+</component>

@@ -1,0 +1,16 @@
+{
+  "_comment": "FICTIONAL e2e canned label read of a third-party refill: brand 'E2E Label Works' is in no catalog fixture and owns no product, so nothing matches. The hex is printed on the (fictional) label, so it may be filled in.",
+  "output": {
+    "brand": { "value": "E2E Label Works", "confidence": 0.96 },
+    "line": { "value": "E2E Matte PLA", "confidence": 0.88 },
+    "material": { "value": "PLA", "confidence": 0.95 },
+    "colorName": { "value": "E2E Test Fog", "confidence": 0.9 },
+    "makerCode": { "value": "ELW-204", "confidence": 0.7 },
+    "hexOnLabel": { "value": "#9aa5b1", "confidence": 0.9 },
+    "netWeightG": { "value": 750, "confidence": 0.92 },
+    "diameterMm": { "value": 1.75, "confidence": 0.94 },
+    "format": { "value": "refill", "confidence": 0.85 },
+    "barcode": { "value": "2005555000022", "confidence": 0.86 }
+  },
+  "usage": { "input_tokens": 2400, "output_tokens": 520 }
+}

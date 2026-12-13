@@ -1,0 +1,48 @@
+{
+  "id": 10375619117154,
+  "title": "BIQU CryoGrip Omni Universal Cold Print Plate for Bambu Lab A1/P1/X1/H2 Series & Snapmaker U1",
+  "handle": "biqu-omni-cryogrip",
+  "featured_image": "https://cdn.shopify.com/s/files/1/1619/4791/files/3010200134-CryogripOmniA1mini_1000_1.jpg?v=1794899101",
+  "variants": [
+    {
+      "id": 51036853436514,
+      "title": "for Bambu Lab A1 mini",
+      "available": false,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/3010200134-CryogripOmniA1mini_1000_8.jpg?v=1794899101"
+      }
+    },
+    {
+      "id": 51036853469282,
+      "title": "for Bambu Lab H2C",
+      "available": false,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/3010200135-Cryogrip_Omni_H2C_1000_7.jpg?v=1794899221"
+      }
+    },
+    {
+      "id": 51036853502050,
+      "title": "for Bambu Lab A1/P1/X1",
+      "available": false,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/3010200136-Cryogrip_Omni_A1_P1_X1_1000_9.jpg?v=1794899258"
+      }
+    },
+    {
+      "id": 51036853534818,
+      "title": "for Bambu Lab H2D/H2S",
+      "available": false,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/BIQU_CryoGrip_Build_Plate_View.jpg?v=1795145219"
+      }
+    },
+    {
+      "id": 51036853567586,
+      "title": "for Snapmaker U1",
+      "available": false,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/3010200138-Cryogrip_Omni_U1_1000_8.jpg?v=1794899297"
+      }
+    }
+  ]
+}

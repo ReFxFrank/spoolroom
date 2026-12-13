@@ -1,0 +1,26 @@
+{
+  "name": "spoolroom-roku",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SPOOLROOM's private Roku channel: a read-only big-screen dashboard (sideloaded).",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "lint": "bsc --create-package=false --copy-to-staging=false",
+    "mock": "node mock/server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "images": "node scripts/gen-images.mjs",
+    "check": "npm run build && npm test",
+    "font": "node scripts/subset-font.mjs",
+    "preview": "node scripts/preview.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@rokucommunity/brs": "0.47.6",
+    "@rokucommunity/bslint": "0.8.49",
+    "brighterscript": "0.73.9",
+    "subset-font": "2.10.0"
+  }
+}

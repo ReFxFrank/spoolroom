@@ -1,0 +1,47 @@
+{
+  "version": "2099.01.01",
+  "generated_at": "2099-01-01T00:00:00Z",
+  "license": "MIT",
+  "_comment": "SPOOLROOM unit-test fixture shaped like the Open Filament Database json/all.json export. Fictional brands, colors and GTINs (prefix 200, never real products).",
+  "brands": [
+    { "uuid": "00000000-0000-4000-8000-0000000000b1", "id": "brand-test", "name": "Testbrand", "website": "https://example.invalid", "logo_name": "logo.png", "origin": "XX", "slug": "testbrand" },
+    { "uuid": "00000000-0000-4000-8000-0000000000b2", "id": "brand-bambu", "name": "Bambu Lab", "website": "https://example.invalid", "logo_name": "logo.png", "origin": "XX", "slug": "bambu_lab" },
+    { "uuid": "00000000-0000-4000-8000-0000000000b3", "id": "brand-rebadge", "name": "Testbrand Rebadge", "website": "https://example.invalid", "logo_name": "logo.png", "origin": "XX", "slug": "testbrand_rebadge" }
+  ],
+  "materials": [
+    { "uuid": "00000000-0000-4000-8000-0000000000m1", "material": "PLA", "material_class": "FFF", "id": "mat-test-pla", "brand_id": "brand-test", "slug": "PLA" },
+    { "uuid": "00000000-0000-4000-8000-0000000000m2", "material": "PETG", "material_class": "FFF", "id": "mat-test-petg", "brand_id": "brand-test", "slug": "PETG" },
+    { "uuid": "00000000-0000-4000-8000-0000000000m3", "material": "PLA", "material_class": "FFF", "id": "mat-bambu-pla", "brand_id": "brand-bambu", "slug": "PLA" },
+    { "uuid": "00000000-0000-4000-8000-0000000000m4", "material": "PLA", "material_class": "FFF", "id": "mat-rebadge-pla", "brand_id": "brand-rebadge", "slug": "PLA" }
+  ],
+  "filaments": [
+    { "uuid": "00000000-0000-4000-8000-0000000000f1", "id": "fil-test-matte", "name": "Matte PLA", "diameter_tolerance": 0.02, "density": 1.24, "min_print_temperature": 190, "max_print_temperature": 220, "min_bed_temperature": 50, "max_bed_temperature": 60, "discontinued": false, "brand_id": "brand-test", "material_id": "mat-test-pla", "slug": "matte_pla", "material": "PLA" },
+    { "uuid": "00000000-0000-4000-8000-0000000000f2", "id": "fil-test-petg", "name": "PETG PETG Pro", "diameter_tolerance": 0.02, "density": 1.27, "discontinued": false, "brand_id": "brand-test", "material_id": "mat-test-petg", "slug": "petg_pro", "material": "PETG" },
+    { "uuid": "00000000-0000-4000-8000-0000000000f3", "id": "fil-bambu-basic", "name": "PLA Basic", "diameter_tolerance": 0.02, "density": 1.26, "min_print_temperature": 190, "max_print_temperature": 230, "min_bed_temperature": 35, "max_bed_temperature": 45, "discontinued": false, "slicer_settings": { "bambustudio": { "generic_id": "GFL99", "id": "GFA00", "profile_name": "Bambu PLA Basic" } }, "brand_id": "brand-bambu", "material_id": "mat-bambu-pla", "slug": "pla_basic", "material": "PLA" },
+    { "uuid": "00000000-0000-4000-8000-0000000000f4", "id": "fil-rebadge", "name": "Rebadge PLA", "diameter_tolerance": 0.02, "density": 1.24, "discontinued": false, "brand_id": "brand-rebadge", "material_id": "mat-rebadge-pla", "slug": "rebadge_pla", "material": "PLA" }
+  ],
+  "variants": [
+    { "uuid": "00000000-0000-4000-8000-0000000000v1", "moved_from": ["00000000-0000-4000-8000-00000000old1"], "id": "var-ochre", "name": "Test Ochre", "color_hex": "#c08040", "discontinued": false, "filament_id": "fil-test-matte", "slug": "test_ochre" },
+    { "uuid": "00000000-0000-4000-8000-0000000000v2", "id": "var-slate", "name": "Test Slate", "color_hex": "#111111", "color_hexes": ["#111111", "#EEEEEE"], "traits": { "gradual_color_change": true }, "discontinued": false, "filament_id": "fil-test-matte", "slug": "test_slate" },
+    { "uuid": "00000000-0000-4000-8000-0000000000v3", "id": "var-moss", "name": "Test Moss", "color_hex": "#445522", "discontinued": false, "filament_id": "fil-test-petg", "slug": "test_moss" },
+    { "uuid": "00000000-0000-4000-8000-0000000000v4", "id": "var-bambu-lagoon", "name": "Lagoon (OFD spelling)", "color_hex": "#000000", "discontinued": false, "filament_id": "fil-bambu-basic", "slug": "lagoon" },
+    { "uuid": "00000000-0000-4000-8000-0000000000v5", "id": "var-bambu-unknown", "name": "Unknown Test Color", "color_hex": "#ABCDEF", "discontinued": false, "filament_id": "fil-bambu-basic", "slug": "unknown_test_color" },
+    { "uuid": "00000000-0000-4000-8000-0000000000v6", "id": "var-rebadge-ochre", "name": "Test Ochre", "color_hex": "#C08040", "discontinued": false, "filament_id": "fil-rebadge", "slug": "test_ochre" },
+    { "uuid": "00000000-0000-4000-8000-0000000000v7", "id": "var-orphan", "name": "Orphan", "color_hex": "#000000", "discontinued": false, "filament_id": "fil-missing", "slug": "orphan" }
+  ],
+  "sizes": [
+    { "uuid": "s1", "filament_weight": 1000, "diameter": 1.75, "container_material": "plastic", "empty_spool_weight": 200, "article_number": "TB-001", "gtin": "2001234567893", "discontinued": false, "id": "size-1", "variant_id": "var-ochre" },
+    { "uuid": "s2", "filament_weight": 250, "diameter": 1.75, "spool_refill": false, "empty_spool_weight": 90, "article_number": "TB-001", "discontinued": false, "id": "size-2", "variant_id": "var-ochre" },
+    { "uuid": "s3", "filament_weight": 1000, "diameter": 2.85, "spool_refill": false, "article_number": "TB-001-285", "gtin": "2001234567909", "discontinued": false, "id": "size-3", "variant_id": "var-ochre" },
+    { "uuid": "s4", "filament_weight": 1000, "diameter": 1.75, "spool_refill": false, "article_number": "TB-002", "gtin": "2001234567916", "discontinued": false, "id": "size-4", "variant_id": "var-slate" },
+    { "uuid": "s5", "filament_weight": 1000, "diameter": 1.75, "spool_refill": true, "container_material": "refill", "article_number": "TB-002R", "gtin": "2001234567916", "discontinued": false, "id": "size-5", "variant_id": "var-slate" },
+    { "uuid": "s6", "filament_weight": 500, "diameter": 1.75, "ean": "200123456795", "discontinued": false, "id": "size-6", "variant_id": "var-slate" },
+    { "uuid": "s7", "filament_weight": 750, "diameter": 1.75, "gtin": "2001234567894", "discontinued": false, "id": "size-7", "variant_id": "var-slate" },
+    { "uuid": "s8", "filament_weight": 1000, "diameter": 1.75, "spool_refill": false, "empty_spool_weight": 250, "article_number": "99001", "gtin": "2001234567923", "discontinued": false, "id": "size-8", "variant_id": "var-bambu-lagoon" },
+    { "uuid": "s9", "filament_weight": 1000, "diameter": 1.75, "spool_refill": true, "container_material": "refill", "article_number": "99001", "gtin": "2001234567930", "discontinued": false, "id": "size-9", "variant_id": "var-bambu-lagoon" },
+    { "uuid": "s10", "filament_weight": 1000, "diameter": 1.75, "article_number": "99999", "gtin": "2001234567947", "discontinued": false, "id": "size-10", "variant_id": "var-bambu-unknown" },
+    { "uuid": "s11", "filament_weight": 1000, "diameter": 1.75, "container_material": "cardboard", "gtin": "2001234567893", "discontinued": false, "id": "size-11", "variant_id": "var-rebadge-ochre" }
+  ],
+  "stores": [],
+  "purchase_links": []
+}

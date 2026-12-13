@@ -1,0 +1,33 @@
+{
+  "_comment": "FICTIONAL TEST DATA for SPOOLROOM e2e (SPOOLROOM_CATALOG_FIXTURES). Shaped like BambuStudio filaments_color_codes.json. The colors, names, hexes and codes 99001-99003 are invented; they are not Bambu Lab products.",
+  "data": [
+    {
+      "fila_color_code": "99001",
+      "fila_id": "GFA00",
+      "fila_color_type": "单色",
+      "fila_type": "PLA Basic",
+      "fila_color_name": { "en": "E2E Test Lagoon", "de": "E2E Test Lagune" },
+      "color_code": "Z0",
+      "fila_color": ["#2A6F97FF"]
+    },
+    {
+      "fila_color_code": "99002",
+      "fila_id": "GFA00",
+      "fila_color_type": "单色",
+      "fila_type": "PLA Basic",
+      "fila_color_name": { "en": "E2E Test Ember" },
+      "color_code": "Z1",
+      "fila_color": ["#C8553DFF"]
+    },
+    {
+      "fila_color_code": "99003",
+      "fila_id": "GFA00",
+      "fila_color_type": "渐变色",
+      "fila_type": "PLA Basic",
+      "fila_color_name": { "en": "E2E Test Meadow" },
+      "color_code": "Z2",
+      "fila_color": ["#6A994EFF", "#F2E8CFFF"]
+    }
+  ],
+  "total": 3
+}

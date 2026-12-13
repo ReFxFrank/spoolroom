@@ -1,0 +1,12 @@
+{
+  "product": {
+    "id": 1,
+    "title": "PEX Plate",
+    "image": { "src": "https://cdn.shopify.fixture.test/files/pex-main.jpg" },
+    "images": [
+      { "id": 10, "src": "https://cdn.shopify.fixture.test/files/pex-main.jpg", "variant_ids": [] },
+      { "id": 11, "src": "https://cdn.shopify.fixture.test/files/pex-258.jpg", "variant_ids": [40028490170466] }
+    ],
+    "variants": [{ "id": 40028490170466, "title": "258x258", "image_id": 11 }, { "id": 5, "title": "Other", "image_id": null }]
+  }
+}

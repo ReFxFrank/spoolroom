@@ -1,0 +1,58 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Never paste secrets or personal data**: no `.env` contents, API keys,
+        tokens, email addresses, printer serial numbers, invite links or backups. Security problems go to
+        the Security tab (Report a vulnerability), not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Inventory
+        2. ...
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The commit (`git rev-parse --short HEAD`) or release you run.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run it?
+      options:
+        - Docker Compose (scripts/setup.sh)
+        - Dedicated server (ops/deploy.sh)
+        - Behind my own reverse proxy
+        - Development (pnpm dev)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: iPhone 16, installed app (iOS 26) / Chrome 143 on Windows
+  - type: input
+    id: printer
+    attributes:
+      label: Printer and AMS (for printer sync issues)
+      placeholder: P1S with AMS, P2S with AMS 2 Pro
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant lines from `docker compose logs app`. Check them for anything private first.
+      render: text

@@ -1,0 +1,1 @@
+{ "_comment": "FICTIONAL TEST DATA: the reader says the document is not an order.", "output": { "isOrderConfirmation": false, "vendor": null, "orderNumber": null, "orderDate": null, "currency": null, "lines": [], "subtotal": null, "shipping": null, "tax": null, "discount": null, "total": null, "confidence": 0.9 } }

@@ -1,0 +1,196 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  # No catalog downloads in CI (vitest sets it too). The e2e server overrides it and imports the
+  # fictional fixtures in e2e/fixtures/catalog instead; production leaves it unset (auto-import on).
+  SPOOLROOM_CATALOG_AUTO: "0"
+  # No printer sync worker in CI (vitest sets it too); tests never touch Bambu servers.
+  SPOOLROOM_PRINTER_SYNC: "0"
+  # No picture fetches in CI (vitest sets it too); the e2e server answers from e2e/fixtures/pictures.
+  SPOOLROOM_IMAGES_AUTO: "0"
+  # No name translation worker in CI (vitest sets it too); the e2e server uses the fake translator.
+  SPOOLROOM_TRANSLATE_AUTO: "0"
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Version comes from package.json "packageManager" (pnpm 12 needs action-setup >= 6.1).
+      - uses: pnpm/action-setup@v6
+
+      # setup-node >= 6 only caches npm automatically: keep cache: pnpm explicit.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  e2e:
+    name: End-to-end (Playwright, standalone build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # The tests run the same standalone server the Docker image ships (e2e/start-server.mjs).
+      - run: pnpm build
+
+      - name: Playwright version
+        id: playwright
+        run: |
+          version="$(pnpm exec playwright --version | awk '{print $2}')"
+          [ -n "$version" ] || { echo "could not read the Playwright version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Browser binaries only; the OS packages they need can't be cached and are installed below.
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-ubuntu-24.04-${{ steps.playwright.outputs.version }}-chromium
+
+      # channel "chromium" (new headless) needs the full browser, not the headless shell.
+      - name: Install Chromium and its OS dependencies
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps --no-shell chromium
+
+      - name: Install Chromium OS dependencies (browser restored from cache)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      - run: pnpm test:e2e
+
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  ops:
+    name: Ops config (shell, compose, Caddyfile)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: bash -n + shellcheck
+        run: |
+          for f in ops/deploy.sh ops/server/*.sh; do bash -n "$f"; done
+          shellcheck --severity=warning ops/deploy.sh ops/server/*.sh
+
+      - name: docker compose config
+        run: |
+          printf 'SPOOLROOM_DOMAIN=ci.example.com\n' > .env
+          docker compose config --quiet
+          # Both ways to get the image: built locally (tag per release), or a prebuilt one.
+          [ "$(SPOOLROOM_RELEASE=r1 docker compose config --format json | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).services.app.image')" = "spoolroom/app:r1" ]
+          [ "$(SPOOLROOM_IMAGE=ghcr.io/o/spoolroom:0.1.0 docker compose config --format json | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).services.app.image')" = "ghcr.io/o/spoolroom:0.1.0" ]
+          # Caddy must not be re-created just because the release id changes (only when the
+          # Caddyfile checksum label does): its config hash has to be the same for two releases.
+          a="$(SPOOLROOM_RELEASE=r1 SPOOLROOM_CADDYFILE_SHA=x docker compose config --hash caddy)"
+          b="$(SPOOLROOM_RELEASE=r2 SPOOLROOM_CADDYFILE_SHA=x docker compose config --hash caddy)"
+          c="$(SPOOLROOM_RELEASE=r1 SPOOLROOM_CADDYFILE_SHA=y docker compose config --hash caddy)"
+          [ "$a" = "$b" ] || { echo "caddy config depends on the release id"; exit 1; }
+          [ "$a" != "$c" ] || { echo "caddy config ignores the Caddyfile checksum"; exit 1; }
+          rm .env
+
+      - name: caddy validate
+        run: |
+          docker run --rm \
+            -v "$PWD/ops/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -e SPOOLROOM_DOMAIN=ci.example.com \
+            caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+  docker:
+    name: Docker image build + smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build image (no push)
+        run: docker build --pull --tag spoolroom/app:ci .
+
+      # Printer sync stays on here (no account, no key): the worker must load from the standalone
+      # build and idle without touching the network.
+      - name: Start container the way compose runs it
+        run: |
+          docker run --detach --name spoolroom-ci \
+            --read-only --tmpfs /tmp --tmpfs /app/.next/cache:mode=1777 \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            -e APP_URL=http://localhost:3000 \
+            -e SETUP_TOKEN="$(openssl rand -hex 32)" \
+            -e SESSION_SECRET="$(openssl rand -hex 32)" \
+            -e WEBAUTHN_RP_ID=localhost \
+            -e WEBAUTHN_RP_NAME=SPOOLROOM \
+            -e SPOOLROOM_CATALOG_AUTO=0 \
+            -e SPOOLROOM_IMAGES_AUTO=0 \
+            -e SPOOLROOM_TRANSLATE_AUTO=0 \
+            spoolroom/app:ci
+
+      - name: Wait for healthy (migrations on an empty database)
+        run: |
+          for _ in $(seq 1 60); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' spoolroom-ci)"
+            echo "health: $status"
+            [ "$status" = healthy ] && break
+            [ "$status" = unhealthy ] && break
+            sleep 2
+          done
+          docker logs spoolroom-ci
+          [ "$status" = healthy ]
+
+      - name: Health endpoint and backup script
+        run: |
+          docker exec spoolroom-ci node -e "fetch('http://127.0.0.1:3000/api/health').then(async r=>{const b=await r.json();console.log(r.status,r.headers.get('cache-control'),b);process.exit(r.ok&&b.status==='ok'?0:1)})"
+          docker exec spoolroom-ci node /app/ops/sqlite-backup.mjs /data/.backup-staging/ci.db
+
+      - name: Clean up
+        if: always()
+        run: docker rm --force spoolroom-ci || true

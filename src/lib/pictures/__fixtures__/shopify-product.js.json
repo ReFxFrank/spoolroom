@@ -1,0 +1,10 @@
+{
+  "id": 1,
+  "title": "Panda Build Plate",
+  "featured_image": "//cdn.shopify.fixture.test/files/plate-main.jpg",
+  "images": ["//cdn.shopify.fixture.test/files/plate-main.jpg"],
+  "variants": [
+    { "id": 41154576253026, "title": "257x257 / Textured x Smooth", "featured_image": { "src": "https://cdn.shopify.fixture.test/files/plate-ts.jpg" } },
+    { "id": 41154576351330, "title": "257x257 / Textured x Textured", "featured_image": null }
+  ]
+}

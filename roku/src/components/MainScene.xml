@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MainScene: switches between pairing and the dashboard, handles the remote,
+  and owns the dialogs. All data comes from ApiTask.
+-->
+<component name="MainScene" extends="Scene">
+    <interface>
+        <!-- Set to true to leave the channel (main.brs closes the screen). -->
+        <field id="exitApp" type="boolean" value="false" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/common/values.brs" />
+    <script type="text/brightscript" uri="pkg:/components/common/ui.brs" />
+    <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
+    <children>
+        <DashboardView id="dashboardView" visible="false" />
+        <PairingView id="pairingView" visible="false" />
+        <Timer id="ticker" repeat="true" duration="1" />
+    </children>
+</component>

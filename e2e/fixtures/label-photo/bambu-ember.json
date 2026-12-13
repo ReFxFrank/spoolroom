@@ -1,0 +1,15 @@
+{
+  "_comment": "FICTIONAL e2e canned label read (SPOOLROOM_LABEL_PARSE_FAKE): the Phase 3 fixture color 'E2E Test Ember' (code 99002) from e2e/fixtures/catalog/bambustudio.json. Format confidence is low on purpose (a 'Check' badge); no hex and no barcode are printed.",
+  "output": {
+    "brand": { "value": "Bambu Lab", "confidence": 0.98 },
+    "line": { "value": "PLA Basic", "confidence": 0.95 },
+    "material": { "value": "PLA", "confidence": 0.97 },
+    "colorName": { "value": "E2E Test Ember", "confidence": 0.93 },
+    "makerCode": { "value": "99002", "confidence": 0.96 },
+    "hexOnLabel": { "value": null, "confidence": 0 },
+    "netWeightG": { "value": 1000, "confidence": 0.9 },
+    "diameterMm": { "value": 1.75, "confidence": 0.95 },
+    "format": { "value": "spool", "confidence": 0.6 },
+    "barcode": { "value": null, "confidence": 0 }
+  }
+}

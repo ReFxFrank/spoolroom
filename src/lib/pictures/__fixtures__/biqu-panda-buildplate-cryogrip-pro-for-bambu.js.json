@@ -1,0 +1,56 @@
+{
+  "id": 7494165135458,
+  "title": "BIQU Panda CryoGrip Pro Build Plate for Bambu Lab X1C/P1S/A1 – Double-Sided Low-Temp Magnetic Spring Steel Plate",
+  "handle": "biqu-panda-buildplate-cryogrip-pro-for-bambu",
+  "featured_image": "https://cdn.shopify.com/s/files/1/1619/4791/files/1060000880-Glacier_A1_P1_X11000_6.png?v=1768442893",
+  "variants": [
+    {
+      "id": 42456105058402,
+      "title": "Glacier-Purple",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/1060000880-Glacier_A1_P1_X11000_6.png?v=1768442893"
+      }
+    },
+    {
+      "id": 42456105091170,
+      "title": "Glacier-Green",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/1060000879-Glacier_A1_P1_X1_1000_6_7b0ef8e7-b4c2-4b25-916d-d828ecd95431.png?v=1768442893"
+      }
+    },
+    {
+      "id": 42456105123938,
+      "title": "Glacier-Pink",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/1060000881-Glacier_A1_P1_X1_1000_2_0d3b4e55-d96d-4b20-8ce6-8f96538317b9.png?v=1768442893"
+      }
+    },
+    {
+      "id": 42456105156706,
+      "title": "Glacier-Yellow",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/3010200101-Glacier_A1_P1_X1_1000_6_4f0afae0-92a5-4d6b-ae4d-4feb5b7e13cf.png?v=1768442893"
+      }
+    },
+    {
+      "id": 42456105222242,
+      "title": "Combo: Purple+Green+Pink+Yellow+Original",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/BIQU_Panda_BuildPlate_CryoGrip_Pro_for_Bambu.png?v=1774230431"
+      }
+    },
+    {
+      "id": 42456121114722,
+      "title": "Glacier-Original",
+      "available": true,
+      "featured_image": {
+        "src": "https://cdn.shopify.com/s/files/1/1619/4791/files/1060000734-CryoGrip_Pro_Glacier_1000_11.jpg?v=1768442521"
+      }
+    }
+  ]
+}

@@ -1,0 +1,357 @@
+"use client";
+
+import { BellOff, BellRing, Send } from "lucide-react";
+import { useActionState, useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { INITIAL_ACTION_STATE, fieldError, type ActionState } from "@/components/forms/action-state";
+import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
+import { Field, Input } from "@/components/ui/field";
+import { FormMessage } from "@/components/ui/form-message";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { useToast } from "@/components/ui/toast";
+import { ALERT_CHANNELS, ALERT_GROUPS, type AlertRoutes } from "@/db/schema/inventory";
+import { ALERT_GROUP_LABEL } from "@/lib/alerts/logic";
+import {
+  removeDiscordWebhookAction,
+  removePushDeviceAction,
+  saveDiscordWebhookAction,
+  savePushSubscriptionAction,
+  sendTestPushAction,
+  setAlertRoutesAction,
+  testDiscordWebhookAction,
+} from "./actions";
+
+export interface PushDeviceItem {
+  id: number;
+  label: string;
+  createdAt: number;
+  lastSuccessAt: number | null;
+  lastError: string | null;
+  endpoint: string;
+}
+
+type Props = {
+  push: { configured: boolean; publicKey: string | null; message: string | null };
+  devices: readonly PushDeviceItem[];
+  isOwner: boolean;
+  askOwner: string;
+  discord: { masked: string | null; lastTestAt: number | null; lastResult: string | null };
+  routes: AlertRoutes;
+};
+
+const CHANNEL_LABEL = { push: "Push", discord: "Discord" } as const;
+
+function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
+  const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+  const raw = atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
+  const out = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function date(ms: number | null): string {
+  return ms ? new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "never";
+}
+
+type PushSupport = "unknown" | "supported" | "ios-needs-install" | "unsupported";
+
+function detectSupport(): PushSupport {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const standalone =
+    window.matchMedia?.("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  if (ios && !standalone) return "ios-needs-install";
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window ? "supported" : "unsupported";
+}
+
+const noop = () => () => {};
+
+export function AlertSettings(props: Props) {
+  return (
+    <div className="flex flex-col gap-6">
+      <PushPanel push={props.push} devices={props.devices} />
+      <DiscordPanel isOwner={props.isOwner} askOwner={props.askOwner} discord={props.discord} />
+      <RoutesPanel isOwner={props.isOwner} askOwner={props.askOwner} routes={props.routes} />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Push (each person's own devices)
+// ---------------------------------------------------------------------------
+
+function PushPanel({ push, devices }: Pick<Props, "push" | "devices">) {
+  const { toast } = useToast();
+  const support = useSyncExternalStore<PushSupport>(noop, detectSupport, () => "unknown");
+  const [endpoint, setEndpoint] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (support !== "supported") return;
+    let alive = true;
+    void navigator.serviceWorker.getRegistration().then(async (reg) => {
+      const sub = await reg?.pushManager.getSubscription();
+      if (alive) setEndpoint(sub?.endpoint ?? null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [support]);
+
+  const thisDevice = endpoint ? devices.find((d) => d.endpoint === endpoint) : undefined;
+  const report = (r: ActionState) => toast(r.message ?? (r.ok ? "Done" : "That didn't work"), { tone: r.ok ? "success" : "error" });
+
+  function turnOn() {
+    startTransition(async () => {
+      try {
+        if (!push.publicKey) return;
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") {
+          toast("Notifications are blocked for SPOOLROOM. Allow them in the browser or phone settings, then try again.", { tone: "error" });
+          return;
+        }
+        const reg = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 10_000)),
+        ]);
+        if (!reg) {
+          toast("The app's service worker isn't running. Reload the page and try again.", { tone: "error" });
+          return;
+        }
+        const sub =
+          (await reg.pushManager.getSubscription()) ??
+          (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(push.publicKey) }));
+        const r = await savePushSubscriptionAction(sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } });
+        if (r.ok) setEndpoint(sub.endpoint);
+        report(r);
+      } catch {
+        toast("This browser couldn't turn on notifications.", { tone: "error" });
+      }
+    });
+  }
+
+  function turnOff() {
+    startTransition(async () => {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager.getSubscription();
+        const ep = sub?.endpoint ?? endpoint;
+        await sub?.unsubscribe();
+        setEndpoint(null);
+        report(ep ? await removePushDeviceAction({ endpoint: ep }) : { ok: true, message: "Notifications are off." });
+      } catch {
+        toast("Couldn't turn notifications off here.", { tone: "error" });
+      }
+    });
+  }
+
+  return (
+    <section aria-labelledby="alerts-push" data-testid="alerts-push">
+      <h3 id="alerts-push" className="section-title">
+        Notifications on your devices
+      </h3>
+      {!push.configured ? (
+        <p className="muted mt-1 text-sm" data-testid="push-not-configured">
+          {push.message ?? "Not configured."}
+        </p>
+      ) : (
+        <>
+          <p className="muted mt-1 text-sm leading-relaxed">
+            Each person turns them on for their own phone or computer. On iPhone, add SPOOLROOM to the Home Screen first (Share ›
+            Add to Home Screen) and open it from there: iOS only allows notifications for installed apps.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {support === "ios-needs-install" ? (
+              <p className="notice-error text-sm">Open SPOOLROOM from your Home Screen to turn on notifications on this iPhone.</p>
+            ) : support === "unsupported" ? (
+              <p className="muted text-sm">This browser can&apos;t receive notifications.</p>
+            ) : thisDevice ? (
+              <>
+                <Button variant="secondary" disabled={pending} onClick={() => startTransition(async () => report(await sendTestPushAction()))}>
+                  <Send className="size-4" aria-hidden="true" />
+                  Send a test notification
+                </Button>
+                <Button variant="ghost" disabled={pending} onClick={turnOff}>
+                  <BellOff className="size-4" aria-hidden="true" />
+                  Turn off on this device
+                </Button>
+              </>
+            ) : (
+              <Button variant="primary" disabled={pending || support !== "supported"} onClick={turnOn}>
+                <BellRing className="size-4" aria-hidden="true" />
+                Turn on notifications on this device
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+      {devices.length > 0 ? (
+        <ul className="surface-raised mt-3 divide-y divide-line" aria-label="Your devices">
+          {devices.map((d) => (
+            <li key={d.id} className="flex items-center justify-between gap-3 px-3 py-2">
+              <div className="min-w-0 text-sm">
+                <p className="font-medium text-fg">
+                  {d.label}
+                  {d.endpoint === endpoint ? <span className="muted font-normal"> (this device)</span> : null}
+                </p>
+                <p className="muted text-xs">
+                  Added {date(d.createdAt)} · last delivered {date(d.lastSuccessAt)}
+                  {d.lastError ? ` · last error: ${d.lastError}` : ""}
+                </p>
+              </div>
+              <ConfirmButton
+                variant="ghost"
+                size="sm"
+                confirmLabel="Tap again to remove"
+                onConfirm={() => startTransition(async () => report(await removePushDeviceAction({ id: d.id })))}
+              >
+                Remove
+              </ConfirmButton>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Discord (owner)
+// ---------------------------------------------------------------------------
+
+function DiscordPanel({ isOwner, askOwner, discord }: Pick<Props, "isOwner" | "askOwner" | "discord">) {
+  const { toast } = useToast();
+  const [formKey, setFormKey] = useState(0);
+  const [state, formAction] = useActionState(async (prev: ActionState, formData: FormData) => {
+    const result = await saveDiscordWebhookAction(prev, formData);
+    if (result.ok) {
+      toast(result.message ?? "Saved");
+      setFormKey((k) => k + 1); // clears the field: the URL is never kept in the page
+    }
+    return result;
+  }, INITIAL_ACTION_STATE);
+  const [pending, startTransition] = useTransition();
+  const report = (r: ActionState) => toast(r.message ?? (r.ok ? "Done" : "That didn't work"), { tone: r.ok ? "success" : "error" });
+
+  return (
+    <section aria-labelledby="alerts-discord" className="border-t border-line pt-5" data-testid="alerts-discord">
+      <h3 id="alerts-discord" className="section-title">
+        Discord
+      </h3>
+      <p className="muted mt-1 text-sm" data-testid="discord-status">
+        {discord.masked ? `${discord.masked} is set up.` : "No Discord webhook yet."}
+        {discord.lastTestAt ? ` Last test ${date(discord.lastTestAt)}: ${discord.lastResult ?? ""}` : ""}
+      </p>
+      {!isOwner ? (
+        <p className="muted mt-2 text-sm">{askOwner}</p>
+      ) : (
+        <>
+          <form key={formKey} action={formAction} className="mt-3 flex flex-col gap-3">
+            <Field
+              label={discord.masked ? "Replace the webhook URL" : "Webhook URL"}
+              hint="In Discord: Server Settings › Integrations › Webhooks › New Webhook › Copy Webhook URL. It is kept on the server and never shown again."
+              error={fieldError(state, "webhookUrl")}
+            >
+              <Input name="webhookUrl" type="password" autoComplete="off" spellCheck={false} placeholder="https://discord.com/api/webhooks/…" />
+            </Field>
+            {!state.ok ? <FormMessage state={state} /> : null}
+            <div className="flex flex-wrap gap-2">
+              <SubmitButton variant="secondary">Save webhook</SubmitButton>
+            </div>
+          </form>
+          {discord.masked ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button variant="secondary" disabled={pending} onClick={() => startTransition(async () => report(await testDiscordWebhookAction()))}>
+                <Send className="size-4" aria-hidden="true" />
+                Send a test message
+              </Button>
+              <ConfirmButton
+                variant="ghost"
+                confirmLabel="Tap again to remove"
+                onConfirm={() => startTransition(async () => report(await removeDiscordWebhookAction()))}
+              >
+                Remove webhook
+              </ConfirmButton>
+            </div>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Channel switches (owner)
+// ---------------------------------------------------------------------------
+
+function RoutesPanel({ isOwner, askOwner, routes }: Pick<Props, "isOwner" | "askOwner" | "routes">) {
+  const { toast } = useToast();
+  const [value, setValue] = useState<AlertRoutes>(routes);
+  const [pending, startTransition] = useTransition();
+  const dirty = JSON.stringify(value) !== JSON.stringify(routes);
+
+  return (
+    <section aria-labelledby="alerts-routes" className="border-t border-line pt-5" data-testid="alerts-routes">
+      <h3 id="alerts-routes" className="section-title">
+        What goes where
+      </h3>
+      <p className="muted mt-1 text-sm">The badge on Shopping always shows every alert. Push and Discord follow these switches.</p>
+      {/* Scrolls sideways on its own when large text makes it wider than the phone. */}
+      <div className="mt-3 overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-fg-muted">
+            <th scope="col" className="py-1 font-medium">
+              Alert
+            </th>
+            {ALERT_CHANNELS.map((ch) => (
+              <th key={ch} scope="col" className="w-20 py-1 text-center font-medium">
+                {CHANNEL_LABEL[ch]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {ALERT_GROUPS.map((g) => (
+            <tr key={g}>
+              <th scope="row" className="py-1 pr-2 text-left font-normal text-fg-2">
+                {ALERT_GROUP_LABEL[g]}
+              </th>
+              {ALERT_CHANNELS.map((ch) => (
+                <td key={ch} className="text-center">
+                  <label className="inline-grid size-11 cursor-pointer place-items-center rounded-md hover:bg-hover">
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-[var(--hotend)]"
+                      checked={value[ch][g]}
+                      disabled={!isOwner || pending}
+                      aria-label={`${CHANNEL_LABEL[ch]}: ${ALERT_GROUP_LABEL[g]}`}
+                      onChange={(e) => setValue((v) => ({ ...v, [ch]: { ...v[ch], [g]: e.target.checked } }))}
+                    />
+                  </label>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+      {isOwner ? (
+        <Button
+          className="mt-3"
+          variant="secondary"
+          disabled={!dirty || pending}
+          onClick={() =>
+            startTransition(async () => {
+              const r = await setAlertRoutesAction({ routes: value });
+              toast(r.message ?? (r.ok ? "Saved" : "Couldn't save"), { tone: r.ok ? "success" : "error" });
+            })
+          }
+        >
+          Save switches
+        </Button>
+      ) : (
+        <p className="muted mt-2 text-sm">{askOwner}</p>
+      )}
+    </section>
+  );
+}

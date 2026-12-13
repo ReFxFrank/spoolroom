@@ -1,0 +1,4 @@
+{
+  "_comment": "e2e: an answer that is not a label object (fails the structured output schema): treated like parsed_output === null.",
+  "output": { "nothing": "here" }
+}

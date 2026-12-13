@@ -1,0 +1,48 @@
+{
+  "version": "2099.01.01",
+  "generated_at": "2099-01-01T00:00:00Z",
+  "license": "MIT",
+  "_comment": "FICTIONAL TEST DATA for SPOOLROOM e2e (SPOOLROOM_CATALOG_FIXTURES). Shaped like the Open Filament Database json/all.json export (already decompressed). Brands, colors and GTINs (prefix 2009876543, GS1 restricted-circulation range) are invented.",
+  "brands": [
+    { "uuid": "e2e00000-0000-4000-8000-0000000000b1", "id": "e2e-brand-filaments", "name": "E2E Filaments", "website": "https://example.invalid", "logo_name": "logo.png", "origin": "XX", "slug": "e2e_filaments" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000b2", "id": "e2e-brand-rebadge", "name": "E2E Rebadge Co", "website": "https://example.invalid", "logo_name": "logo.png", "origin": "XX", "slug": "e2e_rebadge_co" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000b3", "id": "e2e-brand-bambu", "name": "Bambu Lab", "website": "https://example.invalid", "logo_name": "logo.png", "origin": "XX", "slug": "bambu_lab" }
+  ],
+  "materials": [
+    { "uuid": "e2e00000-0000-4000-8000-0000000000m1", "material": "PLA", "material_class": "FFF", "id": "e2e-mat-pla", "brand_id": "e2e-brand-filaments", "slug": "PLA" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000m2", "material": "PETG", "material_class": "FFF", "id": "e2e-mat-petg", "brand_id": "e2e-brand-filaments", "slug": "PETG" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000m3", "material": "PLA", "material_class": "FFF", "id": "e2e-mat-rebadge-pla", "brand_id": "e2e-brand-rebadge", "slug": "PLA" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000m4", "material": "PLA", "material_class": "FFF", "id": "e2e-mat-bambu-pla", "brand_id": "e2e-brand-bambu", "slug": "PLA" }
+  ],
+  "filaments": [
+    { "uuid": "e2e00000-0000-4000-8000-0000000000f1", "id": "e2e-fil-silk", "name": "E2E Silk PLA", "diameter_tolerance": 0.02, "density": 1.24, "min_print_temperature": 200, "max_print_temperature": 225, "min_bed_temperature": 50, "max_bed_temperature": 60, "discontinued": false, "brand_id": "e2e-brand-filaments", "material_id": "e2e-mat-pla", "slug": "e2e_silk_pla", "material": "PLA" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000f2", "id": "e2e-fil-tough", "name": "E2E Tough PETG", "diameter_tolerance": 0.02, "density": 1.27, "min_print_temperature": 230, "max_print_temperature": 250, "min_bed_temperature": 70, "max_bed_temperature": 80, "discontinued": false, "brand_id": "e2e-brand-filaments", "material_id": "e2e-mat-petg", "slug": "e2e_tough_petg", "material": "PETG" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000f3", "id": "e2e-fil-rebadge", "name": "E2E Rebadge PLA", "diameter_tolerance": 0.02, "density": 1.24, "discontinued": false, "brand_id": "e2e-brand-rebadge", "material_id": "e2e-mat-rebadge-pla", "slug": "e2e_rebadge_pla", "material": "PLA" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000f4", "id": "e2e-fil-bambu-basic", "name": "PLA Basic", "diameter_tolerance": 0.02, "density": 1.26, "min_print_temperature": 190, "max_print_temperature": 230, "min_bed_temperature": 35, "max_bed_temperature": 45, "discontinued": false, "slicer_settings": { "bambustudio": { "id": "GFA00", "profile_name": "Bambu PLA Basic" } }, "brand_id": "e2e-brand-bambu", "material_id": "e2e-mat-bambu-pla", "slug": "pla_basic", "material": "PLA" }
+  ],
+  "variants": [
+    { "uuid": "e2e00000-0000-4000-8000-0000000000v1", "id": "e2e-var-coral", "name": "E2E Test Coral", "color_hex": "#F28482", "discontinued": false, "filament_id": "e2e-fil-silk", "slug": "e2e_test_coral" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000v2", "id": "e2e-var-indigo", "name": "E2E Test Indigo", "color_hex": "#3D348B", "discontinued": false, "filament_id": "e2e-fil-silk", "slug": "e2e_test_indigo" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000v3", "id": "e2e-var-pearl", "name": "E2E Test Pearl", "color_hex": "#EDE6DA", "discontinued": false, "filament_id": "e2e-fil-silk", "slug": "e2e_test_pearl" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000v4", "id": "e2e-var-graphite", "name": "E2E Test Graphite", "color_hex": "#3A3A3C", "discontinued": false, "filament_id": "e2e-fil-silk", "slug": "e2e_test_graphite" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000v5", "id": "e2e-var-sand", "name": "E2E Test Sand", "color_hex": "#D9C3A0", "discontinued": false, "filament_id": "e2e-fil-tough", "slug": "e2e_test_sand" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000v6", "id": "e2e-var-teal", "name": "E2E Test Teal", "color_hex": "#2A9D8F", "discontinued": false, "filament_id": "e2e-fil-tough", "slug": "e2e_test_teal" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000v7", "id": "e2e-var-rebadge-pearl", "name": "E2E Test Pearl", "color_hex": "#EDE6DA", "discontinued": false, "filament_id": "e2e-fil-rebadge", "slug": "e2e_test_pearl" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000v8", "id": "e2e-var-bambu-lagoon", "name": "E2E Test Lagoon (OFD)", "color_hex": "#2A6F97", "discontinued": false, "filament_id": "e2e-fil-bambu-basic", "slug": "e2e_test_lagoon" },
+    { "uuid": "e2e00000-0000-4000-8000-0000000000v9", "id": "e2e-var-plum", "name": "E2E Test Plum", "color_hex": "#7B3F61", "discontinued": false, "filament_id": "e2e-fil-silk", "slug": "e2e_test_plum" }
+  ],
+  "sizes": [
+    { "uuid": "e2e-s1", "filament_weight": 1000, "diameter": 1.75, "spool_refill": false, "container_material": "plastic", "empty_spool_weight": 190, "article_number": "E2E-SILK-CORAL", "gtin": "2009876543213", "discontinued": false, "id": "e2e-size-1", "variant_id": "e2e-var-coral" },
+    { "uuid": "e2e-s2", "filament_weight": 1000, "diameter": 1.75, "article_number": "E2E-SILK-INDIGO", "gtin": "2009876543220", "discontinued": false, "id": "e2e-size-2", "variant_id": "e2e-var-indigo" },
+    { "uuid": "e2e-s3", "filament_weight": 1000, "diameter": 1.75, "spool_refill": false, "gtin": "2009876543237", "discontinued": false, "id": "e2e-size-3", "variant_id": "e2e-var-pearl" },
+    { "uuid": "e2e-s4", "filament_weight": 1000, "diameter": 1.75, "spool_refill": true, "container_material": "refill", "gtin": "2009876543244", "discontinued": false, "id": "e2e-size-4", "variant_id": "e2e-var-graphite" },
+    { "uuid": "e2e-s5", "filament_weight": 1000, "diameter": 1.75, "spool_refill": false, "empty_spool_weight": 210, "gtin": "2009876543268", "discontinued": false, "id": "e2e-size-5", "variant_id": "e2e-var-sand" },
+    { "uuid": "e2e-s6", "filament_weight": 500, "diameter": 1.75, "spool_refill": false, "discontinued": false, "id": "e2e-size-6", "variant_id": "e2e-var-teal" },
+    { "uuid": "e2e-s7", "filament_weight": 1000, "diameter": 1.75, "container_material": "cardboard", "gtin": "2009876543237", "discontinued": false, "id": "e2e-size-7", "variant_id": "e2e-var-rebadge-pearl" },
+    { "uuid": "e2e-s8", "filament_weight": 1000, "diameter": 1.75, "spool_refill": false, "empty_spool_weight": 250, "article_number": "99001", "gtin": "2009876543251", "discontinued": false, "id": "e2e-size-8", "variant_id": "e2e-var-bambu-lagoon" },
+    { "uuid": "e2e-s9", "filament_weight": 1000, "diameter": 1.75, "spool_refill": false, "container_material": "plastic", "gtin": "2009876543275", "discontinued": false, "id": "e2e-size-9", "variant_id": "e2e-var-plum" },
+    { "uuid": "e2e-s10", "filament_weight": 1000, "diameter": 1.75, "spool_refill": true, "container_material": "refill", "gtin": "2009876543275", "discontinued": false, "id": "e2e-size-10", "variant_id": "e2e-var-plum" }
+  ],
+  "stores": [],
+  "purchase_links": []
+}

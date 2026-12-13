@@ -1,0 +1,18 @@
+From: E2E Filaments Shop <orders@example.invalid>
+Subject: Your order 7781-E2E has been received
+
+Order 7781-E2E — November 28, 2026
+
+Item                                         Qty   Price     Total
+E2E Silk PLA 1.75mm 1kg — E2E Test Coral      3    $22.50    $67.50
+E2E Silk PLA 1.75mm 1kg — E2E Test Graphite   1    $22.50    $22.50
+  (refill, no spool)
+Gift card (digital)                            1    $10.00    $10.00
+
+Subtotal                                                       $100.00
+Coupon SPRING10                                               -$10.00
+Shipping                                                        $0.00
+Sales tax                                                       $6.30
+Order total                                                    $96.30
+
+Ship to: Sam Sample, 1 Sample Road, Testville, ST 00000

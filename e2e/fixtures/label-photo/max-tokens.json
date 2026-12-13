@@ -1,0 +1,6 @@
+{
+  "_comment": "e2e: the read ran out of output tokens (stop_reason max_tokens): a failed read, never a partial result.",
+  "stopReason": "max_tokens",
+  "output": { "brand": { "value": "E2E Label Works", "confidence": 0.9 } },
+  "usage": { "input_tokens": 1900, "output_tokens": 4096 }
+}
