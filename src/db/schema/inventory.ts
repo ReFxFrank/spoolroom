@@ -689,9 +689,14 @@ export interface AppSettingValues {
   /**
    * Which alert groups go to web push and to Discord (Phase 6; owner-only in Settings › Alerts). The
    * in-app list and badge always show every alert. Default: everything on, except print-done
-   * notifications on Discord (off).
+   * notifications and the weekly summary on Discord (off).
    */
   alert_routes: AlertRoutes;
+  /**
+   * Weekly summary (src/lib/weekly-summary): the day (0 = Sunday ... 6 = Saturday) and hour (0-23)
+   * it is sent, in the server's local time (TZ). Default Sunday 18:00. Owner-only (Settings › Alerts).
+   */
+  weekly_summary: WeeklySummarySchedule;
   /**
    * Drying log: days an open or loaded spool may go without drying before it is flagged "Open N days,
    * not dried". SPOOLROOM's own default for every type (30), plus optional per-type overrides keyed
@@ -699,6 +704,11 @@ export interface AppSettingValues {
    * manufacturer figures. Owner-only to change (Settings › Drying).
    */
   drying_open_days: DryingOpenDays;
+}
+
+export interface WeeklySummarySchedule {
+  day: number;
+  hour: number;
 }
 
 export interface DryingOpenDays {
@@ -709,9 +719,10 @@ export interface DryingOpenDays {
 /**
  * Alert groups: stock (staples, hotends / plates), sync (Bambu sign-in, the sync worker), spend
  * (label-photo cap), drying (time is up), and the print-done notifications (src/lib/print-notify:
- * a print finished / failed or was cancelled; notifications only, never an alert row or a badge).
+ * a print finished / failed or was cancelled; notifications only, never an alert row or a badge) and
+ * the weekly summary (src/lib/weekly-summary; a notification only as well).
  */
-export const ALERT_GROUPS = ["stock", "sync", "spend", "drying", "print_done", "print_failed"] as const;
+export const ALERT_GROUPS = ["stock", "sync", "spend", "drying", "print_done", "print_failed", "weekly"] as const;
 export type AlertGroup = (typeof ALERT_GROUPS)[number];
 /** Outside channels the owner can switch per group (the in-app badge is always on). */
 export const ALERT_CHANNELS = ["push", "discord"] as const;
@@ -733,10 +744,12 @@ export const DEFAULT_APP_SETTINGS: AppSettingValues = {
   owner_display_name: "Owner",
   alert_routes: {
     // Print-done notifications: push on, Discord off until the owner turns it on.
-    push: { stock: true, sync: true, spend: true, drying: true, print_done: true, print_failed: true },
-    discord: { stock: true, sync: true, spend: true, drying: true, print_done: false, print_failed: false },
+    // Weekly summary: push on, Discord off as well.
+    push: { stock: true, sync: true, spend: true, drying: true, print_done: true, print_failed: true, weekly: true },
+    discord: { stock: true, sync: true, spend: true, drying: true, print_done: false, print_failed: false, weekly: false },
   },
   drying_open_days: { defaultDays: 30, byType: {} },
+  weekly_summary: { day: 0, hour: 18 },
 };
 
 // ---------------------------------------------------------------------------

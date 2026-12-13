@@ -21,6 +21,7 @@ A tour of SPOOLROOM, screen by screen. On a phone the main screens sit in the bo
 - [Offline](#offline)
 - [Household members](#household-members)
 - [TV dashboard](#tv-dashboard)
+- [Home Assistant](#home-assistant)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 
 ## The basics
@@ -188,6 +189,17 @@ phones by default and to Discord only if the owner turns that on (**Settings ›
 where**); anyone can turn them off for their own devices under **Notifications on your devices**.
 Prints that ended while SPOOLROOM was down for more than an hour are not announced afterwards.
 
+**Weekly summary.** Once a week (Sunday at 6 pm by default, in the server's time zone) SPOOLROOM
+sends a short summary of the past 7 days: how many prints finished or failed and the most printed
+models, the grams used and what that filament cost, what was spent on orders, what is low or will
+run out soonest at your pace, and maintenance that is due. For example "Your week: 12 prints,
+640 g". Tapping it opens Home. After a quiet week (nothing printed, used, bought, low or due)
+nothing is sent. It goes to phones by default and to Discord only if the owner turns that on; the
+owner picks the day and hour and can send a test to their own devices under **Settings › Alerts ›
+Weekly summary**, and anyone can turn it off for their own devices with **Send me the weekly
+summary**. If the server was down at that time, the summary still goes out within 12 hours,
+otherwise that week is skipped.
+
 ## Stats
 
 **Stats** shows spend per month, grams used per month by material, cost per kg by brand, your
@@ -223,7 +235,7 @@ Recently viewed pages, spool pages and scans keep working while offline.
 ## Household members
 
 The owner invites people from **Settings › People**. Members can do everything day to day; only
-the owner manages people, the Bambu connection, alerts, TVs, backups and restore. Changes show who
+the owner manages people, the Bambu connection, alerts, TVs, Home Assistant tokens, backups and restore. Changes show who
 made them ("by Sam"). Removing someone signs them out everywhere at once.
 
 ## TV dashboard
@@ -241,6 +253,14 @@ installing it: [roku/README.md](../roku/README.md).
    approves it. The pairing screen shows the server's address in small print at the bottom.
 3. **Move it to another server** (or fix a typo): press **\*** on the remote and choose **Change
    server address**. The TV unpairs and asks for the address again.
+
+## Home Assistant
+
+Home Assistant can show SPOOLROOM as read-only sensors: spools and grams on hand, low stock, how
+long each staple lasts at your pace, each printer's job and progress, the spool in every AMS slot,
+maintenance due and the last print. The owner makes a token in **Settings › People › Home
+Assistant** (shown once, revocable there); Home Assistant reads `/api/ha/v1/state` with it. The
+setup, a copy-paste `configuration.yaml` and every field: [Home Assistant](home-assistant.md).
 
 ## Keyboard shortcuts
 

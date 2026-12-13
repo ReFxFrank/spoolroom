@@ -31,6 +31,7 @@ import { productPictures } from "@/lib/pictures/service";
 import { getHomeStripView, getPrintersView } from "@/lib/printer-sync/view";
 import { loadShoppingScreen } from "@/lib/shopping/screen";
 import { buildStats } from "@/lib/stats/service";
+import { buildHaState } from "@/lib/ha/state";
 import { dryingCardContext, finishDrying, listDryingHistory, listRunningSessions, needsDrying, recentDryingMethods, startDrying } from "@/lib/drying/service";
 import { spools } from "@/db/schema/inventory";
 import { inArray } from "drizzle-orm";
@@ -149,6 +150,8 @@ const SCREENS: Record<string, (t: TestDb) => unknown> = {
     listPrintModels(db, "count");
     listPrintModels(db, "cost", { printer: "22E00APERF00002" });
   },
+  // src/app/api/ha/v1/state/route.ts (the Home Assistant feed)
+  "home assistant": ({ db }) => buildHaState(db, NOW.getTime(), { env: { SPOOLROOM_PRINTER_SYNC: "0" } }),
   // src/app/(app)/prints/[id]/page.tsx and the spool page Prints section
   "print detail": ({ db }) => {
     const first = listPrints(db, { limit: 1 }).items[0];

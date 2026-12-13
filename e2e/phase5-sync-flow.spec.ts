@@ -22,7 +22,7 @@ import {
   RFID_EMBER,
   RFID_LAGOON,
 } from "./fixtures/printer/p1s";
-import { openApp, recordTiming } from "./support/app";
+import { openApp, recordTiming, waitForHydrated } from "./support/app";
 import {
   FAKE_CODE,
   FAKE_EMAIL,
@@ -417,6 +417,7 @@ test("slot tiles show pictures: a known spool's own photo, the drawn spool other
     bambuFilamentId: "GFA00",
   });
   await openApp(page, `/catalog/${lagoonId}`);
+  await waitForHydrated(page.getByTestId("picture-file"));
   await page.getByTestId("picture-file").setInputFiles(path.join(ROOT_DIR, "e2e", "fixtures", "pictures", "own-photo.jpg"));
   await expect(page.getByText("Photo saved.")).toBeVisible();
 

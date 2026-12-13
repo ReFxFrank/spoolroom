@@ -102,6 +102,8 @@ const EXPECTED_TABLES = [
   "name_translations",
   // Owner account recovery links made on the server (0016)
   "owner_recoveries",
+  // Home Assistant read-only tokens (0019)
+  "ha_tokens",
 ];
 
 const tmpDirs: string[] = [];
@@ -1747,6 +1749,78 @@ describe("upgrading a print-done notifications database to the runs-out forecast
         expect.objectContaining({ kind: "low_stock", subjectKey: `product:${teal.id}`, body: "about 7 days left at your pace (rule: 14 days). It's on the shopping list." }),
       ]);
       expect(exportBackup(db).tables.reorder_rules).toContainEqual(expect.objectContaining({ product_id: teal.id, min_grams: 100, min_days: 14, notes: "keep some" }));
+    } finally {
+      upgraded.sqlite.close();
+    }
+  });
+});
+
+// 0018 -> the Home Assistant link (0019): one new table (ha_tokens) and its two indexes, nothing
+// else. Every old row stays as it was; on the upgraded data a token made in Settings reads the
+// household (printers, low stock, the runs-out forecast) through the feed, and the table is not in
+// the JSON backup.
+describe("upgrading a runs-out forecast database to the Home Assistant link (0019)", () => {
+  it("keeps every row, adds only ha_tokens, and a new token reads the old household", async () => {
+    const ownerSession = generateToken(32);
+    const now = Date.now();
+    const live = freshFileDb();
+    runMigrations(live.db, migrationsUpTo("0018_absurd_molecule_man"));
+    const s = live.sqlite;
+    s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
+    s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
+    seedTvDashboard(live.db, { now, withP2S: true, upkeep: true });
+    s.prepare("update reorder_rules set min_days = 14").run();
+
+    const userTables = (sqlite: typeof s) =>
+      sqlite
+        .prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '__drizzle%' order by name")
+        .all()
+        .map((r) => (r as { name: string }).name);
+    const dump = (sqlite: typeof s, tables: string[]) =>
+      Object.fromEntries(tables.map((table) => [table, sqlite.prepare(`select * from "${table}" order by rowid`).all()]));
+    const objects = (sqlite: typeof s) =>
+      sqlite.prepare("select type, name, sql from sqlite_master where name not like 'sqlite_%' order by type, name").all() as { type: string; name: string; sql: string | null }[];
+    const oldTables = userTables(s);
+    const before = dump(s, oldTables);
+    const oldObjects = objects(s);
+    expect((before.spools as unknown[]).length).toBeGreaterThan(0);
+    live.sqlite.close();
+
+    const copyDir = fs.mkdtempSync(path.join(os.tmpdir(), "spoolroom-mig-copy-"));
+    tmpDirs.push(copyDir);
+    const copy = path.join(copyDir, "spoolroom.db");
+    fs.copyFileSync(live.sqlite.name, copy);
+    const upgraded = openDatabase(copy);
+    // Pinned to 0019 so later migrations don't change what this proves.
+    const UP_TO_0019 = migrationsUpTo("0019_cold_guardian");
+    try {
+      runMigrations(upgraded.db, UP_TO_0019);
+      const u = upgraded.sqlite;
+      expect(dump(u, oldTables)).toEqual(before);
+      const newObjects = objects(u);
+      for (const o of oldObjects) expect(newObjects, o.name).toContainEqual(o);
+      const added = newObjects.filter((o) => !oldObjects.some((x) => x.name === o.name)).map((o) => `${o.type} ${o.name}`);
+      expect(added.sort()).toEqual(["index ha_tokens_revoked_idx", "index ha_tokens_token_hash_uq", "table ha_tokens"]);
+      expect(u.pragma("foreign_key_check")).toEqual([]);
+      expect(u.pragma("integrity_check", { simple: true })).toBe("ok");
+      const everything = dump(u, userTables(u));
+      runMigrations(upgraded.db, UP_TO_0019);
+      expect(dump(u, userTables(u))).toEqual(everything);
+      runMigrations(upgraded.db, MIGRATIONS);
+
+      const db = upgraded.db;
+      expect(validateSessionToken(db, ownerSession)?.actor).toEqual({ kind: "owner" });
+      const { createHaToken, authenticateHaToken } = await import("@/lib/ha/tokens");
+      const { buildHaState } = await import("@/lib/ha/state");
+      const { haStateSchema } = await import("@/lib/ha/state-schema");
+      const { token } = createHaToken(db, "Home Assistant", now);
+      expect(authenticateHaToken(db, token, { now })).not.toBeNull();
+      const state = haStateSchema.parse(buildHaState(db, now, { env: { SPOOLROOM_PRINTER_SYNC: "0" } }));
+      expect(state.printers.map((p) => p.name).sort()).toEqual(["Garage P1S", "Workshop P2S"]);
+      expect(state.lowStock.map((l) => l.name)).toContain("Bambu Lab PLA Matte Test Charcoal");
+      expect(state.staples.every((x) => x.minDays === 14)).toBe(true);
+      expect(state.summary.maintenanceDueCount).toBe(2);
+      expect(JSON.stringify(exportBackup(db))).not.toContain("ha_tokens");
     } finally {
       upgraded.sqlite.close();
     }

@@ -12,6 +12,8 @@
  * - The same queue also sends print-done notifications (src/lib/print-notify): not alerts (no row, no
  *   badge, nothing to clear). Each is already claimed on its print job before it is queued, so it is
  *   sent at most once; the outcome is only on the devices (sendPush) and in the log.
+ * - And the weekly summary (src/lib/weekly-summary): claimed on its week before it is queued, same
+ *   one-attempt rule; each person can turn it off for their own devices.
  */
 import "server-only";
 import { eq } from "drizzle-orm";
@@ -24,6 +26,9 @@ import { ALERT_KIND_GROUP } from "./logic";
 import { sendPush, vapidStatus, type PushSender } from "./push";
 import type { PrintNotice } from "@/lib/print-notify/message";
 import { getPrintPushOff } from "@/lib/print-notify/service";
+import type { WeeklySummaryNotice } from "@/lib/weekly-summary/message";
+import { getWeeklyPushOff } from "@/lib/weekly-summary/service";
+import { allowsPush } from "./push-choice";
 import { getDiscordWebhookUrl, listAllPushSubscriptions, pendingDeliveries } from "./service";
 
 /** Alerts older than this when their turn comes are not sent any more. */
@@ -176,6 +181,60 @@ export async function deliverPrintNotice(db: DbLike, notice: PrintNotice, deps: 
 }
 
 // ---------------------------------------------------------------------------
+// Weekly summary
+// ---------------------------------------------------------------------------
+
+export interface WeeklySummaryOutcome {
+  push: string;
+  discord: string;
+}
+
+/**
+ * Sends the weekly summary: push to every device of the people who haven't turned it off for
+ * themselves, Discord when the owner switched it on. `ownerTest`: the owner's "Send a test summary
+ * now": the owner's own devices only (whatever the switches say), never Discord. One attempt each.
+ * Never throws.
+ */
+export async function deliverWeeklySummary(
+  db: DbLike,
+  notice: WeeklySummaryNotice,
+  deps: DeliveryDeps = {},
+  opts: { ownerTest?: boolean } = {},
+): Promise<WeeklySummaryOutcome> {
+  const now = deps.now ?? Date.now;
+  const env = deps.env ?? process.env;
+  const out: WeeklySummaryOutcome = { push: "skipped", discord: "skipped" };
+  try {
+    const routes = getAlertRoutes(db);
+    if (opts.ownerTest || routes.push.weekly) {
+      const vapid = vapidStatus(env);
+      if (!vapid.ok) out.push = "push not configured";
+      else {
+        const off = getWeeklyPushOff(db);
+        const subs = listAllPushSubscriptions(db).filter((s) => (opts.ownerTest ? s.memberId === null : allowsPush(off, s.memberId)));
+        if (subs.length === 0) out.push = "no devices";
+        else {
+          const r = await sendPush(db, subs, { title: notice.title, body: notice.body, url: notice.href, tag: notice.tag }, { sender: deps.pushSender, vapid: vapid.config, now });
+          out.push = r.sent > 0 ? `sent (${r.detail})` : r.failed > 0 ? `failed (${r.detail})` : "no devices";
+        }
+      }
+    }
+    if (!opts.ownerTest && routes.discord.weekly) {
+      const url = getDiscordWebhookUrl(db);
+      if (!url) out.discord = "Discord not set up";
+      else {
+        const r = await postToDiscord(url, discordMessage({ title: notice.title, body: notice.discordBody, href: notice.href }, env.APP_URL ?? null), deps.fetch);
+        out.discord = r.ok ? "sent" : `failed (${r.error})`;
+      }
+    }
+  } catch (e) {
+    console.error(`[alerts] weekly summary error: ${describeUnexpectedError(e)}`);
+  }
+  if (!opts.ownerTest) console.info(`[alerts] weekly summary: push ${out.push}, Discord ${out.discord}`);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // In-process queue
 // ---------------------------------------------------------------------------
 
@@ -187,6 +246,8 @@ const globalForQueue = globalThis as unknown as {
     getDb: (() => DbLike) | null;
     /** Print-done notifications waiting for their turn (already claimed on their print jobs). */
     notices: PrintNotice[];
+    /** Weekly summaries waiting for their turn (already claimed on their week). */
+    weekly: WeeklySummaryNotice[];
   };
 };
 
@@ -194,8 +255,9 @@ const globalForQueue = globalThis as unknown as {
 const MAX_QUEUED_NOTICES = 50;
 
 function queue() {
-  const q = (globalForQueue.__spoolroomAlertDelivery ??= { running: null, again: false, deps: null, getDb: null, notices: [] });
+  const q = (globalForQueue.__spoolroomAlertDelivery ??= { running: null, again: false, deps: null, getDb: null, notices: [], weekly: [] });
   q.notices ??= []; // a queue made by an older module instance (dev hot reload)
+  q.weekly ??= [];
   return q;
 }
 
@@ -205,6 +267,14 @@ export function queuePrintNotices(notices: readonly PrintNotice[]): void {
   const q = queue();
   q.notices.push(...notices);
   if (q.notices.length > MAX_QUEUED_NOTICES) q.notices.splice(0, q.notices.length - MAX_QUEUED_NOTICES);
+  scheduleAlertDelivery();
+}
+
+/** Queues the weekly summary and a delivery run; returns at once (never throws). */
+export function queueWeeklySummary(notice: WeeklySummaryNotice | null): void {
+  if (!notice) return;
+  const q = queue();
+  q.weekly.splice(0, q.weekly.length, notice); // one at a time is all there ever is
   scheduleAlertDelivery();
 }
 
@@ -230,7 +300,8 @@ export function scheduleAlertDelivery(): void {
         const db = q.getDb ? q.getDb() : (await import("@/db/client")).getDb();
         await deliverPendingAlerts(db, q.deps ?? {});
         for (let notice = q.notices.shift(); notice; notice = q.notices.shift()) await deliverPrintNotice(db, notice, q.deps ?? {});
-      } while (q.again || q.notices.length > 0);
+        for (let weekly = q.weekly.shift(); weekly; weekly = q.weekly.shift()) await deliverWeeklySummary(db, weekly, q.deps ?? {});
+      } while (q.again || q.notices.length > 0 || q.weekly.length > 0);
     } catch (e) {
       console.error(`[alerts] delivery run failed: ${describeUnexpectedError(e)}`);
     } finally {

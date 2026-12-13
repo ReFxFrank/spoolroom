@@ -21,6 +21,7 @@ export const ALERT_GROUP_LABEL: Readonly<Record<AlertGroup, string>> = {
   drying: "Drying time is up",
   print_done: "A print finished",
   print_failed: "A print failed or was cancelled",
+  weekly: "Weekly summary",
 };
 
 /** An alert as the in-app list shows it. */

@@ -12,7 +12,9 @@ export const FOREIGN_ORIGIN_MESSAGE = "This page was opened from an address SPOO
  * Exempt: the Roku TV API under /api/tv/* (docs/tv-api.md). Roku's HTTP client sends no Origin, and
  * those routes are not cookie-authenticated (a bearer TV token or a poll token in the body, never a
  * session), so a cross-site request has nothing to borrow. They simply don't call this check;
- * src/lib/tv/__tests__/routes.test.ts pins that they never read cookies.
+ * src/lib/tv/__tests__/routes.test.ts pins that they never read cookies. The Home Assistant feed
+ * (GET /api/ha/v1/state, a bearer token made in Settings, docs/home-assistant.md) is exempt for the
+ * same reason; src/lib/ha/__tests__/route.test.ts pins it.
  */
 export function isAllowedOrigin(origin: string | null | undefined, allowed: readonly string[]): boolean {
   if (!origin || origin === "null") return false;

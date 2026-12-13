@@ -10,6 +10,7 @@ import { householdInvites, householdMembers } from "@/db/schema/auth";
 import { appSettings } from "@/db/schema/inventory";
 import { printerSyncAccount, printerSyncLog, printerSyncSettings } from "@/db/schema/printer-sync";
 import { tvDevices, tvPairings } from "@/db/schema/tv";
+import { haTokens } from "@/db/schema/home-assistant";
 import { alertConfig, alertReads, alerts, pushSubscriptions } from "@/db/schema/alerts";
 import { shoppingItems } from "@/db/schema/shopping";
 import { openTestDb, type TestDb } from "../../../../test/db/test-db";
@@ -42,6 +43,8 @@ const people = await import("@/app/(app)/settings/people/actions");
 const labelPhoto = await import("@/lib/label-photo/actions");
 const printerSettings = await import("@/app/(app)/settings/printers/actions");
 const tvActions = await import("@/app/(app)/settings/people/tv-actions");
+const haActions = await import("@/app/(app)/settings/home-assistant/actions");
+const { authenticateHaToken, createHaToken } = await import("@/lib/ha/tokens");
 const alertSettings = await import("@/app/(app)/settings/alerts/actions");
 const shopping = await import("@/app/(app)/shopping/actions");
 const dryingSettings = await import("@/app/(app)/settings/drying-actions");
@@ -61,6 +64,7 @@ let memberId: number;
 let inviteId: number;
 let pairCode: string;
 let tvId: number;
+let haTokenId: number;
 const WEBHOOK = "https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz_ABCDEFG-123";
 
 function signInAs(kind: "owner" | "member") {
@@ -106,12 +110,19 @@ const OWNER_ONLY_ACTIONS: Record<string, () => Promise<unknown>> = {
   "tvActions.renameTvAction": () => tvActions.renameTvAction({ ok: false }, form({ tvId: String(tvId), name: "Mallory TV" })),
   "tvActions.revokeTvAction": () => tvActions.revokeTvAction({ ok: false }, form({ tvId: String(tvId) })),
   "tvActions.cancelPendingTvCodesAction": () => tvActions.cancelPendingTvCodesAction(),
+  // Home Assistant tokens (Settings › Home Assistant).
+  "haActions.createHaTokenAction": () => haActions.createHaTokenAction({ ok: false }, form({ name: "Mallory HA" })),
+  "haActions.renameHaTokenAction": () => haActions.renameHaTokenAction({ ok: false }, form({ tokenId: String(haTokenId), name: "Mallory HA" })),
+  "haActions.revokeHaTokenAction": () => haActions.revokeHaTokenAction({ ok: false }, form({ tokenId: String(haTokenId) })),
   // Phase 6: Discord webhook and the alert channel switches (Settings › Alerts).
   "alertSettings.saveDiscordWebhookAction": () => alertSettings.saveDiscordWebhookAction({ ok: false }, form({ webhookUrl: WEBHOOK })),
   "alertSettings.removeDiscordWebhookAction": () => alertSettings.removeDiscordWebhookAction(),
   "alertSettings.testDiscordWebhookAction": () => alertSettings.testDiscordWebhookAction(),
   "alertSettings.setAlertRoutesAction": () =>
-    alertSettings.setAlertRoutesAction({ routes: { push: { stock: false, sync: false, spend: false, drying: false, print_done: false, print_failed: false }, discord: { stock: false, sync: false, spend: false, drying: false, print_done: false, print_failed: false } } }),
+    alertSettings.setAlertRoutesAction({ routes: { push: { stock: false, sync: false, spend: false, drying: false, print_done: false, print_failed: false, weekly: false }, discord: { stock: false, sync: false, spend: false, drying: false, print_done: false, print_failed: false, weekly: false } } }),
+  // Weekly summary: day and hour, and the test send (Settings › Alerts).
+  "alertSettings.saveWeeklyScheduleAction": () => alertSettings.saveWeeklyScheduleAction({ day: 3, hour: 9 }),
+  "alertSettings.sendTestWeeklySummaryAction": () => alertSettings.sendTestWeeklySummaryAction(),
   // Drying log: the "open too long" thresholds (Settings › Drying).
   "dryingSettings.saveDryingSettingsAction": () => dryingSettings.saveDryingSettingsAction({ ok: false }, form({ defaultDays: "5" })),
   // Try-it sample data (Home empty state, Settings › Sample data).
@@ -133,6 +144,7 @@ beforeEach(() => {
   const started = startPairing(t.db, { deviceName: "Living room Roku" }, { ip: "203.0.113.9" });
   if (!started.ok) throw new Error("pair/start failed");
   pairCode = started.pairCode;
+  haTokenId = createHaToken(t.db, "Home Assistant").summary.id;
 });
 afterEach(() => t.close());
 
@@ -149,6 +161,7 @@ describe("owner-only Server Actions", () => {
         printerLog: t.db.select().from(printerSyncLog).all(),
         tvDevices: t.db.select().from(tvDevices).all(),
         tvPairings: t.db.select().from(tvPairings).all(),
+        haTokens: t.db.select().from(haTokens).all(),
         alertConfig: t.db.select().from(alertConfig).all(),
       });
       const before = snapshot();
@@ -197,6 +210,21 @@ describe("owner-only Server Actions", () => {
     expect(t.db.select().from(tvDevices).all().find((d) => d.id === approved.id)).toMatchObject({ name: "Den", revokedReason: "owner" });
   });
 
+  it("the owner can make, rename and revoke a Home Assistant token; the token is shown once", async () => {
+    signInAs("owner");
+    const made = await haActions.createHaTokenAction({ ok: false }, form({ name: "Kitchen HA" }));
+    expect(made).toMatchObject({ ok: true, name: "Kitchen HA", token: expect.stringMatching(/^spha_[A-Za-z0-9_-]{43}$/) });
+    const row = t.db.select().from(haTokens).all().find((r) => r.name === "Kitchen HA")!;
+    expect(row.tokenHash).not.toContain(made.token!);
+    expect(JSON.stringify(t.db.select().from(haTokens).all())).not.toContain(made.token!);
+    expect(authenticateHaToken(t.db, made.token)).not.toBeNull();
+    expect(await haActions.renameHaTokenAction({ ok: false }, form({ tokenId: String(row.id), name: "Living room HA" }))).toMatchObject({ ok: true });
+    expect(await haActions.revokeHaTokenAction({ ok: false }, form({ tokenId: String(row.id) }))).toMatchObject({ ok: true });
+    expect(t.db.select().from(haTokens).all().find((r) => r.id === row.id)).toMatchObject({ name: "Living room HA", revokedAt: expect.any(Number) });
+    expect(authenticateHaToken(t.db, made.token)).toBeNull();
+    expect(await haActions.revokeHaTokenAction({ ok: false }, form({ tokenId: String(row.id) }))).toMatchObject({ ok: false });
+  });
+
   it("the owner can cancel every waiting TV code at once", async () => {
     signInAs("owner");
     expect(await tvActions.cancelPendingTvCodesAction()).toMatchObject({ ok: true, message: expect.stringMatching(/^Cancelled 1 waiting code/) });
@@ -212,11 +240,17 @@ describe("owner-only Server Actions", () => {
     expect(JSON.stringify(saved)).not.toContain("abcdefghij");
     expect(t.db.select().from(alertConfig).get()?.discordUrl).toBe(WEBHOOK);
     const routes = {
-      push: { stock: true, sync: false, spend: true, drying: false, print_done: false, print_failed: true },
-      discord: { stock: false, sync: true, spend: false, drying: true, print_done: true, print_failed: false },
+      push: { stock: true, sync: false, spend: true, drying: false, print_done: false, print_failed: true, weekly: true },
+      discord: { stock: false, sync: true, spend: false, drying: true, print_done: true, print_failed: false, weekly: false },
     };
     expect(await alertSettings.setAlertRoutesAction({ routes })).toMatchObject({ ok: true });
     expect(t.db.select().from(appSettings).all().find((r) => r.key === "alert_routes")?.value).toEqual(routes);
+    expect(await alertSettings.saveWeeklyScheduleAction({ day: 6, hour: 9 })).toMatchObject({ ok: true, message: "The weekly summary goes out Saturdays at 9 am." });
+    expect(t.db.select().from(appSettings).all().find((r) => r.key === "weekly_summary")?.value).toEqual({ day: 6, hour: 9 });
+    expect(await alertSettings.saveWeeklyScheduleAction({ day: 7, hour: 9 })).toMatchObject({ ok: false });
+    // The test summary: no push keys in vitest, so it answers with the text only (and once a minute).
+    expect(await alertSettings.sendTestWeeklySummaryAction()).toMatchObject({ ok: true, preview: { title: "Your week in SPOOLROOM" } });
+    expect(await alertSettings.sendTestWeeklySummaryAction()).toMatchObject({ ok: false });
     expect(await alertSettings.removeDiscordWebhookAction()).toMatchObject({ ok: true });
     expect(t.db.select().from(alertConfig).get()?.discordUrl).toBeNull();
   });
@@ -240,6 +274,10 @@ describe("owner-only Server Actions", () => {
     expect(await alertSettings.setMyPrintPushAction({ on: false })).toMatchObject({ ok: true });
     expect(await alertSettings.setMyPrintPushAction({ on: "no" })).toMatchObject({ ok: false });
     expect(t.db.select().from(appSettings).all().find((r) => r.key === "print_push_off")?.value).toEqual({ owner: false, members: [memberId] });
+    // The weekly summary: the same, per person.
+    expect(await alertSettings.setMyWeeklyPushAction({ on: false })).toMatchObject({ ok: true });
+    expect(await alertSettings.setMyWeeklyPushAction({ on: 1 })).toMatchObject({ ok: false });
+    expect(t.db.select().from(appSettings).all().find((r) => r.key === "weekly_push_off")?.value).toEqual({ owner: false, members: [memberId] });
   });
 
   it("the owner saves the drying thresholds", async () => {
@@ -349,9 +387,14 @@ const EXPECTED_OWNER_ONLY = [
   "app/(app)/sample-data/actions.ts#removeSampleDataAction",
   "app/(app)/settings/alerts/actions.ts#removeDiscordWebhookAction",
   "app/(app)/settings/alerts/actions.ts#saveDiscordWebhookAction",
+  "app/(app)/settings/alerts/actions.ts#saveWeeklyScheduleAction",
+  "app/(app)/settings/alerts/actions.ts#sendTestWeeklySummaryAction",
   "app/(app)/settings/alerts/actions.ts#setAlertRoutesAction",
   "app/(app)/settings/alerts/actions.ts#testDiscordWebhookAction",
   "app/(app)/settings/drying-actions.ts#saveDryingSettingsAction",
+  "app/(app)/settings/home-assistant/actions.ts#createHaTokenAction",
+  "app/(app)/settings/home-assistant/actions.ts#renameHaTokenAction",
+  "app/(app)/settings/home-assistant/actions.ts#revokeHaTokenAction",
   "app/(app)/settings/people/actions.ts#createInviteAction",
   "app/(app)/settings/people/actions.ts#reissueInviteAction",
   "app/(app)/settings/people/actions.ts#removeMemberAction",
@@ -393,6 +436,8 @@ const PUBLIC_ENTRY_POINTS = new Set([
   "app/api/tv/pair/start/route.ts#POST",
   "app/api/tv/pictures/[key]/route.ts#GET",
   "app/api/tv/unpair/route.ts#POST",
+  // Home Assistant feed: its own read-only bearer token, never a session (docs/home-assistant.md).
+  "app/api/ha/v1/state/route.ts#GET",
 ]);
 
 describe("static scan of Server Actions and routes", () => {

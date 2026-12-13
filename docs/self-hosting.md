@@ -157,6 +157,7 @@ start only the app:
 3. Proxy `https://spoolroom.example.com` to `http://127.0.0.1:3000`. Your proxy must:
    - serve HTTPS (passkeys and the phone app need it) and pass the original `Host` header;
    - pass `X-Forwarded-For` so sign-in throttling sees real client addresses;
+   - pass the `Authorization` header (the TV and [Home Assistant](home-assistant.md) send their tokens in it);
    - not buffer `/api/printer-sync/events` (a Server-Sent Events stream for live printer updates);
    - allow uploads up to 30 MB (label photos, order PDFs, backup restore).
 
@@ -243,6 +244,7 @@ SSH and users, and assume a server dedicated to SPOOLROOM.
 - Back up nightly and copy backups off the server.
 - Only the owner can invite people, connect the Bambu account, change alerts and restore backups.
   Remove people you no longer share with in **Settings › People**; that signs them out everywhere.
+- Revoke TVs and [Home Assistant](home-assistant.md) tokens you no longer use in **Settings › People**. Each one can read your inventory.
 
 ## Troubleshooting
 

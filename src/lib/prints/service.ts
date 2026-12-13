@@ -496,6 +496,53 @@ export function getPrintDetail(db: DbLike, id: number): PrintDetail | null {
   return { ...item, taskId: job.taskId, reviewReason: job.reviewReason, cloudWeightG: job.cloudWeightG };
 }
 
+/** The print that ended last (any outcome), lightly: no lines or cost (the Home Assistant feed). */
+export interface LatestEndedPrint {
+  name: string;
+  englishName: string | null;
+  /** The printer's name; null when SPOOLROOM no longer knows it (never the serial). */
+  printerName: string | null;
+  outcome: PrintOutcome;
+  startedAt: number;
+  endedAt: number;
+  durationMs: number | null;
+  /** Sum of its slot lines' grams; null while none are known (Bambu Cloud hasn't given them yet). */
+  grams: number | null;
+}
+
+/** The newest print with an end time, or null. A fixed number of queries (uses ended_at's index). */
+export function latestEndedPrint(db: DbLike): LatestEndedPrint | null {
+  const job = db
+    .select({
+      id: printerSyncPrintJobs.id,
+      serial: printerSyncPrintJobs.serial,
+      subtaskName: printerSyncPrintJobs.subtaskName,
+      status: printerSyncPrintJobs.status,
+      result: printerSyncPrintJobs.result,
+      cloudStatus: printerSyncPrintJobs.cloudStatus,
+      startedAt: printerSyncPrintJobs.startedAt,
+      endedAt: printerSyncPrintJobs.endedAt,
+    })
+    .from(printerSyncPrintJobs)
+    .where(isNotNull(printerSyncPrintJobs.endedAt))
+    .orderBy(desc(printerSyncPrintJobs.endedAt), desc(printerSyncPrintJobs.id))
+    .limit(1)
+    .get();
+  if (!job || job.endedAt === null) return null;
+  const usage = db.select({ grams: printerSyncPrintUsage.grams }).from(printerSyncPrintUsage).where(eq(printerSyncPrintUsage.jobId, job.id)).all();
+  return {
+    name: printDisplayName(job.subtaskName),
+    englishName: englishFor(loadEnglishNames(db), job.subtaskName),
+    printerName: printerNames(db).get(job.serial) ?? null,
+    // An ended job that still reads "running" (end seen, booking pending) has ended all the same.
+    outcome: job.status === "running" ? (job.result === "FINISH" ? "finished" : job.result === "FAILED" ? "failed" : "unknown") : printOutcome(job),
+    startedAt: job.startedAt,
+    endedAt: job.endedAt,
+    durationMs: printDurationMs(job.startedAt, job.endedAt),
+    grams: usage.length ? round1(usage.reduce((s, u) => s + u.grams, 0)) : null,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Per model
 // ---------------------------------------------------------------------------

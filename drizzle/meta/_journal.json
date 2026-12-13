@@ -134,6 +134,13 @@
       "when": 1797167778791,
       "tag": "0018_absurd_molecule_man",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797172900302,
+      "tag": "0019_cold_guardian",
+      "breakpoints": true
     }
   ]
 }

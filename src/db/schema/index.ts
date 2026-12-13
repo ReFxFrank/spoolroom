@@ -20,3 +20,5 @@ export * from "./offline";
 export * from "./drying";
 // translations.ts = cache of English titles for print names in other scripts.
 export * from "./translations";
+// home-assistant.ts = read-only API tokens for the Home Assistant feed (GET /api/ha/v1/state).
+export * from "./home-assistant";

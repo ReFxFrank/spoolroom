@@ -24,6 +24,8 @@ describe("isPublicPath", () => {
     // The TV checks a typed-in address is SPOOLROOM before pairing.
     "/api/tv/hello",
     "/api/tv/pictures/0123456789abcdef0123456789abcdef",
+    // Home Assistant feed: its own read-only bearer token (docs/home-assistant.md).
+    "/api/ha/v1/state",
     "/manifest.webmanifest",
     "/sw.js",
     "/sw.js.map",
@@ -40,7 +42,7 @@ describe("isPublicPath", () => {
     "/apple-icon.png",
   ])("allows %s", (path) => expect(isPublicPath(path)).toBe(true));
 
-  it.each(["/", "/inventory", "/loginx", "/login-other", "/api/spools", "/api/healthz", "/api/authx", "/setupx", "/icons-secret", "/wasmx", "/wasm-secret", "/joinx", "/join-other", "/recoverx", "/recover-other", "/settings/people", "/api/tvx", "/api/tv-secret"])(
+  it.each(["/", "/inventory", "/loginx", "/login-other", "/api/spools", "/api/healthz", "/api/authx", "/setupx", "/icons-secret", "/wasmx", "/wasm-secret", "/joinx", "/join-other", "/recoverx", "/recover-other", "/settings/people", "/api/tvx", "/api/tv-secret", "/api/hax", "/api/ha-secret", "/settings/home-assistant"])(
     "protects %s",
     (path) => expect(isPublicPath(path)).toBe(false),
   );

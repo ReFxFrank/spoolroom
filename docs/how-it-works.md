@@ -191,6 +191,16 @@ approves it in Settings, and the TV receives a view-only token. Only SHA-256 has
 stored, wrong codes are throttled, and requests are rate limited per address, per network and per TV.
 TV routes never read cookies or sessions; revoking a TV takes effect on its next refresh.
 
+## Home Assistant tokens
+
+The owner makes a named token in Settings › People › Home Assistant; it is shown once and only its
+SHA-256 is stored. It opens `GET /api/ha/v1/state` and nothing else, never a session: the route
+ignores cookies, is rate limited per address and network first and per token after the token
+checks out, and writes nothing but the token's last-used time (at most once a minute). The answer is
+built from the same rules as Home, the shopping list and the TV (staples, the runs-out forecast,
+maintenance due, printer sync's online rule), with no prices, names or serial numbers. Tokens are
+not in the JSON backup. Details: [Home Assistant](home-assistant.md).
+
 ## Accessibility
 
 Every screen is checked with axe (WCAG 2.2 AA) on phone and desktop, light and dark, in the test

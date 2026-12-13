@@ -5,20 +5,24 @@ import { useActionState, useEffect, useState, useSyncExternalStore, useTransitio
 import { INITIAL_ACTION_STATE, fieldError, type ActionState } from "@/components/forms/action-state";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useToast } from "@/components/ui/toast";
 import { ALERT_CHANNELS, ALERT_GROUPS, type AlertRoutes } from "@/db/schema/inventory";
 import { ALERT_GROUP_LABEL } from "@/lib/alerts/logic";
+import { hourText, WEEKDAY_NAMES } from "@/lib/weekly-summary/schedule";
 import {
   removeDiscordWebhookAction,
   removePushDeviceAction,
   saveDiscordWebhookAction,
   savePushSubscriptionAction,
+  saveWeeklyScheduleAction,
   sendTestPushAction,
+  sendTestWeeklySummaryAction,
   setAlertRoutesAction,
   setMyPrintPushAction,
+  setMyWeeklyPushAction,
   testDiscordWebhookAction,
 } from "./actions";
 
@@ -36,6 +40,10 @@ type Props = {
   devices: readonly PushDeviceItem[];
   /** The signed-in person's own choice: print-done pushes on their devices. */
   printPushOn: boolean;
+  /** The signed-in person's own choice: the weekly summary on their devices. */
+  weeklyPushOn: boolean;
+  /** When the weekly summary goes out (server time), in words, and the next one. */
+  weekly: { day: number; hour: number; text: string; next: string };
   isOwner: boolean;
   askOwner: string;
   discord: { masked: string | null; lastTestAt: number | null; lastResult: string | null };
@@ -71,9 +79,10 @@ const noop = () => () => {};
 export function AlertSettings(props: Props) {
   return (
     <div className="flex flex-col gap-6">
-      <PushPanel push={props.push} devices={props.devices} printPushOn={props.printPushOn} />
+      <PushPanel push={props.push} devices={props.devices} printPushOn={props.printPushOn} weeklyPushOn={props.weeklyPushOn} />
       <DiscordPanel isOwner={props.isOwner} askOwner={props.askOwner} discord={props.discord} />
       <RoutesPanel isOwner={props.isOwner} askOwner={props.askOwner} routes={props.routes} />
+      <WeeklyPanel isOwner={props.isOwner} askOwner={props.askOwner} weekly={props.weekly} />
     </div>
   );
 }
@@ -82,7 +91,7 @@ export function AlertSettings(props: Props) {
 // Push (each person's own devices)
 // ---------------------------------------------------------------------------
 
-function PushPanel({ push, devices, printPushOn }: Pick<Props, "push" | "devices" | "printPushOn">) {
+function PushPanel({ push, devices, printPushOn, weeklyPushOn }: Pick<Props, "push" | "devices" | "printPushOn" | "weeklyPushOn">) {
   const { toast } = useToast();
   const support = useSyncExternalStore<PushSupport>(noop, detectSupport, () => "unknown");
   const [endpoint, setEndpoint] = useState<string | null>(null);
@@ -213,7 +222,12 @@ function PushPanel({ push, devices, printPushOn }: Pick<Props, "push" | "devices
           ))}
         </ul>
       ) : null}
-      {push.configured ? <PrintPushChoice on={printPushOn} /> : null}
+      {push.configured ? (
+        <>
+          <PrintPushChoice on={printPushOn} />
+          <WeeklyPushChoice on={weeklyPushOn} />
+        </>
+      ) : null}
     </section>
   );
 }
@@ -246,6 +260,39 @@ function PrintPushChoice({ on }: { on: boolean }) {
       </label>
       <p className="muted text-xs leading-relaxed">
         For your devices only: which printer, how long it took, the grams per spool and the filament cost. Tapping it opens the print.
+      </p>
+    </div>
+  );
+}
+
+/** Each person's own switch for the weekly summary (saved at once; the owner's switches still apply). */
+function WeeklyPushChoice({ on }: { on: boolean }) {
+  const { toast } = useToast();
+  const [value, setValue] = useState(on);
+  const [pending, startTransition] = useTransition();
+  return (
+    <div className="mt-3" data-testid="weekly-push-choice">
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg">
+        <input
+          type="checkbox"
+          className="size-5 shrink-0 accent-[var(--hotend)]"
+          checked={value}
+          disabled={pending}
+          data-testid="weekly-push-on"
+          onChange={(e) => {
+            const next = e.target.checked;
+            setValue(next);
+            startTransition(async () => {
+              const r = await setMyWeeklyPushAction({ on: next });
+              if (!r.ok) setValue(!next);
+              toast(r.message ?? (r.ok ? "Saved" : "Couldn't save"), { tone: r.ok ? "success" : "error" });
+            });
+          }}
+        />
+        Send me the weekly summary
+      </label>
+      <p className="muted text-xs leading-relaxed">
+        For your devices only: once a week, what was printed, grams and money, what is running low and upkeep coming up.
       </p>
     </div>
   );
@@ -389,6 +436,93 @@ function RoutesPanel({ isOwner, askOwner, routes }: Pick<Props, "isOwner" | "ask
         >
           Save switches
         </Button>
+      ) : (
+        <p className="muted mt-2 text-sm">{askOwner}</p>
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Weekly summary: day and hour (owner), test
+// ---------------------------------------------------------------------------
+
+function WeeklyPanel({ isOwner, askOwner, weekly }: Pick<Props, "isOwner" | "askOwner" | "weekly">) {
+  const { toast } = useToast();
+  const [day, setDay] = useState(weekly.day);
+  const [hour, setHour] = useState(weekly.hour);
+  const [preview, setPreview] = useState<{ title: string; body: string } | null>(null);
+  const [pending, startTransition] = useTransition();
+  const dirty = day !== weekly.day || hour !== weekly.hour;
+
+  return (
+    <section aria-labelledby="alerts-weekly" className="border-t border-line pt-5" data-testid="alerts-weekly">
+      <h3 id="alerts-weekly" className="section-title">
+        Weekly summary
+      </h3>
+      <p className="muted mt-1 text-sm leading-relaxed" data-testid="weekly-schedule">
+        {weekly.text}, server time. Next: {weekly.next}. The past 7 days: prints, grams and money, what is low or runs out
+        soon, and upkeep that is due. Nothing is sent after a quiet week.
+      </p>
+      {isOwner ? (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-sm">
+            <Field label="Day">
+              <Select value={String(day)} disabled={pending} onChange={(e) => setDay(Number(e.target.value))} data-testid="weekly-day">
+                {WEEKDAY_NAMES.map((name, i) => (
+                  <option key={name} value={i}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Hour">
+              <Select value={String(hour)} disabled={pending} onChange={(e) => setHour(Number(e.target.value))} data-testid="weekly-hour">
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={h}>
+                    {hourText(h)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              disabled={!dirty || pending}
+              onClick={() =>
+                startTransition(async () => {
+                  const r = await saveWeeklyScheduleAction({ day, hour });
+                  toast(r.message ?? (r.ok ? "Saved" : "Couldn't save"), { tone: r.ok ? "success" : "error" });
+                })
+              }
+            >
+              Save day and hour
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={pending}
+              data-testid="weekly-test"
+              onClick={() =>
+                startTransition(async () => {
+                  const r = await sendTestWeeklySummaryAction();
+                  if (r.preview) setPreview(r.preview);
+                  toast(r.message ?? (r.ok ? "Done" : "That didn't work"), { tone: r.ok ? "success" : "error" });
+                })
+              }
+            >
+              <Send className="size-4" aria-hidden="true" />
+              Send a test summary now
+            </Button>
+          </div>
+          <p className="muted mt-1 text-xs">The test goes to your own devices only, never to Discord or anyone else.</p>
+          {preview ? (
+            <div className="surface-raised mt-3 px-3 py-2 text-sm" data-testid="weekly-preview">
+              <p className="font-medium text-fg">{preview.title}</p>
+              <p className="mt-1 whitespace-pre-line text-fg-2">{preview.body}</p>
+            </div>
+          ) : null}
+        </>
       ) : (
         <p className="muted mt-2 text-sm">{askOwner}</p>
       )}

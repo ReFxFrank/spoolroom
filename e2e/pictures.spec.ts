@@ -1,6 +1,6 @@
 import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { openApp } from "./support/app";
+import { openApp, waitForHydrated } from "./support/app";
 import { addSpools, ensureProduct } from "./support/seed";
 
 // Pictures (the owner, 2026-12-12): official product pictures from the store page, the owner's own photo
@@ -50,6 +50,7 @@ test("official picture from the store page, then an own photo replaces it", asyn
 
   // Own photo (uploaded from the phone): wins over the official picture.
   await openApp(page, `/catalog/${productId}`);
+  await waitForHydrated(page.getByTestId("picture-file"));
   await page.getByTestId("picture-file").setInputFiles(OWN_PHOTO);
   await expect(page.getByText("Photo saved.")).toBeVisible();
   await expect(overviewPicture(page)).toHaveAttribute("data-picture", "own");

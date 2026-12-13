@@ -260,7 +260,8 @@ function spoolColors(item: Pick<SpoolListItem, "storeHex" | "colorHexes">): { he
   return { hex: store ?? colors[0] ?? null };
 }
 
-function tvSpool(item: SpoolListItem): TvSpool {
+/** A SPOOLROOM spool as the contract's `spool` (also used by the Home Assistant feed, src/lib/ha). */
+export function tvSpool(item: SpoolListItem): TvSpool {
   const source: TvSpool["source"] = item.remainingSource === "weigh_in" ? "weighed" : item.remainingSource === "ams" ? "ams" : "estimate";
   return {
     code: item.code,
@@ -494,12 +495,20 @@ function tvPrinter(card: PrinterCardView, health: SyncHealth, now: number, items
 // The snapshot
 // ---------------------------------------------------------------------------
 
-export function buildDashboard(db: Db, now: number = Date.now(), opts: { env?: Record<string, string | undefined> } = {}): TvDashboard {
+/**
+ * The synced printers (as the contract's `printers`) and the sync-health alerts, most urgent first.
+ * `pictures: false` leaves slot pictures out (the Home Assistant feed, src/lib/ha, has no picture route).
+ */
+export function tvPrintersAndAlerts(
+  db: Db,
+  now: number,
+  opts: { env?: Record<string, string | undefined>; pictures?: boolean } = {},
+): { printers: TvPrinter[]; alerts: TvAlert[] } {
   const env = opts.env ?? process.env;
   const cards = listPrinterCards(db);
   const health = syncHealth(db, now, env, cards.length > 0);
 
-  const { items, pictures } = slotSpools(db, cards);
+  const { items, pictures } = slotSpools(db, cards, opts.pictures !== false);
   const printers = cards.map((c) => tvPrinter(c, health, now, items, pictures));
 
   const alerts = [...health.alerts];
@@ -508,6 +517,11 @@ export function buildDashboard(db: Db, now: number = Date.now(), opts: { env?: R
   }
   const rank = { error: 0, warning: 1, info: 2 } as const;
   alerts.sort((a, b) => rank[a.kind] - rank[b.kind]);
+  return { printers, alerts };
+}
+
+export function buildDashboard(db: Db, now: number = Date.now(), opts: { env?: Record<string, string | undefined> } = {}): TvDashboard {
+  const { printers, alerts } = tvPrintersAndAlerts(db, now, opts);
 
   const lowStock: TvLowStockItem[] = listLowStock(db, now).map((l) => ({
     productName: l.label,
@@ -546,10 +560,10 @@ export function buildDashboard(db: Db, now: number = Date.now(), opts: { env?: R
 }
 
 /** The spools in the printers' slots and their products' pictures (own over official). */
-function slotSpools(db: Db, cards: PrinterCardView[]): { items: Map<number, SpoolListItem>; pictures: Map<number, PictureRef> } {
+function slotSpools(db: Db, cards: PrinterCardView[], withPictures = true): { items: Map<number, SpoolListItem>; pictures: Map<number, PictureRef> } {
   const spoolIds = [...new Set(cards.flatMap((c) => c.units.flatMap((u) => u.slots.map((s) => s.spool?.id).filter((x): x is number => typeof x === "number"))))];
   const items = new Map(spoolIds.length ? selectSpoolItems(db, inArray(spools.id, spoolIds)).map((s) => [s.id, s]) : []);
-  const pictures = items.size ? productPictures(db, [...items.values()].map((i) => i.productId)) : new Map<number, PictureRef>();
+  const pictures = withPictures && items.size ? productPictures(db, [...items.values()].map((i) => i.productId)) : new Map<number, PictureRef>();
   return { items, pictures };
 }
 

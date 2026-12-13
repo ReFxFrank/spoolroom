@@ -78,6 +78,7 @@ feature needs an RFID tag, a Bambu barcode or a Bambu catalog entry.
 - Works offline: weigh-ins, moves, scans and ticks queue on the phone and sync later with their original times
 - Household members: invite people with a link; they can do everything except admin
 - A Roku TV channel shows printers, AMS slots, maintenance and low stock on the big screen; type your address on the TV once and pair it with a code ([roku/](roku/README.md))
+- Home Assistant sensors for spool levels, low stock, runs-out forecasts, prints and maintenance, with a read-only token you can revoke ([Home Assistant](docs/home-assistant.md))
 
 ## Quick start
 
@@ -129,6 +130,7 @@ is in **[Getting started](docs/getting-started.md)**.
 | [How it works](docs/how-it-works.md) | The rules behind grams, costs, stats, alerts and offline sync |
 | [Development](docs/development.md) | Local setup, tests, project layout, conventions |
 | [TV channel](roku/README.md) · [TV API](docs/tv-api.md) | The Roku channel and the API it uses |
+| [Home Assistant](docs/home-assistant.md) | Read-only sensors for Home Assistant, a copy-paste setup and the API reference |
 
 ## Built with
 

@@ -22,6 +22,16 @@ export async function waitForApp(page: Page): Promise<void> {
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))));
 }
 
+/**
+ * Waits until one element is interactive. waitForApp only covers the shell's scan flow; a section
+ * streamed behind its own <Suspense> (the product page's Picture panel) can hydrate later, and a
+ * file set on its input before that is silently dropped (seen on CI under load).
+ */
+export async function waitForHydrated(locator: Locator): Promise<void> {
+  await expect(locator).toBeAttached({ timeout: 15_000 });
+  await expect.poll(() => isHydrated(locator), { message: "element hydrated", timeout: 15_000 }).toBe(true);
+}
+
 /** Goes to a signed-in page and waits until it is interactive. */
 export async function openApp(page: Page, path: string): Promise<void> {
   await page.goto(path);

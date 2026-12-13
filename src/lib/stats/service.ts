@@ -30,10 +30,10 @@ import { computeTotalCents } from "@/lib/inventory/purchases";
 import { IN_STOCK_STATUSES } from "@/lib/inventory/queries";
 import { filamentType } from "@/lib/inventory/filament-type";
 import { getSettings } from "@/lib/inventory/settings";
-import { splitPurchaseTotal } from "@/lib/prints/cost";
+import { addMoney, moneyList, splitPurchaseTotal, type Money, type MoneySum } from "@/lib/prints/cost";
 import { printsSummary, type PrintsSummary } from "@/lib/prints/service";
 import { monthKey, monthStart, resolveStatsRange, type StatsRange, type StatsRangeKey } from "./range";
-import { walkUsage } from "./usage-walk";
+import { walkUsage, type UseAt } from "./usage-walk";
 
 /** Materials beyond this many (by grams used in the range) fold into "Other". */
 export const MAX_MATERIALS = 6;
@@ -52,6 +52,9 @@ interface SpendEntry {
   at: number;
   cents: number;
   currency: string;
+  /** Where it came from: a purchase, or a priced spool without one. */
+  purchaseId: number | null;
+  spoolId: number | null;
 }
 
 interface SpoolCost {
@@ -96,7 +99,7 @@ function loadMoney(db: DbLike): { spend: SpendEntry[]; costs: SpoolCost[] } {
       byPurchase.set(s.purchaseId, list);
     } else if (s.pricePaidCents !== null) {
       const at = dateOf(s);
-      spend.push({ at, cents: s.pricePaidCents, currency: appCurrency });
+      spend.push({ at, cents: s.pricePaidCents, currency: appCurrency, purchaseId: null, spoolId: s.id });
       costs.push({ at, brandId: s.brandId, brandName: s.brandName, currency: appCurrency, cents: s.pricePaidCents, grams: s.initialNetG });
     }
   }
@@ -107,7 +110,7 @@ function loadMoney(db: DbLike): { spend: SpendEntry[]; costs: SpoolCost[] } {
     const total = computeTotalCents(p, priced.length ? priceSum : null);
     if (total === null) continue;
     const at = dateOf(p);
-    spend.push({ at, cents: total, currency: p.currency });
+    spend.push({ at, cents: total, currency: p.currency, purchaseId: p.id, spoolId: null });
     if (list.length === 0) continue;
     // The same split print history uses for the cost of grams (src/lib/prints/cost.ts).
     const shares = splitPurchaseTotal(total, list);
@@ -145,6 +148,27 @@ export function spendByMonth(db: DbLike, range: StatsRange, money = loadMoney(db
     const list = range.months.map((month) => ({ month, cents: Math.round(months.get(month) ?? 0) }));
     return { currency, months: list, totalCents: list.reduce((sum, m) => sum + m.cents, 0) };
   });
+}
+
+/**
+ * Spend in [start, end) per currency, rounded once, the app currency first ([] when nothing was
+ * spent): Stats' spend rule over any window (the weekly summary). `skipPurchaseIds` leaves purchases
+ * out and `skipSpoolIds` loose priced spools (sample data).
+ */
+export function spendInWindow(
+  db: DbLike,
+  window: { start: Date; end: Date },
+  opts: { skipPurchaseIds?: ReadonlySet<number>; skipSpoolIds?: ReadonlySet<number> } = {},
+): Money[] {
+  const appCurrency = getSettings(db).currency;
+  const sum: MoneySum = new Map();
+  for (const e of loadMoney(db).spend) {
+    if (!inRange(e.at, window)) continue;
+    if (e.purchaseId !== null && opts.skipPurchaseIds?.has(e.purchaseId)) continue;
+    if (e.spoolId !== null && opts.skipSpoolIds?.has(e.spoolId)) continue;
+    addMoney(sum, e.currency, e.cents);
+  }
+  return moneyList(sum, appCurrency).filter((m) => m.cents !== 0);
 }
 
 export interface BrandCost {
@@ -196,6 +220,11 @@ export interface UseEntry {
  * month still lowers the month the grams were first booked in.
  */
 export function usageEntries(db: DbLike): UseEntry[] {
+  return usesAt(db).map((u) => ({ spoolId: u.spoolId, productId: u.productId, month: monthKey(u.at), grams: u.grams }));
+}
+
+/** Every counted use with its exact moment (the same walk as usageEntries; the weekly summary filters by time). */
+export function usesAt(db: DbLike): UseAt[] {
   const events = db
     .select({
       spoolId: usageEvents.spoolId,
@@ -210,7 +239,7 @@ export function usageEntries(db: DbLike): UseEntry[] {
     .orderBy(asc(usageEvents.spoolId), asc(usageEvents.occurredAt), asc(usageEvents.id))
     .all();
   // The shared walk (src/lib/stats/usage-walk.ts), also used by the runs-out forecast.
-  return walkUsage(events).map((u) => ({ spoolId: u.spoolId, productId: u.productId, month: monthKey(u.at), grams: u.grams }));
+  return walkUsage(events);
 }
 
 export interface MaterialUse {

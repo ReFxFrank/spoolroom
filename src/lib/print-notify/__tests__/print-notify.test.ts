@@ -325,8 +325,8 @@ describe("when a print is announced", () => {
   it("routes saved before this feature read as push on, Discord off for prints", () => {
     t.db.insert(appSettings).values({ key: "alert_routes", value: { push: { stock: false, sync: true, spend: true, drying: true }, discord: { stock: true, sync: false, spend: true, drying: true } } }).run();
     expect(getAlertRoutes(t.db)).toEqual({
-      push: { stock: false, sync: true, spend: true, drying: true, print_done: true, print_failed: true },
-      discord: { stock: true, sync: false, spend: true, drying: true, print_done: false, print_failed: false },
+      push: { stock: false, sync: true, spend: true, drying: true, print_done: true, print_failed: true, weekly: true },
+      discord: { stock: true, sync: false, spend: true, drying: true, print_done: false, print_failed: false, weekly: false },
     });
   });
 });

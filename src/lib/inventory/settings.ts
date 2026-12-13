@@ -70,6 +70,7 @@ const VALUE_SCHEMAS: { [K in AppSettingKey]: z.ZodType<AppSettingValues[K]> } = 
   alert_routes: z.object({
     // drying: added 2026-12-13; routes saved before it default to on, so earlier choices are kept.
     // print_done / print_failed: added 2026-12-13 (print-done notifications); missing = push on, Discord off.
+    // weekly: added 2026-12-13 (weekly summary); missing = push on, Discord off.
     push: z.object({
       stock: z.boolean(),
       sync: z.boolean(),
@@ -77,6 +78,7 @@ const VALUE_SCHEMAS: { [K in AppSettingKey]: z.ZodType<AppSettingValues[K]> } = 
       drying: z.boolean().default(true),
       print_done: z.boolean().default(true),
       print_failed: z.boolean().default(true),
+      weekly: z.boolean().default(true),
     }),
     discord: z.object({
       stock: z.boolean(),
@@ -85,6 +87,7 @@ const VALUE_SCHEMAS: { [K in AppSettingKey]: z.ZodType<AppSettingValues[K]> } = 
       drying: z.boolean().default(true),
       print_done: z.boolean().default(false),
       print_failed: z.boolean().default(false),
+      weekly: z.boolean().default(false),
     }),
   }),
   drying_open_days: z.object({
@@ -93,6 +96,7 @@ const VALUE_SCHEMAS: { [K in AppSettingKey]: z.ZodType<AppSettingValues[K]> } = 
       .record(z.string().trim().min(1).max(80), z.number().int().min(DRYING_DAYS_MIN).max(DRYING_DAYS_MAX))
       .refine((r) => Object.keys(r).length <= DRYING_TYPES_MAX),
   }),
+  weekly_summary: z.object({ day: z.number().int().min(0).max(6), hour: z.number().int().min(0).max(23) }),
 };
 
 export const settingsUpdateSchema = z
@@ -128,6 +132,7 @@ export function getSettings(db: DbLike): AppSettingValues {
       discord: { ...DEFAULT_APP_SETTINGS.alert_routes.discord },
     },
     drying_open_days: { defaultDays: DEFAULT_APP_SETTINGS.drying_open_days.defaultDays, byType: {} },
+    weekly_summary: { ...DEFAULT_APP_SETTINGS.weekly_summary },
   };
   for (const row of rows) {
     const key = row.key as AppSettingKey;
@@ -378,6 +383,14 @@ export function setAlertRoutes(db: DbLike, routes: AppSettingValues["alert_route
   if (!parsed.success) throw new InventoryError("invalid", "Those alert switches don't look right. Reload the page.");
   upsert(db, "alert_routes", parsed.data);
   return getAlertRoutes(db);
+}
+
+/** Saves the weekly summary's day and hour (the caller checks requireOwner). */
+export function setWeeklySummarySchedule(db: DbLike, schedule: AppSettingValues["weekly_summary"]): AppSettingValues["weekly_summary"] {
+  const parsed = VALUE_SCHEMAS.weekly_summary.safeParse(schedule);
+  if (!parsed.success) throw new InventoryError("invalid", "Pick a day and an hour.");
+  upsert(db, "weekly_summary", parsed.data);
+  return getSettings(db).weekly_summary;
 }
 
 /** Saves label photo settings (on/off + cap in dollars). Throws InventoryError("invalid") with field errors. */

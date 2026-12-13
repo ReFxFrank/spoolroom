@@ -225,8 +225,8 @@ describe("delivery", () => {
   it("follows the owner's channel switches and skips what isn't set up", async () => {
     lowStaple();
     setAlertRoutes(t.db, {
-      push: { stock: false, sync: true, spend: true, drying: true, print_done: true, print_failed: true },
-      discord: { stock: true, sync: true, spend: true, drying: true, print_done: false, print_failed: false },
+      push: { stock: false, sync: true, spend: true, drying: true, print_done: true, print_failed: true, weekly: true },
+      discord: { stock: true, sync: true, spend: true, drying: true, print_done: false, print_failed: false, weekly: false },
     });
     const sender = vi.fn<PushSender>(async () => undefined);
     await deliverPendingAlerts(t.db, { env: VAPID_ENV, pushSender: sender, fetch: async () => ({ ok: true, status: 204 }), now: () => T0 + 10 });

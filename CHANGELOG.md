@@ -6,6 +6,21 @@ All notable changes to SPOOLROOM are listed here, newest first. The format follo
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+### Added
+
+- Weekly summary: once a week (Sunday 18:00 server time by default; the owner picks the day and
+  hour in Settings › Alerts) one push or Discord post with the week's prints, grams used, filament
+  cost and money spent, what is low or runs out soonest, and maintenance coming up. A quiet week
+  sends nothing. Push on and Discord off by default; each person can turn it off for themselves,
+  and the owner can send a test to their own devices.
+- Home Assistant link: read-only sensors for spool levels, low stock, how long each staple lasts,
+  printers and their AMS slots, maintenance due and the last print. The owner makes a token in
+  Settings › People › Home Assistant (shown once, revocable); Home Assistant's RESTful integration
+  reads `/api/ha/v1/state` with it. Setup, a copy-paste `configuration.yaml` and the v1 contract:
+  [docs/home-assistant.md](docs/home-assistant.md).
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

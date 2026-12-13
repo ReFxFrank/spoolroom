@@ -22,9 +22,9 @@
 import "server-only";
 import { and, asc, eq, gte, isNotNull, isNull } from "drizzle-orm";
 import { printerSyncPrintJobs } from "@/db/schema/printer-sync";
-import { appSettings } from "@/db/schema/inventory";
 import type { DbLike } from "@/lib/inventory/db";
 import { getAlertRoutes } from "@/lib/inventory/settings";
+import { getPushOff, pushOnFor, readSettingValue, setPushFor, writeSettingValue, type PushOff } from "@/lib/alerts/push-choice";
 import { printOutcome } from "@/lib/prints/models";
 import { getPrintDetail } from "@/lib/prints/service";
 import { buildPrintNotice, type PrintNotice } from "./message";
@@ -44,16 +44,8 @@ export const PRINT_PUSH_OFF_KEY = "print_push_off";
 /** Job statuses after which nothing more will be booked automatically. */
 const SETTLED = new Set(["booked", "needs_review", "dismissed"]);
 
-function readSetting(db: DbLike, key: string): unknown {
-  return db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, key)).get()?.value;
-}
-
-function writeSetting(db: DbLike, key: string, value: unknown): void {
-  db.insert(appSettings)
-    .values({ key, value })
-    .onConflictDoUpdate({ target: appSettings.key, set: { value, updatedAt: new Date() } })
-    .run();
-}
+const readSetting = readSettingValue;
+const writeSetting = writeSettingValue;
 
 /** The first-run moment, set now when missing (returns null on that first run: nothing is announced). */
 function sinceOrStart(db: DbLike, now: number): number | null {
@@ -138,30 +130,19 @@ export function collectPrintNotices(db: DbLike, now: number = Date.now()): Print
 // Each person's own choice (push devices are per person)
 // ---------------------------------------------------------------------------
 
-export interface PrintPushOff {
-  owner: boolean;
-  members: number[];
-}
+export type PrintPushOff = PushOff;
 
 /** Who turned print pushes off for themselves. Anything malformed reads as "nobody". */
 export function getPrintPushOff(db: DbLike): PrintPushOff {
-  const v = readSetting(db, PRINT_PUSH_OFF_KEY) as Partial<PrintPushOff> | null | undefined;
-  const members = Array.isArray(v?.members) ? v.members.filter((n): n is number => Number.isInteger(n) && n > 0) : [];
-  return { owner: v?.owner === true, members: [...new Set(members)] };
+  return getPushOff(db, PRINT_PUSH_OFF_KEY);
 }
 
 /** True when this person (member id, null = the owner) gets print pushes on their devices. */
 export function printPushOnFor(db: DbLike, memberId: number | null): boolean {
-  const off = getPrintPushOff(db);
-  return memberId === null ? !off.owner : !off.members.includes(memberId);
+  return pushOnFor(db, PRINT_PUSH_OFF_KEY, memberId);
 }
 
 /** One person's own switch (the caller passes actorMemberId of the signed-in person). */
 export function setPrintPushFor(db: DbLike, memberId: number | null, on: boolean): void {
-  db.transaction((tx) => {
-    const off = getPrintPushOff(tx);
-    if (memberId === null) off.owner = !on;
-    else off.members = on ? off.members.filter((id) => id !== memberId) : [...new Set([...off.members, memberId])];
-    writeSetting(tx, PRINT_PUSH_OFF_KEY, off);
-  });
+  setPushFor(db, PRINT_PUSH_OFF_KEY, memberId, on);
 }

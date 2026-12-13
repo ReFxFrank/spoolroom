@@ -1,4 +1,4 @@
-import { Barcode, Download, ExternalLink, FileSpreadsheet, ShieldAlert } from "lucide-react";
+import { Barcode, ChevronRight, Download, ExternalLink, FileSpreadsheet, House, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -22,12 +22,15 @@ import { getLabelSettings, getOwnerDisplayName, getSettings, getTranslateEnabled
 import { getDiscordStatus, listPushDevices } from "@/lib/alerts/service";
 import { vapidStatus } from "@/lib/alerts/push";
 import { printPushOnFor } from "@/lib/print-notify/service";
+import { nextSlot, scheduleText } from "@/lib/weekly-summary/schedule";
+import { weeklyPushOnFor } from "@/lib/weekly-summary/service";
 import { isLabelPhotoConfigured } from "@/lib/label-photo/client";
 import { labelPhotoStatus } from "@/lib/label-photo/service";
 import { translationStatus } from "@/lib/translate/service";
 import { getPrinterSyncStatus } from "@/lib/printer-sync/status";
 import { syncClock } from "@/lib/printer-sync/view";
 import { countPendingPairings, listTvs } from "@/lib/tv/pairing";
+import { listHaTokens } from "@/lib/ha/tokens";
 import { barcodeCountsBySource } from "@/lib/scan/barcodes";
 import { CatalogRefreshForm } from "./catalog-refresh-form";
 import { GeneralForm } from "./general-form";
@@ -90,6 +93,7 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
   const now = syncClock();
   // A recovery (a link made on the server, /recover/<token>) is never silent: the owner sees when,
   // for RECOVERY_NOTICE_MS afterwards.
+  const haTokenCount = isOwner ? listHaTokens(db).length : 0;
   const recovered = isOwner ? lastOwnerRecovery(db, { since: new Date(now - RECOVERY_NOTICE_MS) }) : null;
   const printerSync = getPrinterSyncStatus(db, { now });
   const labelPhotos = labelPhotoStatus(db, isLabelPhotoConfigured());
@@ -119,6 +123,19 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
           <div className="mt-6">
             <TvSettings tvs={listTvs(db, now)} pendingCodes={countPendingPairings(db, now)} />
           </div>
+          <div className="mt-6 flex flex-col gap-2" data-testid="settings-ha">
+            <h3 className="label flex items-center gap-1.5">
+              <House className="size-4" aria-hidden="true" />
+              Home Assistant
+            </h3>
+            <p className="muted text-xs leading-relaxed">
+              Read-only sensors for spool levels, low stock, prints and maintenance, with a token you can revoke.
+            </p>
+            <Link href="/settings/home-assistant" className={`${buttonVariants({ variant: "secondary", size: "sm" })} self-start`}>
+              {haTokenCount === 0 ? "Set up Home Assistant" : `Home Assistant tokens (${haTokenCount})`}
+              <ChevronRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
         </Section>
       ) : (
         <Section id="settings-account" title="Your account">
@@ -134,6 +151,9 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
           </p>
           <p className="mt-2 text-sm text-fg-2" data-testid="member-tvs">
             TVs: {askOwner("pair a TV")}
+          </p>
+          <p className="mt-2 text-sm text-fg-2" data-testid="member-ha">
+            Home Assistant: {askOwner("make a Home Assistant token")}
           </p>
         </Section>
       )}
@@ -153,12 +173,18 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
       <Section
         id="settings-alerts"
         title="Alerts"
-        description="When a staple runs out of sealed spools, a spare part runs low or printer sync has a problem, SPOOLROOM adds a badge on Shopping and can notify your phones and a Discord channel. It can also tell you when a print finishes or fails."
+        description="When a staple runs out of sealed spools, a spare part runs low or printer sync has a problem, SPOOLROOM adds a badge on Shopping and can notify your phones and a Discord channel. It can also tell you when a print finishes or fails, and send a short summary once a week."
       >
         <AlertSettings
           push={{ configured: vapid.ok, publicKey: vapid.ok ? vapid.config.publicKey : null, message: vapid.ok ? null : vapid.message }}
           devices={listPushDevices(db, memberId)}
           printPushOn={printPushOnFor(db, memberId)}
+          weeklyPushOn={weeklyPushOnFor(db, memberId)}
+          weekly={{
+            ...settings.weekly_summary,
+            text: scheduleText(settings.weekly_summary),
+            next: nextSlot(settings.weekly_summary, now).toLocaleString("en-US", { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
+          }}
           isOwner={isOwner}
           askOwner={askOwner("change Discord alerts and the alert switches")}
           discord={{ masked: discord.masked, lastTestAt: discord.lastTestAt, lastResult: discord.lastResult }}

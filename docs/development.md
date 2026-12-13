@@ -113,6 +113,7 @@ signing in.
 | `src/lib/pictures/` | Item pictures and the guarded fetcher |
 | `src/lib/offline/` | The offline write queue (browser and server halves) |
 | `src/lib/tv/` | TV pairing and the dashboard API |
+| `src/lib/ha/` | Home Assistant tokens and the read-only state feed (`docs/home-assistant.md`) |
 | `src/components/` | UI: the shell, primitives, swatches, scanner, sheets |
 | `src/app/sw.ts` | The service worker (offline pages, push notifications) |
 | `ops/` | Dockerfile helpers, Caddy, the dedicated-server deploy tooling |

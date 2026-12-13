@@ -121,6 +121,7 @@ test.describe("accessibility (axe, WCAG 2.2 AA)", () => {
     "/settings",
     "/settings/barcodes",
     "/settings/printers",
+    "/settings/home-assistant",
   ];
 
   for (const route of STATIC_ROUTES) {
@@ -155,6 +156,31 @@ test.describe("accessibility (axe, WCAG 2.2 AA)", () => {
       if (Object.keys(r).length) found[route] = r;
     }
     expect(found).toEqual({});
+  });
+
+  test("signed in: Settings › Home Assistant with a token just made (shown once) and the token list", async ({ page }) => {
+    await page.goto("/settings/home-assistant");
+    await waitForApp(page);
+    const section = page.getByTestId("ha-settings");
+    await section.getByLabel("Token name").fill("Axe check");
+    await section.getByRole("button", { name: "Make token" }).click();
+    await expect(section.getByTestId("ha-fresh-token")).toBeVisible();
+    // No reload in between: the token is shown only until the page is left.
+    const found: Record<string, Finding[]> = {};
+    for (const size of SIZES) {
+      await page.setViewportSize(size.viewport);
+      for (const scheme of SCHEMES) {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+        const r = await audit(page, `/settings/home-assistant (token shown) ${size.name} ${scheme}`);
+        if (r.length) found[`${size.name} ${scheme}`] = r;
+      }
+    }
+    expect(found).toEqual({});
+    // Leave no token behind.
+    const row = section.getByTestId("ha-token-row").filter({ hasText: "Axe check" });
+    await row.getByRole("button", { name: /^Revoke/ }).click();
+    await row.getByRole("button", { name: /Tap again to revoke/ }).click();
+    await expect(row).toHaveCount(0);
   });
 
   test("a sheet: focus moves in, Escape closes it and focus returns to its button", async ({ page }) => {

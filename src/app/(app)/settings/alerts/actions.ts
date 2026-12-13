@@ -4,8 +4,8 @@
  * Settings › Alerts (Phase 6).
  * - Push devices: every person (owner or member) subscribes, tests and removes their OWN devices
  *   (requireSession; rows are keyed by actorMemberId, so nobody can touch someone else's), and turns
- *   print-done pushes on or off for themselves.
- * - Discord webhook and the per-channel switches: owner only (requireOwner, listed in
+ *   print-done pushes and the weekly summary on or off for themselves.
+ * - Discord webhook, the per-channel switches, the weekly summary's day and hour and its test: owner only (requireOwner, listed in
  *   EXPECTED_OWNER_ONLY). The webhook URL is never sent back to the browser or logged.
  */
 import { headers } from "next/headers";
@@ -30,6 +30,9 @@ import { requireOwner, requireSession } from "@/lib/auth/session";
 import { isInventoryError, logUnexpectedError } from "@/lib/inventory/errors";
 import { setAlertRoutes } from "@/lib/inventory/settings";
 import { setPrintPushFor } from "@/lib/print-notify/service";
+import { deliverWeeklySummary } from "@/lib/alerts/deliver";
+import { saveWeeklySchedule, setWeeklyPushFor, weeklySummaryNow } from "@/lib/weekly-summary/service";
+import { scheduleText } from "@/lib/weekly-summary/schedule";
 
 function failure(e: unknown, scope = "alerts"): ActionState {
   if (isInventoryError(e)) return actionFail(e.message, e.fieldErrors);
@@ -74,6 +77,19 @@ export async function setMyPrintPushAction(input: { on?: unknown }): Promise<Act
     setPrintPushFor(getDb(), actorMemberId(session.actor), input.on);
     refresh();
     return actionOk(input.on ? "You'll get a push when a print finishes or fails." : "No more print pushes on your devices.");
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+/** The caller's own choice: the weekly summary on their devices or not (the owner's switches still apply). */
+export async function setMyWeeklyPushAction(input: { on?: unknown }): Promise<ActionState> {
+  const session = await requireSession();
+  if (typeof input?.on !== "boolean") return actionFail("That switch didn't look right. Reload the page.");
+  try {
+    setWeeklyPushFor(getDb(), actorMemberId(session.actor), input.on);
+    refresh();
+    return actionOk(input.on ? "You'll get the weekly summary." : "No more weekly summaries on your devices.");
   } catch (e) {
     return failure(e);
   }
@@ -158,6 +174,56 @@ export async function setAlertRoutesAction(input: { routes: AlertRoutes }): Prom
     setAlertRoutes(getDb(), routes);
     refresh();
     return actionOk("Alert channels saved.");
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Weekly summary (owner)
+// ---------------------------------------------------------------------------
+
+export async function saveWeeklyScheduleAction(input: { day?: unknown; hour?: unknown }): Promise<ActionState> {
+  await requireOwner();
+  try {
+    const saved = saveWeeklySchedule(getDb(), { day: input?.day, hour: input?.hour });
+    refresh();
+    return actionOk(`The weekly summary goes out ${scheduleText(saved)}.`);
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+/** One test a minute is plenty (each one is a push to the owner's devices). */
+const TEST_SUMMARY_GAP_MS = 60_000;
+const testClock = globalThis as unknown as { __spoolroomWeeklyTestAt?: number };
+
+export type WeeklyTestState = ActionState & { preview?: { title: string; body: string } };
+
+/**
+ * "Send a test summary now": this week's summary to the owner's own devices only (never Discord,
+ * never members), whatever the switches say; the page also shows the text. Once a minute.
+ */
+export async function sendTestWeeklySummaryAction(): Promise<WeeklyTestState> {
+  await requireOwner();
+  const now = Date.now();
+  const last = testClock.__spoolroomWeeklyTestAt ?? 0;
+  if (now - last < TEST_SUMMARY_GAP_MS) return actionFail("A test went out less than a minute ago. Try again in a minute.");
+  testClock.__spoolroomWeeklyTestAt = now;
+  try {
+    const db = getDb();
+    const notice = weeklySummaryNow(db, now);
+    const preview = { title: notice.title, body: notice.body };
+    const out = await deliverWeeklySummary(db, notice, {}, { ownerTest: true });
+    refresh();
+    if (out.push.startsWith("sent")) return { ...actionOk(`Test summary sent to ${out.push.slice(6, -1)}.`), preview };
+    const why =
+      out.push === "push not configured"
+        ? "Push isn't set up on the server, so here is the text only."
+        : out.push === "no devices"
+          ? "Turn on notifications on one of your devices to get it there. Here is the text."
+          : `The push didn't go through (${out.push}). Here is the text.`;
+    return { ok: true, message: why, preview };
   } catch (e) {
     return failure(e);
   }

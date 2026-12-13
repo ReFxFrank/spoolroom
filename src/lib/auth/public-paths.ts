@@ -13,8 +13,10 @@
  * "/api/tv" is the Roku TV API (docs/tv-api.md): the TV has no session cookie, so those handlers
  * authenticate the TV's own bearer token (or poll token) themselves and never read cookies
  * (`/api/tv/hello` needs neither: it only answers "this is SPOOLROOM" for a typed-in address).
+ * "/api/ha" is the Home Assistant feed (docs/home-assistant.md): the same rules, with its own
+ * read-only bearer token made in Settings › Home Assistant.
  */
-const PUBLIC_PREFIXES = ["/login", "/setup", "/join", "/recover", "/api/auth", "/api/tv", "/serwist", "/icons", "/wasm", "/_next", "/offline"] as const;
+const PUBLIC_PREFIXES = ["/login", "/setup", "/join", "/recover", "/api/auth", "/api/tv", "/api/ha", "/serwist", "/icons", "/wasm", "/_next", "/offline"] as const;
 
 const PUBLIC_EXACT = new Set([
   "/api/health",
