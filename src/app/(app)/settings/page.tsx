@@ -21,6 +21,7 @@ import { bannerViewer } from "@/components/printer-sync/printer-sync-logic";
 import { getLabelSettings, getOwnerDisplayName, getSettings, getTranslateEnabled } from "@/lib/inventory/settings";
 import { getDiscordStatus, listPushDevices } from "@/lib/alerts/service";
 import { vapidStatus } from "@/lib/alerts/push";
+import { printPushOnFor } from "@/lib/print-notify/service";
 import { isLabelPhotoConfigured } from "@/lib/label-photo/client";
 import { labelPhotoStatus } from "@/lib/label-photo/service";
 import { translationStatus } from "@/lib/translate/service";
@@ -152,11 +153,12 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
       <Section
         id="settings-alerts"
         title="Alerts"
-        description="When a staple runs out of sealed spools, a spare part runs low or printer sync has a problem, SPOOLROOM adds a badge on Shopping and can notify your phones and a Discord channel."
+        description="When a staple runs out of sealed spools, a spare part runs low or printer sync has a problem, SPOOLROOM adds a badge on Shopping and can notify your phones and a Discord channel. It can also tell you when a print finishes or fails."
       >
         <AlertSettings
           push={{ configured: vapid.ok, publicKey: vapid.ok ? vapid.config.publicKey : null, message: vapid.ok ? null : vapid.message }}
           devices={listPushDevices(db, memberId)}
+          printPushOn={printPushOnFor(db, memberId)}
           isOwner={isOwner}
           askOwner={askOwner("change Discord alerts and the alert switches")}
           discord={{ masked: discord.masked, lastTestAt: discord.lastTestAt, lastResult: discord.lastResult }}

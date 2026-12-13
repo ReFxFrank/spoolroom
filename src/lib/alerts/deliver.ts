@@ -9,6 +9,9 @@
  * - An alert that cleared or was dismissed before its turn, or is older than a day, is skipped.
  * - Which groups go where: the owner's switches (app setting alert_routes). Push needs the VAPID env
  *   keys and at least one device; Discord a saved webhook URL.
+ * - The same queue also sends print-done notifications (src/lib/print-notify): not alerts (no row, no
+ *   badge, nothing to clear). Each is already claimed on its print job before it is queued, so it is
+ *   sent at most once; the outcome is only on the devices (sendPush) and in the log.
  */
 import "server-only";
 import { eq } from "drizzle-orm";
@@ -19,6 +22,8 @@ import { getAlertRoutes } from "@/lib/inventory/settings";
 import { discordMessage, postToDiscord, type FetchLike } from "./discord";
 import { ALERT_KIND_GROUP } from "./logic";
 import { sendPush, vapidStatus, type PushSender } from "./push";
+import type { PrintNotice } from "@/lib/print-notify/message";
+import { getPrintPushOff } from "@/lib/print-notify/service";
 import { getDiscordWebhookUrl, listAllPushSubscriptions, pendingDeliveries } from "./service";
 
 /** Alerts older than this when their turn comes are not sent any more. */
@@ -115,15 +120,92 @@ async function deliverOne(db: DbLike, a: Alert, deps: DeliveryDeps, env: Record<
 }
 
 // ---------------------------------------------------------------------------
+// Print-done notifications
+// ---------------------------------------------------------------------------
+
+export interface PrintNoticeOutcome {
+  push: string;
+  discord: string;
+}
+
+/**
+ * Sends one print-done notification: push to every device of the people who haven't turned print
+ * pushes off for themselves, Discord when the owner switched it on. One attempt each. Never throws.
+ */
+export async function deliverPrintNotice(db: DbLike, notice: PrintNotice, deps: DeliveryDeps = {}): Promise<PrintNoticeOutcome> {
+  const now = deps.now ?? Date.now;
+  const env = deps.env ?? process.env;
+  const group = notice.outcome === "finished" ? "print_done" : "print_failed";
+  const out: PrintNoticeOutcome = { push: "skipped", discord: "skipped" };
+  try {
+    const routes = getAlertRoutes(db);
+    if (routes.push[group]) {
+      const vapid = vapidStatus(env);
+      if (!vapid.ok) out.push = "push not configured";
+      else {
+        const off = getPrintPushOff(db);
+        const subs = listAllPushSubscriptions(db).filter((s) => (s.memberId === null ? !off.owner : !off.members.includes(s.memberId)));
+        if (subs.length === 0) out.push = "no devices";
+        else {
+          const r = await sendPush(
+            db,
+            subs,
+            { title: notice.title, body: notice.body, url: notice.href, tag: notice.tag },
+            { sender: deps.pushSender, vapid: vapid.config, now, urgency: notice.outcome === "failed" ? "high" : "normal" },
+          );
+          out.push = r.sent > 0 ? `sent (${r.detail})` : r.failed > 0 ? `failed (${r.detail})` : "no devices";
+        }
+      }
+    }
+    if (routes.discord[group]) {
+      const url = getDiscordWebhookUrl(db);
+      if (!url) out.discord = "Discord not set up";
+      else {
+        const r = await postToDiscord(url, discordMessage(notice, env.APP_URL ?? null), deps.fetch);
+        out.discord = r.ok ? "sent" : `failed (${r.error})`;
+      }
+    }
+  } catch (e) {
+    console.error(`[alerts] print notification error: ${describeUnexpectedError(e)}`);
+  }
+  if (out.push.startsWith("failed") || out.discord.startsWith("failed")) {
+    // The webhook URL is never part of these texts (postToDiscord keeps it out of its errors).
+    console.warn(`[alerts] print notification for print ${notice.jobId}: push ${out.push}, Discord ${out.discord}`);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // In-process queue
 // ---------------------------------------------------------------------------
 
 const globalForQueue = globalThis as unknown as {
-  __spoolroomAlertDelivery?: { running: Promise<void> | null; again: boolean; deps: DeliveryDeps | null; getDb: (() => DbLike) | null };
+  __spoolroomAlertDelivery?: {
+    running: Promise<void> | null;
+    again: boolean;
+    deps: DeliveryDeps | null;
+    getDb: (() => DbLike) | null;
+    /** Print-done notifications waiting for their turn (already claimed on their print jobs). */
+    notices: PrintNotice[];
+  };
 };
 
+/** Notices waiting at most (a burst beyond it is dropped: each was claimed, so none repeats). */
+const MAX_QUEUED_NOTICES = 50;
+
 function queue() {
-  return (globalForQueue.__spoolroomAlertDelivery ??= { running: null, again: false, deps: null, getDb: null });
+  const q = (globalForQueue.__spoolroomAlertDelivery ??= { running: null, again: false, deps: null, getDb: null, notices: [] });
+  q.notices ??= []; // a queue made by an older module instance (dev hot reload)
+  return q;
+}
+
+/** Queues print-done notifications and a delivery run; returns at once (never throws). */
+export function queuePrintNotices(notices: readonly PrintNotice[]): void {
+  if (notices.length === 0) return;
+  const q = queue();
+  q.notices.push(...notices);
+  if (q.notices.length > MAX_QUEUED_NOTICES) q.notices.splice(0, q.notices.length - MAX_QUEUED_NOTICES);
+  scheduleAlertDelivery();
 }
 
 /** Tests / the runner: which database and dependencies the queue uses (default: getDb(), real senders). */
@@ -147,7 +229,8 @@ export function scheduleAlertDelivery(): void {
         await new Promise((r) => setTimeout(r, 0));
         const db = q.getDb ? q.getDb() : (await import("@/db/client")).getDb();
         await deliverPendingAlerts(db, q.deps ?? {});
-      } while (q.again);
+        for (let notice = q.notices.shift(); notice; notice = q.notices.shift()) await deliverPrintNotice(db, notice, q.deps ?? {});
+      } while (q.again || q.notices.length > 0);
     } catch (e) {
       console.error(`[alerts] delivery run failed: ${describeUnexpectedError(e)}`);
     } finally {

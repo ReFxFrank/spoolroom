@@ -18,6 +18,7 @@ import {
   savePushSubscriptionAction,
   sendTestPushAction,
   setAlertRoutesAction,
+  setMyPrintPushAction,
   testDiscordWebhookAction,
 } from "./actions";
 
@@ -33,6 +34,8 @@ export interface PushDeviceItem {
 type Props = {
   push: { configured: boolean; publicKey: string | null; message: string | null };
   devices: readonly PushDeviceItem[];
+  /** The signed-in person's own choice: print-done pushes on their devices. */
+  printPushOn: boolean;
   isOwner: boolean;
   askOwner: string;
   discord: { masked: string | null; lastTestAt: number | null; lastResult: string | null };
@@ -68,7 +71,7 @@ const noop = () => () => {};
 export function AlertSettings(props: Props) {
   return (
     <div className="flex flex-col gap-6">
-      <PushPanel push={props.push} devices={props.devices} />
+      <PushPanel push={props.push} devices={props.devices} printPushOn={props.printPushOn} />
       <DiscordPanel isOwner={props.isOwner} askOwner={props.askOwner} discord={props.discord} />
       <RoutesPanel isOwner={props.isOwner} askOwner={props.askOwner} routes={props.routes} />
     </div>
@@ -79,7 +82,7 @@ export function AlertSettings(props: Props) {
 // Push (each person's own devices)
 // ---------------------------------------------------------------------------
 
-function PushPanel({ push, devices }: Pick<Props, "push" | "devices">) {
+function PushPanel({ push, devices, printPushOn }: Pick<Props, "push" | "devices" | "printPushOn">) {
   const { toast } = useToast();
   const support = useSyncExternalStore<PushSupport>(noop, detectSupport, () => "unknown");
   const [endpoint, setEndpoint] = useState<string | null>(null);
@@ -210,7 +213,41 @@ function PushPanel({ push, devices }: Pick<Props, "push" | "devices">) {
           ))}
         </ul>
       ) : null}
+      {push.configured ? <PrintPushChoice on={printPushOn} /> : null}
     </section>
+  );
+}
+
+/** Each person's own switch for print-done pushes (saved at once; the owner's switches below still apply). */
+function PrintPushChoice({ on }: { on: boolean }) {
+  const { toast } = useToast();
+  const [value, setValue] = useState(on);
+  const [pending, startTransition] = useTransition();
+  return (
+    <div className="mt-4" data-testid="print-push-choice">
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg">
+        <input
+          type="checkbox"
+          className="size-5 shrink-0 accent-[var(--hotend)]"
+          checked={value}
+          disabled={pending}
+          data-testid="print-push-on"
+          onChange={(e) => {
+            const next = e.target.checked;
+            setValue(next);
+            startTransition(async () => {
+              const r = await setMyPrintPushAction({ on: next });
+              if (!r.ok) setValue(!next);
+              toast(r.message ?? (r.ok ? "Saved" : "Couldn't save"), { tone: r.ok ? "success" : "error" });
+            });
+          }}
+        />
+        Tell me when a print finishes or fails
+      </label>
+      <p className="muted text-xs leading-relaxed">
+        For your devices only: which printer, how long it took, the grams per spool and the filament cost. Tapping it opens the print.
+      </p>
+    </div>
   );
 }
 
@@ -294,7 +331,10 @@ function RoutesPanel({ isOwner, askOwner, routes }: Pick<Props, "isOwner" | "ask
       <h3 id="alerts-routes" className="section-title">
         What goes where
       </h3>
-      <p className="muted mt-1 text-sm">The badge on Shopping always shows every alert. Push and Discord follow these switches.</p>
+      <p className="muted mt-1 text-sm">
+        The badge on Shopping always shows every alert. Push and Discord follow these switches. Finished and failed prints are
+        notifications only: no badge, nothing on the alerts list.
+      </p>
       {/* Scrolls sideways on its own when large text makes it wider than the phone. */}
       <div className="mt-3 overflow-x-auto">
       <table className="w-full text-sm">

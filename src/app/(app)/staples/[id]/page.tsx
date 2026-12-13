@@ -15,6 +15,7 @@ import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
 import { formatDate } from "@/lib/format";
 import { getStapleGroupItem } from "@/lib/inventory/staple-groups";
+import { forecastBasisText } from "@/lib/forecast/logic";
 import { stapleRuleText } from "@/lib/shopping/logic";
 
 export const metadata: Metadata = { title: "Any-brand staple" };
@@ -62,7 +63,15 @@ async function StapleGroupView({
             {g.low ? <span className="font-medium text-fg">Low now: </span> : "Now: "}
             {groupStockText(g)}
           </p>
-          <StapleGroupForm mode={{ kind: "edit", groupId: g.groupId, removeNext: "home" }} minSealed={g.minSealed} minGrams={g.minGrams} />
+          <p className="muted -mt-2 mb-3 text-sm tabular" data-testid="group-forecast">
+            {forecastBasisText(g.forecast.rate, { acrossBrands: true })}
+          </p>
+          <StapleGroupForm
+            mode={{ kind: "edit", groupId: g.groupId, removeNext: "home" }}
+            minSealed={g.minSealed}
+            minGrams={g.minGrams}
+            minDays={g.minDays ?? null}
+          />
         </Card>
 
         <Card aria-labelledby="group-products">

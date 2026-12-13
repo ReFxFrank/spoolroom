@@ -19,6 +19,7 @@ import { filamentType, filamentTypeKey } from "./filament-type";
 import { colorFamilyOf, type ColorFamily } from "./color-family";
 import { definedOnly, parseInput, type DbLike } from "./db";
 import { InventoryError } from "./errors";
+import { MAX_STAPLE_RULE_DAYS, STAPLE_DAYS_MESSAGE } from "@/lib/shopping/logic";
 import {
   buildProductSearchText,
   foldText,
@@ -373,8 +374,9 @@ export const MAX_STAPLE_GRAMS = 100_000;
 
 /**
  * Marks a product as a staple (creates or updates its reorder rule) or not (removes the rule).
- * A staple has a sealed-count limit (`minSealed`, 0 = off), a grams limit (`minGrams`, null = off),
- * or both. Omitted options keep the stored value (a new rule: keep 1 sealed, no grams limit). Grams
+ * A staple has a sealed-count limit (`minSealed`, 0 = off), a grams limit (`minGrams`, null = off)
+ * and/or a days-left limit (`minDays`, null = off, 1 to 365: fewer days left at the recent pace,
+ * src/lib/forecast). Omitted options keep the stored value (a new rule: keep 1 sealed, no grams limit). Grams
  * are rounded to 0.1 g. A rule with both off is never low (allowed here as before 0010; the rule
  * editor refuses it, see setStapleAction).
  */
@@ -382,7 +384,7 @@ export function setStaple(
   db: DbLike,
   productId: number,
   staple: boolean,
-  opts: { minSealed?: number; minGrams?: number | null } = {},
+  opts: { minSealed?: number; minGrams?: number | null; minDays?: number | null } = {},
 ): ReorderRule | null {
   requireProduct(db, productId);
   if (!staple) {
@@ -400,19 +402,24 @@ export function setStaple(
     }
     minGrams = Math.round(minGrams * 10) / 10;
   }
+  const { minDays } = opts;
+  if (minDays !== undefined && minDays !== null && (!Number.isInteger(minDays) || minDays < 1 || minDays > MAX_STAPLE_RULE_DAYS)) {
+    throw new InventoryError("invalid", STAPLE_DAYS_MESSAGE, "minDays");
+  }
   const existing = db
-    .select({ minSealed: reorderRules.minSealed, minGrams: reorderRules.minGrams })
+    .select({ minSealed: reorderRules.minSealed, minGrams: reorderRules.minGrams, minDays: reorderRules.minDays })
     .from(reorderRules)
     .where(eq(reorderRules.productId, productId))
     .get();
   const nextSealed = minSealed ?? existing?.minSealed ?? 1;
   const nextGrams = minGrams === undefined ? (existing?.minGrams ?? null) : minGrams;
+  const nextDays = minDays === undefined ? (existing?.minDays ?? null) : minDays;
   return db
     .insert(reorderRules)
-    .values({ productId, staple: true, minSealed: nextSealed, minGrams: nextGrams })
+    .values({ productId, staple: true, minSealed: nextSealed, minGrams: nextGrams, minDays: nextDays })
     .onConflictDoUpdate({
       target: reorderRules.productId,
-      set: { staple: true, minSealed: nextSealed, minGrams: nextGrams, updatedAt: new Date() },
+      set: { staple: true, minSealed: nextSealed, minGrams: nextGrams, minDays: nextDays, updatedAt: new Date() },
     })
     .returning()
     .get();

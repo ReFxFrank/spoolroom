@@ -119,6 +119,11 @@ export function addSpools(productId: number, quantity = 1, status: "sealed" | "o
   return one({ op: "spools", productId, quantity, status }).spools;
 }
 
+/** Runs-out forecast: an open spool bought `startDaysAgo` and set to each [days ago, grams left]. */
+export function addUsageHistory(productId: number, startDaysAgo: number, readings: [number, number][]): SeedSpool {
+  return one({ op: "usageHistory", productId, startDaysAgo, readings }).spool;
+}
+
 export function ensureSpool(code: string, productId: number): SeedSpool {
   return one({ op: "ensureSpool", code, productId }).spool;
 }

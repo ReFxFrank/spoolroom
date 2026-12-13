@@ -69,8 +69,23 @@ const VALUE_SCHEMAS: { [K in AppSettingKey]: z.ZodType<AppSettingValues[K]> } = 
   owner_display_name: z.string().trim().min(1).max(OWNER_NAME_MAX_LENGTH),
   alert_routes: z.object({
     // drying: added 2026-12-13; routes saved before it default to on, so earlier choices are kept.
-    push: z.object({ stock: z.boolean(), sync: z.boolean(), spend: z.boolean(), drying: z.boolean().default(true) }),
-    discord: z.object({ stock: z.boolean(), sync: z.boolean(), spend: z.boolean(), drying: z.boolean().default(true) }),
+    // print_done / print_failed: added 2026-12-13 (print-done notifications); missing = push on, Discord off.
+    push: z.object({
+      stock: z.boolean(),
+      sync: z.boolean(),
+      spend: z.boolean(),
+      drying: z.boolean().default(true),
+      print_done: z.boolean().default(true),
+      print_failed: z.boolean().default(true),
+    }),
+    discord: z.object({
+      stock: z.boolean(),
+      sync: z.boolean(),
+      spend: z.boolean(),
+      drying: z.boolean().default(true),
+      print_done: z.boolean().default(false),
+      print_failed: z.boolean().default(false),
+    }),
   }),
   drying_open_days: z.object({
     defaultDays: z.number().int().min(DRYING_DAYS_MIN).max(DRYING_DAYS_MAX),

@@ -24,6 +24,7 @@ import { SpoolCardBody } from "@/components/spool-card";
 import { productPictures } from "@/lib/pictures/service";
 import type { PictureRef } from "@/lib/pictures/types";
 import { formatGrams, formatKg, formatMoney } from "@/lib/format";
+import { capitalize, daysLeftText, ruleDaysText } from "@/lib/forecast/logic";
 import { getOwnerDisplayName, getSettings } from "@/lib/inventory/settings";
 import { homeSummary, type HomeSummary, type StapleItem } from "@/lib/inventory/summary";
 import type { StapleGroupItem } from "@/lib/inventory/staple-groups";
@@ -460,11 +461,25 @@ function StaplesCard({ summary }: { summary: HomeSummary }) {
   );
 }
 
-function StapleLimits({ minSealed, minGrams }: { minSealed: number; minGrams: number | null }) {
-  const limits = [minSealed > 0 ? `keep ${minSealed}` : null, minGrams !== null ? `under ${formatGrams(minGrams)}` : null]
+function StapleLimits({ minSealed, minGrams, minDays }: { minSealed: number; minGrams: number | null; minDays?: number | null }) {
+  const limits = [
+    minSealed > 0 ? `keep ${minSealed}` : null,
+    minGrams !== null ? `under ${formatGrams(minGrams)}` : null,
+    minDays != null && minDays > 0 ? `under ${ruleDaysText(minDays)}` : null,
+  ]
     .filter(Boolean)
     .join(" · ");
   return limits ? <span className="text-xs text-fg-muted">Rule: {limits}</span> : null;
+}
+
+/** "About 3 weeks left" at the recent pace; nothing when there is not enough history yet (never a guess). */
+function StapleForecast({ item: p }: { item: StapleItem | StapleGroupItem }) {
+  if (p.forecast.daysLeft === null) return null;
+  return (
+    <span className={p.daysLow ? "text-xs font-medium text-warning tabular" : "text-xs text-fg-2 tabular"} data-testid="staple-forecast">
+      {capitalize(daysLeftText(p.forecast.daysLeft))}
+    </span>
+  );
 }
 
 function StapleStockFigures({ item: p }: { item: StapleItem | StapleGroupItem }) {
@@ -493,7 +508,8 @@ function StapleGroupRow({ item: g }: { item: StapleGroupItem }) {
             {g.typeLabel} {g.colorLabel} <span className="font-normal text-fg-muted">· any brand</span>
           </span>
           <Swatch name={g.suggested?.colorName ?? g.colorLabel} hex={g.suggested?.swatchHex ?? null} size="sm" layout="inline" />
-          <StapleLimits minSealed={g.minSealed} minGrams={g.minGrams} />
+          <StapleLimits minSealed={g.minSealed} minGrams={g.minGrams} minDays={g.minDays} />
+          <StapleForecast item={g} />
         </span>
         <StapleStockFigures item={g} />
       </Link>
@@ -503,7 +519,7 @@ function StapleGroupRow({ item: g }: { item: StapleGroupItem }) {
 
 function StapleRow({ item: p }: { item: StapleItem }) {
   return (
-    <li>
+    <li data-testid={`home-staple-${p.productId}`}>
       <Link
         href={`/catalog/${p.productId}`}
         className="-mx-2 flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-2.5 transition-colors duration-150 ease-out hover:bg-hover"
@@ -513,7 +529,8 @@ function StapleRow({ item: p }: { item: StapleItem }) {
             {p.brandName} {p.line?.trim() || p.material}
           </span>
           <Swatch name={p.colorName} hex={pickerSwatchHex(p)} size="sm" layout="inline" />
-          <StapleLimits minSealed={p.minSealed} minGrams={p.minGrams} />
+          <StapleLimits minSealed={p.minSealed} minGrams={p.minGrams} minDays={p.minDays} />
+          <StapleForecast item={p} />
         </span>
         <StapleStockFigures item={p} />
       </Link>

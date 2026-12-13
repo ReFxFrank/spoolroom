@@ -1,6 +1,7 @@
 // Shopping list: pure, client-safe types and helpers (no DB, no server-only imports).
 
 import type { ShoppingItemSource } from "@/db/schema/shopping";
+import { daysLeftText, ruleDaysText } from "@/lib/forecast/logic";
 import type { PictureRef } from "@/lib/pictures/types";
 
 /** One open item as the Shopping screen shows it. */
@@ -85,6 +86,13 @@ export interface StapleStock {
   orderedG: number;
   /** The product's net filament weight per spool (grams); a non-positive value means unknown. */
   netWeightG: number;
+  /** Remind me with fewer than this many days left at the recent pace; null/absent = off. */
+  minDays?: number | null;
+  /**
+   * Grams a day at the recent pace (runs-out forecast, src/lib/forecast); null/absent = not enough
+   * history yet, so the days limit never fires on a guess.
+   */
+  dailyG?: number | null;
 }
 
 /** Below the sealed-count limit (on hand only; ordered spools don't count). */
@@ -97,8 +105,20 @@ export function gramsLow(s: Pick<StapleStock, "remainingG" | "minGrams">): boole
   return s.minGrams !== null && s.minGrams > 0 && s.remainingG < s.minGrams;
 }
 
+/** Days what is on hand lasts at the recent pace; null = not enough history. */
+export function stapleDaysLeft(s: Pick<StapleStock, "remainingG" | "dailyG">): number | null {
+  return s.dailyG != null && s.dailyG > 0 ? Math.max(0, s.remainingG) / s.dailyG : null;
+}
+
+/** Below the days limit: only when the forecast is known (on hand only; ordered spools don't count). */
+export function daysLow(s: Pick<StapleStock, "remainingG" | "dailyG" | "minDays">): boolean {
+  if (s.minDays == null || !(s.minDays > 0)) return false;
+  const days = stapleDaysLeft(s);
+  return days !== null && days < s.minDays;
+}
+
 export function stapleLow(s: StapleStock): boolean {
-  return sealedLow(s) || gramsLow(s);
+  return sealedLow(s) || gramsLow(s) || daysLow(s);
 }
 
 /**
@@ -114,6 +134,11 @@ export function stapleShortfall(s: StapleStock): number {
     const missing = s.minGrams - s.remainingG - s.orderedG;
     if (missing > 1e-6) need = Math.max(need, s.netWeightG > 0 ? Math.ceil(missing / s.netWeightG - 1e-9) : 1);
   }
+  if (daysLow(s)) {
+    // Enough whole spools to last the rule's days again at the recent pace, after what is on order.
+    const missing = s.minDays! * s.dailyG! - s.remainingG - s.orderedG;
+    if (missing > 1e-6) need = Math.max(need, s.netWeightG > 0 ? Math.ceil(missing / s.netWeightG - 1e-9) : 1);
+  }
   return Math.max(0, Math.min(999, need));
 }
 
@@ -123,14 +148,18 @@ function g(n: number): string {
 }
 
 /**
- * What a low staple's shopping item says under its title: the limits that tripped, then what is on
- * order. "0 sealed, 1 in use · keep 1", "320 g of 500 g", "320 g of 500 g · 1 on order".
+ * What a low staple's shopping item says under its title: the limits that tripped, the runs-out
+ * forecast when it is known, then what is on order. "0 sealed, 1 in use · keep 1", "320 g of 500 g",
+ * "about 9 days left (rule: 14 days)", "320 g of 500 g · about 3 weeks left · 1 on order".
  */
 export function stapleDetail(s: StapleStock): string {
   const parts: string[] = [];
   if (sealedLow(s)) parts.push(`${s.sealed} sealed${s.inUse > 0 ? `, ${s.inUse} in use` : ""} · keep ${s.minSealed}`);
   if (gramsLow(s)) parts.push(`${g(Math.floor(s.remainingG))} of ${g(s.minGrams!)}`);
-  if (gramsLow(s) && !(s.netWeightG > 0)) parts.push("add the spool weight");
+  const days = stapleDaysLeft(s);
+  if (daysLow(s)) parts.push(`${daysLeftText(days)} (rule: ${ruleDaysText(s.minDays!)})`);
+  else if (days !== null) parts.push(daysLeftText(days));
+  if ((gramsLow(s) || daysLow(s)) && !(s.netWeightG > 0)) parts.push("add the spool weight");
   if (s.ordered > 0) parts.push(`${s.ordered} on order`);
   return parts.join(" · ");
 }
@@ -153,6 +182,7 @@ export function stapleAlertBody(s: StapleStock): string {
   const parts: string[] = [];
   if (sealedLow(s)) parts.push(`${s.sealed} sealed${s.inUse > 0 ? `, ${s.inUse} in use` : ""} · keep ${s.minSealed}`);
   if (gramsLow(s)) parts.push(`${g(Math.floor(s.remainingG))} left, under your ${g(s.minGrams!)}`);
+  if (daysLow(s)) parts.push(`${daysLeftText(stapleDaysLeft(s))} at your pace (rule: ${ruleDaysText(s.minDays!)})`);
   const covered = stapleShortfall(s) === 0;
   const tail = covered
     ? `${s.ordered} on order, enough to cover it.`
@@ -162,11 +192,15 @@ export function stapleAlertBody(s: StapleStock): string {
   return `${parts.join(" · ")}. ${tail}`;
 }
 
-/** The rule in plain words for the product page: "Keep 1 sealed · remind me under 500 g". */
-export function stapleRuleText(rule: { minSealed: number; minGrams: number | null }): string {
+/**
+ * The rule in plain words for the product page: "Keep 1 sealed · remind me under 500 g · remind me
+ * under 14 days left".
+ */
+export function stapleRuleText(rule: { minSealed: number; minGrams: number | null; minDays?: number | null }): string {
   const parts: string[] = [];
   if (rule.minSealed > 0) parts.push(`keep ${rule.minSealed} sealed`);
   if (rule.minGrams !== null && rule.minGrams > 0) parts.push(`remind me under ${g(rule.minGrams)}`);
+  if (rule.minDays != null && rule.minDays > 0) parts.push(`remind me under ${ruleDaysText(rule.minDays)} left`);
   const text = parts.join(" · ");
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : "No limit set";
 }
@@ -174,16 +208,31 @@ export function stapleRuleText(rule: { minSealed: number; minGrams: number | nul
 /** Upper bound of a grams limit (100 kg), the same for product staples and any-brand staples. */
 export const MAX_STAPLE_RULE_GRAMS = 100_000;
 
+/** Upper bound of a days limit (a year), the same for product staples and any-brand staples. */
+export const MAX_STAPLE_RULE_DAYS = 365;
+
 export type StapleLimitsParse =
-  | { ok: true; minSealed: number; minGrams: number | null }
-  | { ok: false; message: string; field: "minSealed" | "minGrams" | "both" };
+  | { ok: true; minSealed: number; minGrams: number | null; minDays: number | null }
+  | { ok: false; message: string; field: "minSealed" | "minGrams" | "minDays" | "both" };
+
+export const STAPLE_DAYS_MESSAGE = "Use whole days from 1 to 365, or leave it blank.";
+export const STAPLE_NO_LIMIT_MESSAGE = "Set at least one limit: sealed spools, grams or days left.";
+
+/** "Days left under N days" as typed: blank = off, else a whole 1 to 365 ("14 days" accepted). */
+export function parseStapleDays(raw: string): { ok: true; minDays: number | null } | { ok: false; message: string } {
+  const text = raw.trim().replace(/\s*days?$/i, "");
+  if (text === "") return { ok: true, minDays: null };
+  const days = /^\d{1,3}$/.test(text) ? Number(text) : NaN;
+  if (!Number.isInteger(days) || days < 1 || days > MAX_STAPLE_RULE_DAYS) return { ok: false, message: STAPLE_DAYS_MESSAGE };
+  return { ok: true, minDays: days };
+}
 
 /**
- * The rule editor's two fields as typed: "Keep at least" (blank or 0 = off, whole 0 to 100) and
- * "Remind me under" (blank = off, 1 to 100,000 g, "1,500 g" accepted, rounded to 0.1 g). At least
- * one must be on.
+ * The rule editor's fields as typed: "Keep at least" (blank or 0 = off, whole 0 to 100), "Remind me
+ * under" (blank = off, 1 to 100,000 g, "1,500 g" accepted, rounded to 0.1 g) and "Days left
+ * under" (blank = off, whole 1 to 365). At least one must be on.
  */
-export function parseStapleLimits(rawSealed: string, rawGrams: string): StapleLimitsParse {
+export function parseStapleLimits(rawSealed: string, rawGrams: string, rawDays: string = ""): StapleLimitsParse {
   const sealedText = rawSealed.trim();
   const minSealed = sealedText === "" ? 0 : Number(sealedText);
   if (!/^\d{1,3}$/.test(sealedText || "0") || !Number.isInteger(minSealed) || minSealed < 0 || minSealed > 100) {
@@ -198,8 +247,10 @@ export function parseStapleLimits(rawSealed: string, rawGrams: string): StapleLi
     }
     minGrams = Math.round(grams * 10) / 10;
   }
-  if (minSealed === 0 && minGrams === null) {
-    return { ok: false, message: "Set at least one limit: sealed spools or grams.", field: "both" };
+  const days = parseStapleDays(rawDays);
+  if (!days.ok) return { ok: false, message: days.message, field: "minDays" };
+  if (minSealed === 0 && minGrams === null && days.minDays === null) {
+    return { ok: false, message: STAPLE_NO_LIMIT_MESSAGE, field: "both" };
   }
-  return { ok: true, minSealed, minGrams };
+  return { ok: true, minSealed, minGrams, minDays: days.minDays };
 }

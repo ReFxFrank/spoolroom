@@ -25,6 +25,7 @@ type Props = {
   /** Current limits (edit) or the defaults (keep 1 sealed, no grams limit). */
   minSealed?: number;
   minGrams?: number | null;
+  minDays?: number | null;
   /** Prefix for test ids ("staple-group"). */
   testId?: string;
 };
@@ -40,10 +41,11 @@ function useToastOnChange(state: ActionState) {
 }
 
 /**
- * Editor for an any-brand staple (staple group): the same two limits as a product staple, "Keep at
- * least N sealed" (0 = off) and "Remind me under N g" (blank = off), at least one on.
+ * Editor for an any-brand staple (staple group): the same three limits as a product staple, "Keep
+ * at least N sealed" (0 = off), "Remind me under N g" (blank = off) and "Days left under N days"
+ * at the group's recent pace (blank = off), at least one on.
  */
-export function StapleGroupForm({ mode, minSealed = 1, minGrams = null, testId = "staple-group" }: Props) {
+export function StapleGroupForm({ mode, minSealed = 1, minGrams = null, minDays = null, testId = "staple-group" }: Props) {
   const [state, formAction] = useActionState(mode.kind === "edit" ? updateStapleGroupAction : createStapleGroupAction, INITIAL_ACTION_STATE);
   const [removeState, removeAction] = useActionState(removeStapleGroupAction, INITIAL_ACTION_STATE);
   useToastOnChange(state);
@@ -51,6 +53,7 @@ export function StapleGroupForm({ mode, minSealed = 1, minGrams = null, testId =
 
   const sealedValue = fieldValue(state, "minSealed") ?? String(minSealed);
   const gramsValue = fieldValue(state, "minGrams") ?? (minGrams === null ? "" : String(minGrams));
+  const daysValue = fieldValue(state, "minDays") ?? (minDays === null ? "" : String(minDays));
 
   return (
     <div className="flex flex-col gap-3">
@@ -81,7 +84,14 @@ export function StapleGroupForm({ mode, minSealed = 1, minGrams = null, testId =
           <Field label="Remind me under" hint="Blank = off" error={fieldError(state, "minGrams")}>
             <NumberInput key={`g${gramsValue}`} name="minGrams" inputMode="decimal" unit="g" placeholder="500" defaultValue={gramsValue} />
           </Field>
+          <Field label="Days left under" hint="Blank = off" error={fieldError(state, "minDays")}>
+            <NumberInput key={`d${daysValue}`} name="minDays" inputMode="numeric" unit="days" placeholder="14" defaultValue={daysValue} />
+          </Field>
         </div>
+        <p className="field-hint -mt-1">
+          Days left use how fast every matching brand was used in the last 60 days; until there are 2 weeks and 50 g of
+          use, that limit waits.
+        </p>
         <div className="flex flex-wrap items-center gap-3">
           <SubmitButton variant={mode.kind === "edit" ? "secondary" : "primary"} size={mode.kind === "edit" ? "sm" : "block"}>
             {mode.kind === "edit" ? "Save" : "Keep any brand stocked"}

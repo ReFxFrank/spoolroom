@@ -60,14 +60,14 @@ export interface EvaluateOptions {
 
 /**
  * Staples, any-brand staples and accessory specs below their minimum, as shopping needs. A staple
- * (sealed count and/or grams rule, one subject per product either way) is left off while what is on
- * order covers it; so is an any-brand staple (`group:<id>`, summed over every matching product).
+ * (sealed count, grams and/or days-left rule, one subject per product whichever tripped) is left
+ * off while what is on order covers it; so is an any-brand staple (`group:<id>`, summed over every matching product).
  */
 export function currentNeeds(
   db: DbLike,
   now: number,
-  low: readonly LowStockItem[] = listLowStock(db),
-  lowGroups: readonly StapleGroupItem[] = listLowStapleGroups(db),
+  low: readonly LowStockItem[] = listLowStock(db, now),
+  lowGroups: readonly StapleGroupItem[] = listLowStapleGroups(db, now),
 ): AutoNeed[] {
   const needs: AutoNeed[] = [];
   for (const p of low) {
@@ -290,8 +290,8 @@ export function evaluateAlerts(db: DbLike, now: number = Date.now(), opts: Evalu
   // Sync and label checks read outside the write transaction (sync touches process state only).
   const outside = [...syncCandidates(db, now, opts), ...labelPhotoCandidates(db, now)];
   return db.transaction((tx) => {
-    const low = listLowStock(tx);
-    const lowGroups = listLowStapleGroups(tx);
+    const low = listLowStock(tx, now);
+    const lowGroups = listLowStapleGroups(tx, now);
     const needs = currentNeeds(tx, now, low, lowGroups);
     const shopping = syncAutoItems(tx, needs, now);
     const candidates = [...stapleCandidates(low), ...stapleGroupCandidates(lowGroups), ...accessoryCandidates(needs), ...dryingCandidates(tx, now), ...outside];

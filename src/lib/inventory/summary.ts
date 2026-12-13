@@ -8,7 +8,9 @@ import { productLabel } from "./product-search";
 import { listStapleGroups, type StapleGroupItem } from "./staple-groups";
 import { computeTotalCents } from "./purchases";
 import { emptyCounts, IN_STOCK_STATUSES, selectSpoolItems, type SpoolListItem } from "./queries";
-import { gramsLow, sealedLow, stapleLow, type StapleStock } from "@/lib/shopping/logic";
+import { daysLow, gramsLow, sealedLow, stapleLow, type StapleStock } from "@/lib/shopping/logic";
+import { daysLeftAt, usageRate, type Forecast } from "@/lib/forecast/logic";
+import { loadUseSamples } from "@/lib/forecast/service";
 
 export interface MaterialGrams {
   material: string;
@@ -35,9 +37,13 @@ export interface LowStockItem extends StapleStock {
   remainingG: number;
   /** Remind me under this many grams; null = no grams limit. */
   minGrams: number | null;
-  /** Which limit tripped (either or both). */
+  /** Which limit tripped (any of them). */
   sealedLow: boolean;
   gramsLow: boolean;
+  /** Fewer days left at the recent pace than the rule's minDays (only when the forecast is known). */
+  daysLow: boolean;
+  /** The recent pace and how long what is on hand lasts (runs-out forecast; null days = not enough history). */
+  forecast: Forecast;
 }
 
 export interface HomeSummary {
@@ -97,7 +103,7 @@ export function homeSummary(db: DbLike, now: Date = new Date()): HomeSummary {
     .map((m) => ({ ...m, grams: Math.round(m.grams * 10) / 10 }))
     .sort((a, b) => b.grams - a.grams || a.material.localeCompare(b.material));
 
-  const staples = listStaples(db);
+  const staples = listStaples(db, now.getTime());
   const lowStock = staples
     .filter((s) => s.low)
     .map(lowItem)
@@ -107,18 +113,18 @@ export function homeSummary(db: DbLike, now: Date = new Date()): HomeSummary {
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.seq - a.seq)
     .slice(0, 6);
 
-  return { counts, totalSpools, gramsByMaterial, lowStock, staples, stapleGroups: listStapleGroups(db), recentSpools, spendThisMonthCents: spendBetween(db, monthBounds(now)) };
+  return { counts, totalSpools, gramsByMaterial, lowStock, staples, stapleGroups: listStapleGroups(db, now.getTime()), recentSpools, spendThisMonthCents: spendBetween(db, monthBounds(now)) };
 }
 
 /**
  * Low stock: staple rules (reorder_rules, staple = 1) whose product (not archived) has fewer sealed
- * spools than minSealed (when > 0) or fewer grams on hand than minGrams (when set), fewest sealed
- * first. On hand = sealed + open + loaded spools and their remaining grams (AMS-followed spools
+ * spools than minSealed (when > 0), fewer grams on hand than minGrams (when set) or fewer days left
+ * at the recent pace than minDays (when set and the forecast is known), fewest sealed first. On hand = sealed + open + loaded spools and their remaining grams (AMS-followed spools
  * included, as Home and Inventory show them); ordered spools are reported apart (ordered / orderedG)
  * and never count as on hand. Home's "Low stock" card, the alerts / shopping list and the TV use it.
  */
-export function listLowStock(db: DbLike): LowStockItem[] {
-  return listStaples(db)
+export function listLowStock(db: DbLike, now: number = Date.now()): LowStockItem[] {
+  return listStaples(db, now)
     .filter((s) => s.low)
     .map(lowItem)
     .sort((a, b) => a.sealed - b.sealed || a.label.localeCompare(b.label));
@@ -140,7 +146,7 @@ export interface StapleItem extends LowStockItem {
  * first (fewest sealed first), then the rest by label. Home's "Staples" card (the owner, 2026-12-13:
  * "track our staples and what we have").
  */
-export function listStaples(db: DbLike): StapleItem[] {
+export function listStaples(db: DbLike, now: number = Date.now()): StapleItem[] {
   const rules = db
     .select({ rule: reorderRules, product: products, brandName: brands.name })
     .from(reorderRules)
@@ -156,7 +162,10 @@ export function listStaples(db: DbLike): StapleItem[] {
       .where(inArray(spools.productId, rules.map((r) => r.product.id)))
       .groupBy(spools.productId, spools.status)
       .all();
+    // Runs-out forecast: every staple's counted uses in one query (src/lib/forecast).
+    const samples = loadUseSamples(db, rules.map((r) => r.product.id));
     for (const { rule, product: p, brandName } of rules) {
+      const rate = usageRate(samples.get(p.id) ?? [], now);
       const n = (status: SpoolStatus) =>
         Number(statusRows.find((r) => r.productId === p.id && r.status === status)?.n ?? 0);
       const grams = (status: SpoolStatus) =>
@@ -170,6 +179,8 @@ export function listStaples(db: DbLike): StapleItem[] {
         ordered: n("ordered"),
         orderedG: Math.round(grams("ordered") * 10) / 10,
         netWeightG: p.netWeightG,
+        minDays: rule.minDays ?? null,
+        dailyG: rate.known ? rate.dailyG : null,
       };
       staples.push({
         low: stapleLow(stock),
@@ -185,6 +196,8 @@ export function listStaples(db: DbLike): StapleItem[] {
         storeUrl: p.storeUrl,
         sealedLow: sealedLow(stock),
         gramsLow: gramsLow(stock),
+        daysLow: daysLow(stock),
+        forecast: { rate, daysLeft: daysLeftAt(stock.remainingG, rate) },
       });
     }
     staples.sort(

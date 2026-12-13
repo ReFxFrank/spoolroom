@@ -4,15 +4,17 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { formatGrams } from "@/lib/format";
 import type { StapleGroupItem, StapleGroupKeys } from "@/lib/inventory/staple-groups";
+import { daysLeftText } from "@/lib/forecast/logic";
 import { stapleRuleText } from "@/lib/shopping/logic";
 import { StapleGroupForm } from "./staple-group-form";
 
-/** "2 sealed · 1 in use · 1,820 g on hand · 1 on order" across every matching product. */
+/** "2 sealed · 1 in use · 1,820 g on hand · about 3 weeks left · 1 on order" across every matching product. */
 export function groupStockText(g: StapleGroupItem): string {
   return [
     `${g.sealed} sealed`,
     g.inUse > 0 ? `${g.inUse} in use` : null,
     `${formatGrams(Math.floor(g.remainingG))} on hand`,
+    g.forecast.daysLeft !== null ? daysLeftText(g.forecast.daysLeft) : null,
     g.ordered > 0 ? `${g.ordered} on order` : null,
   ]
     .filter(Boolean)
@@ -63,7 +65,7 @@ export function AnyBrandCard({ productId, keys, item }: { productId: number; key
         </div>
       </div>
       <div className="mt-3">
-        <StapleGroupForm mode={{ kind: "edit", groupId: item.groupId }} minSealed={item.minSealed} minGrams={item.minGrams} />
+        <StapleGroupForm mode={{ kind: "edit", groupId: item.groupId }} minSealed={item.minSealed} minGrams={item.minGrams} minDays={item.minDays ?? null} />
       </div>
     </Card>
   );

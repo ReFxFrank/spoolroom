@@ -14,13 +14,28 @@
  * most recently (latest spool by ordered, else received, else added date), else the newest product.
  * The auto quantity uses that product's net weight, never an assumed 1000 g.
  *
+ * Runs-out forecast (src/lib/forecast): the group's pace is the counted use of every matching
+ * product together over the last 60 days; days left = grams on hand across brands / that pace.
+ *
  * Independent of product rules: a product with its own staple rule that is also in a group counts
  * for both, each its own subject (`product:<id>`, `group:<id>`), alert and shopping item.
  */
 import "server-only";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { brands, products, spools, stapleGroups, type SpoolStatus, type StapleGroup } from "@/db/schema/inventory";
-import { gramsLow, MAX_STAPLE_RULE_GRAMS, sealedLow, stapleLow, type StapleStock } from "@/lib/shopping/logic";
+import { daysLeftAt, type Forecast } from "@/lib/forecast/logic";
+import { loadUseSamples, rateOf } from "@/lib/forecast/service";
+import {
+  daysLow,
+  gramsLow,
+  MAX_STAPLE_RULE_DAYS,
+  MAX_STAPLE_RULE_GRAMS,
+  sealedLow,
+  STAPLE_DAYS_MESSAGE,
+  STAPLE_NO_LIMIT_MESSAGE,
+  stapleLow,
+  type StapleStock,
+} from "@/lib/shopping/logic";
 import { safeExternalHref } from "@/lib/safe-url";
 import type { DbLike } from "./db";
 import { InventoryError, isUniqueViolation } from "./errors";
@@ -59,6 +74,9 @@ export interface StapleGroupItem extends StapleStock {
   low: boolean;
   sealedLow: boolean;
   gramsLow: boolean;
+  daysLow: boolean;
+  /** The recent pace across brands and how long what is on hand lasts (null days = not enough history). */
+  forecast: Forecast;
   /** The product to buy: bought most recently; null when nothing matches. */
   suggested: StapleGroupProduct | null;
   /** Every matching product, the suggested one first, then most recently bought. */
@@ -135,8 +153,8 @@ function liveProducts(db: DbLike): LiveProduct[] {
     .all();
 }
 
-/** Builds the stock of the given groups (3 queries whatever the number of groups). */
-function buildItems(db: DbLike, groups: readonly StapleGroup[]): StapleGroupItem[] {
+/** Builds the stock of the given groups (4 queries whatever the number of groups). */
+function buildItems(db: DbLike, groups: readonly StapleGroup[], now: number): StapleGroupItem[] {
   if (groups.length === 0) return [];
   const wanted = new Map(groups.map((g) => [pairKey(g.typeKey, g.colorKey), g.id]));
   const members = new Map<number, LiveProduct[]>(groups.map((g) => [g.id, []]));
@@ -147,6 +165,8 @@ function buildItems(db: DbLike, groups: readonly StapleGroup[]): StapleGroupItem
     if (groupId !== undefined) members.get(groupId)!.push(p);
   }
   const ids = [...members.values()].flat().map((p) => p.id);
+  // The counted uses of every matching product (one query), for the group's pace.
+  const samples = loadUseSamples(db, ids);
   const stats = new Map<number, { counts: Partial<Record<SpoolStatus, number>>; grams: Partial<Record<SpoolStatus, number>> }>();
   const lastBought = new Map<number, number>();
   if (ids.length > 0) {
@@ -213,6 +233,7 @@ function buildItems(db: DbLike, groups: readonly StapleGroup[]): StapleGroupItem
       return created.get(b.productId)! - created.get(a.productId)! || b.productId - a.productId;
     });
     const suggested = list[0] ?? null;
+    const rate = rateOf(samples, members.get(g.id)!.map((p) => p.id), now);
     const stock: StapleStock = {
       sealed,
       inUse,
@@ -222,6 +243,8 @@ function buildItems(db: DbLike, groups: readonly StapleGroup[]): StapleGroupItem
       ordered,
       orderedG: Math.round(orderedG * 10) / 10,
       netWeightG: suggested?.netWeightG ?? 0,
+      minDays: g.minDays ?? null,
+      dailyG: rate.known ? rate.dailyG : null,
     };
     return {
       ...stock,
@@ -235,6 +258,8 @@ function buildItems(db: DbLike, groups: readonly StapleGroup[]): StapleGroupItem
       low: stapleLow(stock),
       sealedLow: sealedLow(stock),
       gramsLow: gramsLow(stock),
+      daysLow: daysLow(stock),
+      forecast: { rate, daysLeft: daysLeftAt(stock.remainingG, rate) },
       suggested,
       products: list,
     };
@@ -248,22 +273,26 @@ function sortItems(items: StapleGroupItem[]): StapleGroupItem[] {
 }
 
 /** Every any-brand staple with its stock, low ones first (fewest sealed first), then by label. */
-export function listStapleGroups(db: DbLike): StapleGroupItem[] {
-  return sortItems(buildItems(db, db.select().from(stapleGroups).all()));
+export function listStapleGroups(db: DbLike, now: number = Date.now()): StapleGroupItem[] {
+  return sortItems(buildItems(db, db.select().from(stapleGroups).all(), now));
 }
 
 /** The any-brand staples below their rule (alerts and the shopping list). */
-export function listLowStapleGroups(db: DbLike): StapleGroupItem[] {
-  return listStapleGroups(db).filter((g) => g.low);
+export function listLowStapleGroups(db: DbLike, now: number = Date.now()): StapleGroupItem[] {
+  return listStapleGroups(db, now).filter((g) => g.low);
 }
 
-export function getStapleGroupItem(db: DbLike, id: number): StapleGroupItem | null {
+export function getStapleGroupItem(db: DbLike, id: number, now: number = Date.now()): StapleGroupItem | null {
   const row = db.select().from(stapleGroups).where(eq(stapleGroups.id, id)).get();
-  return row ? buildItems(db, [row])[0]! : null;
+  return row ? buildItems(db, [row], now)[0]! : null;
 }
 
 /** The product's type + color and the any-brand staple set for it (null when none yet). */
-export function stapleGroupForProduct(db: DbLike, productId: number): { keys: StapleGroupKeys; item: StapleGroupItem | null } | null {
+export function stapleGroupForProduct(
+  db: DbLike,
+  productId: number,
+  now: number = Date.now(),
+): { keys: StapleGroupKeys; item: StapleGroupItem | null } | null {
   const p = db
     .select({ material: products.material, line: products.line, colorName: products.colorName })
     .from(products)
@@ -277,7 +306,7 @@ export function stapleGroupForProduct(db: DbLike, productId: number): { keys: St
     .from(stapleGroups)
     .where(and(eq(stapleGroups.typeKey, keys.typeKey), eq(stapleGroups.colorKey, keys.colorKey)))
     .get();
-  return { keys, item: row ? buildItems(db, [row])[0]! : null };
+  return { keys, item: row ? buildItems(db, [row], now)[0]! : null };
 }
 
 /** Types + colors in use (non-archived products), for "Keep any brand of ...": by type, then color. */
@@ -305,6 +334,8 @@ export function stapleGroupChoices(db: DbLike): StapleGroupChoice[] {
 export interface StapleGroupLimits {
   minSealed: number;
   minGrams: number | null;
+  /** Fewer than this many days left at the recent pace; null/absent = off. */
+  minDays?: number | null;
 }
 
 function checkLimits(limits: StapleGroupLimits): StapleGroupLimits {
@@ -319,13 +350,18 @@ function checkLimits(limits: StapleGroupLimits): StapleGroupLimits {
     }
     minGrams = Math.round(minGrams * 10) / 10;
   }
-  if (minSealed === 0 && minGrams === null) {
-    throw new InventoryError("invalid", "Set at least one limit: sealed spools or grams.", "minSealed", {
-      minSealed: "Set at least one limit: sealed spools or grams.",
-      minGrams: "Set at least one limit: sealed spools or grams.",
+  const minDays = limits.minDays ?? null;
+  if (minDays !== null && (!Number.isInteger(minDays) || minDays < 1 || minDays > MAX_STAPLE_RULE_DAYS)) {
+    throw new InventoryError("invalid", STAPLE_DAYS_MESSAGE, "minDays");
+  }
+  if (minSealed === 0 && minGrams === null && minDays === null) {
+    throw new InventoryError("invalid", STAPLE_NO_LIMIT_MESSAGE, "minSealed", {
+      minSealed: STAPLE_NO_LIMIT_MESSAGE,
+      minGrams: STAPLE_NO_LIMIT_MESSAGE,
+      minDays: STAPLE_NO_LIMIT_MESSAGE,
     });
   }
-  return { minSealed, minGrams };
+  return { minSealed, minGrams, minDays };
 }
 
 /**
@@ -356,7 +392,7 @@ export function createStapleGroup(
   try {
     return db
       .insert(stapleGroups)
-      .values({ ...keys, minSealed: v.minSealed, minGrams: v.minGrams })
+      .values({ ...keys, minSealed: v.minSealed, minGrams: v.minGrams, minDays: v.minDays })
       .returning()
       .get();
   } catch (error) {
@@ -371,7 +407,7 @@ export function updateStapleGroup(db: DbLike, id: number, limits: StapleGroupLim
   const v = checkLimits(limits);
   const row = db
     .update(stapleGroups)
-    .set({ minSealed: v.minSealed, minGrams: v.minGrams, updatedAt: new Date() })
+    .set({ minSealed: v.minSealed, minGrams: v.minGrams, minDays: v.minDays, updatedAt: new Date() })
     .where(eq(stapleGroups.id, id))
     .returning()
     .get();

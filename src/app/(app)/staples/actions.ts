@@ -31,10 +31,15 @@ function failure(error: unknown, formData: FormData): ActionState {
   return actionFail(GENERIC_ERROR, undefined, formValues(formData));
 }
 
-function limitsFrom(formData: FormData): { limits: { minSealed: number; minGrams: number | null } } | { fail: ActionState } {
-  const parsed = parseStapleLimits(String(formData.get("minSealed") ?? ""), String(formData.get("minGrams") ?? ""));
-  if (parsed.ok) return { limits: { minSealed: parsed.minSealed, minGrams: parsed.minGrams } };
-  const fields = parsed.field === "both" ? { minSealed: parsed.message, minGrams: parsed.message } : { [parsed.field]: parsed.message };
+function limitsFrom(formData: FormData): { limits: { minSealed: number; minGrams: number | null; minDays: number | null } } | { fail: ActionState } {
+  const parsed = parseStapleLimits(
+    String(formData.get("minSealed") ?? ""),
+    String(formData.get("minGrams") ?? ""),
+    String(formData.get("minDays") ?? ""),
+  );
+  if (parsed.ok) return { limits: { minSealed: parsed.minSealed, minGrams: parsed.minGrams, minDays: parsed.minDays } };
+  const fields =
+    parsed.field === "both" ? { minSealed: parsed.message, minGrams: parsed.message, minDays: parsed.message } : { [parsed.field]: parsed.message };
   return { fail: actionFail(parsed.message, fields, formValues(formData)) };
 }
 

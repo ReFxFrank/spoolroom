@@ -6,6 +6,20 @@ All notable changes to SPOOLROOM are listed here, newest first. The format follo
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+### Added
+
+- Runs-out forecast: SPOOLROOM works out how fast you use each filament (the last 60 days) and
+  shows "about 3 weeks left" on the product page, Home's staples, the shopping list and any-brand
+  staples. With too little history it says so instead of guessing. Staple rules get a third limit,
+  "Days left under N days", so you are reminded before you run out.
+- Print-done notifications: when a synced print finishes, fails or is cancelled, one push with the
+  printer, the print name, how long it took, the grams taken from each spool and the filament cost;
+  tapping it opens the print. Switches per kind in Settings › Alerts (push on, Discord off by
+  default), and each person can turn print pushes off for themselves. Prints that ended before the
+  upgrade are never announced.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added

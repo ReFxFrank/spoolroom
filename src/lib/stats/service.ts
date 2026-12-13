@@ -33,6 +33,7 @@ import { getSettings } from "@/lib/inventory/settings";
 import { splitPurchaseTotal } from "@/lib/prints/cost";
 import { printsSummary, type PrintsSummary } from "@/lib/prints/service";
 import { monthKey, monthStart, resolveStatsRange, type StatsRange, type StatsRangeKey } from "./range";
+import { walkUsage } from "./usage-walk";
 
 /** Materials beyond this many (by grams used in the range) fold into "Other". */
 export const MAX_MATERIALS = 6;
@@ -208,43 +209,8 @@ export function usageEntries(db: DbLike): UseEntry[] {
     .innerJoin(spools, eq(usageEvents.spoolId, spools.id))
     .orderBy(asc(usageEvents.spoolId), asc(usageEvents.occurredAt), asc(usageEvents.id))
     .all();
-  const out: UseEntry[] = [];
-  let spoolId = -1;
-  let stack: UseEntry[] = [];
-  let prevRemaining: number | null = null;
-  const flush = () => {
-    for (const e of stack) if (e.grams > 1e-9) out.push(e);
-    stack = [];
-  };
-  for (const e of events) {
-    if (e.spoolId !== spoolId) {
-      flush();
-      spoolId = e.spoolId;
-      prevRemaining = null;
-    }
-    if (e.kind === "initial") {
-      prevRemaining = e.remainingG ?? prevRemaining;
-      continue;
-    }
-    const delta = e.gramsDelta ?? (e.remainingG !== null && prevRemaining !== null ? e.remainingG - prevRemaining : null);
-    prevRemaining = e.remainingG ?? (prevRemaining !== null && delta !== null ? prevRemaining + delta : null);
-    if (delta === null || delta === 0) continue;
-    if (delta < 0) {
-      stack.push({ spoolId: e.spoolId, productId: e.productId, month: monthKey(e.occurredAt), grams: -delta });
-      continue;
-    }
-    // A correction upward: take the grams back from the most recent use, then older ones.
-    let credit = delta;
-    while (credit > 0 && stack.length) {
-      const top = stack[stack.length - 1];
-      const take = Math.min(top.grams, credit);
-      top.grams -= take;
-      credit -= take;
-      if (top.grams <= 1e-9) stack.pop();
-    }
-  }
-  flush();
-  return out;
+  // The shared walk (src/lib/stats/usage-walk.ts), also used by the runs-out forecast.
+  return walkUsage(events).map((u) => ({ spoolId: u.spoolId, productId: u.productId, month: monthKey(u.at), grams: u.grams }));
 }
 
 export interface MaterialUse {

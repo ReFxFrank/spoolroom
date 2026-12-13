@@ -21,7 +21,7 @@ import { createTask, markTaskDone } from "@/lib/maintenance/service";
 import { evaluateAlerts } from "@/lib/alerts/evaluate";
 import { setStockRule } from "@/lib/accessories/service";
 import { createProduct, setStaple } from "@/lib/inventory/products";
-import { changeSpoolStatus, createSpools } from "@/lib/inventory/spools";
+import { changeSpoolStatus, createSpools, setRemainingManually } from "@/lib/inventory/spools";
 import { listShopping } from "@/lib/shopping/service";
 import { listAccessoryCatalog, seedAccessoryCatalog } from "@/lib/accessories/catalog";
 import { accessoryPictures, backfillOfficial, productPictures, setOwnPictureUpload } from "@/lib/pictures/service";
@@ -230,6 +230,22 @@ describe("migration safety", () => {
     expect("ALTER TABLE `sessions` RENAME TO `x`;").not.toMatch(ADD_NULLABLE_COLUMN);
   });
 });
+
+/**
+ * seedTvDashboard on a database at an older migration. Today's services write every current column
+ * of the tables they touch (a print job's notified_at, 0017, comes back from INSERT ... RETURNING),
+ * which an older schema doesn't have, and printer sync swallows that error, so the seed would
+ * silently write no print jobs. The newer columns are added for the seed and dropped again (none is
+ * indexed), so the database is a true older one when the test dumps it.
+ */
+function seedOnOldSchema(live: { sqlite: ReturnType<typeof openDatabase>["sqlite"]; db: ReturnType<typeof openDatabase>["db"] }, opts: Parameters<typeof seedTvDashboard>[1]) {
+  const later = [{ table: "printer_sync_print_jobs", column: "notified_at", type: "integer" }].filter(
+    (c) => !(live.sqlite.prepare(`pragma table_info("${c.table}")`).all() as { name: string }[]).some((col) => col.name === c.column),
+  );
+  for (const c of later) live.sqlite.exec(`alter table "${c.table}" add "${c.column}" ${c.type}`);
+  seedTvDashboard(live.db, opts);
+  for (const c of later) live.sqlite.exec(`alter table "${c.table}" drop column "${c.column}"`);
+}
 
 /** A copy of ./drizzle holding only the migrations up to and including `lastTag`. */
 function migrationsUpTo(lastTag: string): string {
@@ -558,7 +574,7 @@ describe("upgrading a Phase 5 database to TV pairing (0005)", () => {
     run("insert into login_attempts (ip, kind, at, success, target) values ('198.51.100.7', 'password', ?, 0, 'member:alex')", now);
     run("insert into app_settings (key, value) values ('owner_display_name', '\"Robin\"')");
     // Printer sync and inventory through the app's own services (Phase 5 parser, fixture reports).
-    seedTvDashboard(live.db, { now, withP2S: true });
+    seedOnOldSchema(live, { now, withP2S: true });
 
     const userTables = (sqlite: typeof s) =>
       sqlite
@@ -691,7 +707,7 @@ describe("upgrading a TV-pairing database to accessories and maintenance (0006)"
       ownerMac.cosePublicKey,
       now,
     );
-    seedTvDashboard(live.db, { now, withP2S: true });
+    seedOnOldSchema(live, { now, withP2S: true });
     const started = startPairing(live.db, { deviceName: "Living room Roku" }, { ip: "203.0.113.5", now });
     if (!started.ok) throw new Error(started.message);
     approvePairing(live.db, { code: started.pairCode }, { ip: "198.51.100.8", sessionKey: "s" }, { now: now + 1000 });
@@ -787,7 +803,7 @@ describe("upgrading an accessories database to the shopping list and alerts (000
     run("insert into household_members (id, display_name, login_name, password_hash, webauthn_user_id, created_at) values (1, 'Alex', 'alex', '$argon2id$member', 'alex-handle', ?)", now);
     run("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)", hashToken(ownerSession), now, now + 1e9, now);
     run("insert into sessions (id, created_at, expires_at, last_seen_at, member_id) values (?, ?, ?, ?, 1)", hashToken(memberSession), now, now + 1e9, now);
-    seedTvDashboard(live.db, { now, withP2S: true });
+    seedOnOldSchema(live, { now, withP2S: true });
     // A staple with one sealed spool left, and a hotend rule with no spare: one is fine, one is low.
     const staple = createProduct(live.db, { brandName: "Polymaker", material: "PETG", colorName: "Teal", netWeightG: 1000 });
     // Raw SQL: today's setStaple writes reorder_rules.min_grams, which a 0006 database doesn't have yet.
@@ -878,7 +894,7 @@ describe("upgrading a shopping-list database to pictures and the plate catalog (
     const s = live.sqlite;
     s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
     s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
-    seedTvDashboard(live.db, { now, withP2S: true });
+    seedOnOldSchema(live, { now, withP2S: true });
     const product = createProduct(live.db, { brandName: "Polymaker", material: "PETG", colorName: "Teal", netWeightG: 1000, storeUrl: "https://shop.example.com/petg?variant=1" });
     createSpools(live.db, { productId: product.id });
     // Raw SQL: today's services write accessories.catalog_ref, which a 0007 database doesn't have yet.
@@ -975,7 +991,7 @@ describe("upgrading a pictures database to offline writes (0009)", () => {
     const s = live.sqlite;
     s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
     s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
-    seedTvDashboard(live.db, { now, withP2S: true });
+    seedOnOldSchema(live, { now, withP2S: true });
     const product = createProduct(live.db, { brandName: "Polymaker", material: "PETG", colorName: "Teal", netWeightG: 1000 });
     const [spool] = createSpools(live.db, { productId: product.id, status: "open" });
 
@@ -1037,7 +1053,7 @@ describe("upgrading an offline-writes database to grams rules (0010)", () => {
     const s = live.sqlite;
     s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
     s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
-    seedTvDashboard(live.db, { now, withP2S: true });
+    seedOnOldSchema(live, { now, withP2S: true });
     // A staple with 2 sealed spools kept (raw SQL: today's setStaple writes min_grams) and one spare.
     const teal = createProduct(live.db, { brandName: "Polymaker", material: "PETG", colorName: "Teal", netWeightG: 1000 });
     s.prepare("insert into reorder_rules (product_id, staple, min_sealed, notes) values (?, 1, 2, 'keep two')").run(teal.id);
@@ -1117,7 +1133,7 @@ describe("upgrading a grams-rules database to the drying log (0011)", () => {
     s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
     s.prepare("insert into household_members (id, display_name, login_name, password_hash, webauthn_user_id, created_at) values (1, 'Alex', 'alex', '$argon2id$member', 'alex-handle', ?)").run(now);
     s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
-    seedTvDashboard(live.db, { now, withP2S: true });
+    seedOnOldSchema(live, { now, withP2S: true });
     const product = createProduct(live.db, { brandName: "Polymaker", material: "PETG", colorName: "Teal", netWeightG: 1000 });
     // Raw SQL: today's markDried writes drying_sessions, which a 0010 database doesn't have yet.
     const [first, second] = createSpools(live.db, { productId: product.id, status: "open", quantity: 2 });
@@ -1268,7 +1284,7 @@ describe("upgrading a drying-done-alert database to per-person alert reads (0013
     run("insert into household_members (id, display_name, login_name, password_hash, webauthn_user_id, created_at) values (1, 'Alex', 'alex', '$argon2id$member', 'alex-handle', ?)", now);
     run("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)", hashToken(ownerSession), now, now + 1e9, now);
     run("insert into sessions (id, created_at, expires_at, last_seen_at, member_id) values (?, ?, ?, ?, 1)", hashToken(memberSession), now, now + 1e9, now);
-    seedTvDashboard(live.db, { now, withP2S: true });
+    seedOnOldSchema(live, { now, withP2S: true });
     // One alert already read under the old shared flag, one unread, one dismissed.
     const alert = "insert into alerts (kind, subject_key, severity, title, opened_at, read_at, dismissed_at) values ('low_stock', ?, 'warning', ?, ?, ?, ?)";
     run(alert, "product:1", "Low stock: read", now - 3000, now - 2000, null);
@@ -1354,7 +1370,7 @@ describe("upgrading an alert-reads database to any-brand staples (0014)", () => 
     const s = live.sqlite;
     s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
     s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
-    seedTvDashboard(live.db, { now, withP2S: true });
+    seedOnOldSchema(live, { now, withP2S: true });
     // PLA Matte Charcoal from two brands (different hexes), a product rule by grams on one of them.
     const bambu = createProduct(live.db, { brandName: "Bambu Lab", material: "PLA", line: "PLA Matte", colorName: "Charcoal", storeHex: "#000000", netWeightG: 1000 });
     const elegoo = createProduct(live.db, { brandName: "Elegoo", material: "PLA Matte", colorName: "Charcoal", storeHex: "#2B2B2D", netWeightG: 1000 });
@@ -1432,7 +1448,7 @@ describe("upgrading an any-brand-staples database to name translations (0015)", 
     const s = live.sqlite;
     s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
     s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
-    seedTvDashboard(live.db, { now, withP2S: true });
+    seedOnOldSchema(live, { now, withP2S: true });
     s.prepare("insert into printer_sync_print_jobs (serial, subtask_name, status, started_at, snapshot, timeline, created_at, updated_at) values ('S1', '厨房手机支架', 'booked', ?, '[]', '[]', ?, ?)").run(now - 5000, now, now);
 
     const userTables = (sqlite: typeof s) =>
@@ -1515,7 +1531,7 @@ describe("upgrading a name-translations database to owner recovery (0016)", () =
     s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
     s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at, member_id) values (?, ?, ?, ?, 3)").run(hashToken(memberSession), now, now + 1e9, now);
     s.prepare("insert into known_devices (id, created_at, last_seen_at, expires_at) values (?, ?, ?, ?)").run(hashToken(ownerDevice), now, now, now + 1e9);
-    seedTvDashboard(live.db, { now, withP2S: true });
+    seedOnOldSchema(live, { now, withP2S: true });
 
     const userTables = (sqlite: typeof s) =>
       sqlite
@@ -1566,6 +1582,171 @@ describe("upgrading a name-translations database to owner recovery (0016)", () =
       const stored = u.prepare("select password_hash from owner").get() as { password_hash: string };
       expect(await verifyPassword(stored.password_hash, "a recovered owner password")).toBe(true);
       expect(JSON.stringify(exportBackup(db))).not.toContain("owner_recoveries");
+    } finally {
+      upgraded.sqlite.close();
+    }
+  });
+});
+
+// 0016 -> print-done notifications (0017): one nullable column (printer_sync_print_jobs.notified_at)
+// and one index on ended_at, nothing else. Every old row stays as it was (the new column null); prints
+// that ended before the upgrade are never announced (the first run is a baseline), a print that ends
+// afterwards is announced once.
+describe("upgrading an owner-recovery database to print-done notifications (0017)", () => {
+  it("keeps every row, adds only notified_at and its index, and old prints never fire", async () => {
+    const ownerSession = generateToken(32);
+    const now = Date.now();
+    const live = freshFileDb();
+    runMigrations(live.db, migrationsUpTo("0016_yummy_the_phantom"));
+    const s = live.sqlite;
+    s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
+    s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
+    seedOnOldSchema(live, { now, withP2S: true });
+    const job = s.prepare(
+      "insert into printer_sync_print_jobs (serial, task_id, subtask_name, status, result, started_at, ended_at, snapshot, timeline, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, '[]', '[]', ?, ?)",
+    );
+    job.run(SEED_P2S_SERIAL, "900001", "Ended before the upgrade", "booked", "FINISH", now - 3_600_000, now - 60_000, now, now);
+    job.run(SEED_P2S_SERIAL, "900002", "Still printing", "running", null, now - 600_000, null, now, now);
+
+    const userTables = (sqlite: typeof s) =>
+      sqlite
+        .prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '__drizzle%' order by name")
+        .all()
+        .map((r) => (r as { name: string }).name);
+    const dump = (sqlite: typeof s, tables: string[]) =>
+      Object.fromEntries(tables.map((table) => [table, sqlite.prepare(`select * from "${table}" order by rowid`).all()]));
+    const objects = (sqlite: typeof s) =>
+      sqlite.prepare("select type, name, sql from sqlite_master where name not like 'sqlite_%' order by type, name").all() as { type: string; name: string; sql: string | null }[];
+    const oldTables = userTables(s);
+    const before = dump(s, oldTables);
+    const oldObjects = objects(s);
+    expect((before.printer_sync_print_jobs as unknown[]).length).toBeGreaterThanOrEqual(2);
+    live.sqlite.close();
+
+    const copyDir = fs.mkdtempSync(path.join(os.tmpdir(), "spoolroom-mig-copy-"));
+    tmpDirs.push(copyDir);
+    const copy = path.join(copyDir, "spoolroom.db");
+    fs.copyFileSync(live.sqlite.name, copy);
+    const upgraded = openDatabase(copy);
+    try {
+      // Pinned to 0017 so later migrations don't change what this proves.
+      const UP_TO_0017 = migrationsUpTo("0017_last_princess_powerful");
+      runMigrations(upgraded.db, UP_TO_0017);
+      const u = upgraded.sqlite;
+      expect(dump(u, oldTables)).toEqual({
+        ...before,
+        printer_sync_print_jobs: (before.printer_sync_print_jobs as Record<string, unknown>[]).map((r) => ({ ...r, notified_at: null })),
+      });
+      const newObjects = objects(u);
+      for (const o of oldObjects.filter((x) => x.name !== "printer_sync_print_jobs")) expect(newObjects, o.name).toContainEqual(o);
+      const added = newObjects.filter((o) => !oldObjects.some((x) => x.name === o.name)).map((o) => `${o.type} ${o.name}`);
+      expect(added).toEqual(["index printer_sync_print_jobs_ended_idx"]);
+      expect(newObjects.find((o) => o.name === "printer_sync_print_jobs")!.sql).toContain("`notified_at` integer");
+      expect(u.pragma("foreign_key_check")).toEqual([]);
+      expect(u.pragma("integrity_check", { simple: true })).toBe("ok");
+      const everything = dump(u, userTables(u));
+      runMigrations(upgraded.db, UP_TO_0017);
+      expect(dump(u, userTables(u))).toEqual(everything);
+
+      runMigrations(upgraded.db, MIGRATIONS);
+      const db = upgraded.db;
+      expect(validateSessionToken(db, ownerSession)?.actor).toEqual({ kind: "owner" });
+      const { collectPrintNotices } = await import("@/lib/print-notify/service");
+      // First run after the deploy: a baseline, nothing announced; the old print never is.
+      expect(collectPrintNotices(db, now)).toEqual([]);
+      expect(collectPrintNotices(db, now + 60_000)).toEqual([]);
+      // The print that was running finishes after the upgrade: announced once.
+      u.prepare("update printer_sync_print_jobs set status = 'needs_review', result = 'FINISH', ended_at = ? where task_id = '900002'").run(now + 120_000);
+      const notices = collectPrintNotices(db, now + 130_000);
+      expect(notices.map((n) => n.title)).toEqual([expect.stringMatching(/ finished: Still printing$/)]);
+      expect(collectPrintNotices(db, now + 190_000)).toEqual([]);
+      expect(u.prepare("select task_id, notified_at from printer_sync_print_jobs where task_id like '9000%' order by task_id").all()).toEqual([
+        { task_id: "900001", notified_at: null },
+        { task_id: "900002", notified_at: now + 130_000 },
+      ]);
+    } finally {
+      upgraded.sqlite.close();
+    }
+  });
+});
+
+// 0017 -> the runs-out forecast (0018): one nullable INTEGER column `min_days` on reorder_rules and
+// on staple_groups (plain ALTER TABLE ... ADD, no rebuild), nothing else. Every old row stays as it
+// was with min_days null; the old sealed / grams rules still evaluate, and a days rule set on an old
+// rule row fires the existing low_stock alert from the usage history recorded before the upgrade.
+describe("upgrading a print-done notifications database to the runs-out forecast (0018)", () => {
+  it("keeps every row, adds only the two min_days columns, and a days rule fires on old usage", async () => {
+    const ownerSession = generateToken(32);
+    const now = Date.now();
+    const DAY = 86_400_000;
+    const live = freshFileDb();
+    runMigrations(live.db, migrationsUpTo("0017_last_princess_powerful"));
+    const s = live.sqlite;
+    s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
+    s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
+    seedTvDashboard(live.db, { now, withP2S: true });
+    // A third-party PETG used over the last month (raw SQL rule rows: today's writers set min_days).
+    const teal = createProduct(live.db, { brandName: "Polymaker", material: "PETG", colorName: "Teal", netWeightG: 1000 });
+    s.prepare("insert into reorder_rules (product_id, staple, min_sealed, min_grams, notes) values (?, 1, 0, 100, 'keep some')").run(teal.id);
+    s.prepare("insert into staple_groups (type_key, type_label, color_key, color_label, min_sealed, min_grams, created_at, updated_at) values ('petg', 'PETG', 'teal', 'Teal', 0, 50, ?, ?)").run(now, now);
+    const [tealSpool] = createSpools(live.db, { productId: teal.id, status: "open" }, new Date(now - 40 * DAY));
+    setRemainingManually(live.db, { spoolId: tealSpool.id, remainingG: 700 }, new Date(now - 30 * DAY));
+    setRemainingManually(live.db, { spoolId: tealSpool.id, remainingG: 200 }, new Date(now - 2 * DAY));
+
+    const userTables = (sqlite: typeof s) =>
+      sqlite
+        .prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '__drizzle%' order by name")
+        .all()
+        .map((r) => (r as { name: string }).name);
+    const dump = (sqlite: typeof s, tables: string[]) =>
+      Object.fromEntries(tables.map((table) => [table, sqlite.prepare(`select * from "${table}" order by rowid`).all()]));
+    const objects = (sqlite: typeof s) =>
+      sqlite.prepare("select type, name, sql from sqlite_master where name not like 'sqlite_%' order by type, name").all() as { type: string; name: string; sql: string | null }[];
+    const oldTables = userTables(s);
+    const before = dump(s, oldTables);
+    const oldObjects = objects(s);
+    expect((before.reorder_rules as unknown[]).length).toBeGreaterThan(0);
+    expect((before.staple_groups as unknown[]).length).toBe(1);
+    live.sqlite.close();
+
+    const copyDir = fs.mkdtempSync(path.join(os.tmpdir(), "spoolroom-mig-copy-"));
+    tmpDirs.push(copyDir);
+    const copy = path.join(copyDir, "spoolroom.db");
+    fs.copyFileSync(live.sqlite.name, copy);
+    const upgraded = openDatabase(copy);
+    // Pinned to 0018 so later migrations don't change what this proves.
+    const UP_TO_0018 = migrationsUpTo("0018_absurd_molecule_man");
+    try {
+      runMigrations(upgraded.db, UP_TO_0018);
+      const u = upgraded.sqlite;
+      const withDays = (rows: unknown) => (rows as Record<string, unknown>[]).map((r) => ({ ...r, min_days: null }));
+      expect(dump(u, oldTables)).toEqual({ ...before, reorder_rules: withDays(before.reorder_rules), staple_groups: withDays(before.staple_groups) });
+      const newObjects = objects(u);
+      const changed = new Set(["reorder_rules", "staple_groups"]);
+      for (const o of oldObjects.filter((x) => !changed.has(x.name))) expect(newObjects, o.name).toContainEqual(o);
+      expect(newObjects.map((o) => `${o.type} ${o.name}`)).toEqual(oldObjects.map((o) => `${o.type} ${o.name}`));
+      expect(newObjects.find((o) => o.name === "reorder_rules")!.sql).toContain("`min_days` integer");
+      expect(newObjects.find((o) => o.name === "staple_groups")!.sql).toContain("`min_days` integer");
+      expect(u.pragma("foreign_key_check")).toEqual([]);
+      expect(u.pragma("integrity_check", { simple: true })).toBe("ok");
+      const everything = dump(u, userTables(u));
+      runMigrations(upgraded.db, UP_TO_0018);
+      expect(dump(u, userTables(u))).toEqual(everything);
+      runMigrations(upgraded.db, MIGRATIONS);
+
+      const db = upgraded.db;
+      expect(validateSessionToken(db, ownerSession)?.actor).toEqual({ kind: "owner" });
+      const env = { SPOOLROOM_PRINTER_SYNC: "0" };
+      evaluateAlerts(db, now, { env }); // baseline
+      // The old rules (200 g on hand, over 100 g / 50 g) are not low; nothing about Teal is open.
+      expect(listShopping(db).map((i) => i.title)).not.toContain("Polymaker PETG Teal");
+      // 800 g over 30 days = 26.7 g a day: 200 g lasts ~7 days, under a 14-day rule on the old row.
+      setStaple(db, teal.id, true, { minDays: 14 });
+      const r = evaluateAlerts(db, now + 1000, { env });
+      expect(r.opened).toEqual([
+        expect.objectContaining({ kind: "low_stock", subjectKey: `product:${teal.id}`, body: "about 7 days left at your pace (rule: 14 days). It's on the shopping list." }),
+      ]);
+      expect(exportBackup(db).tables.reorder_rules).toContainEqual(expect.objectContaining({ product_id: teal.id, min_grams: 100, min_days: 14, notes: "keep some" }));
     } finally {
       upgraded.sqlite.close();
     }

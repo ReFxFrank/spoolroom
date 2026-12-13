@@ -7,7 +7,8 @@
  * `sqlite.prepare` counts queries (raw `sqlite.prepare` users are counted too).
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { purchases, SPOOL_STATUSES } from "@/db/schema/inventory";
+import { products, purchases, SPOOL_STATUSES } from "@/db/schema/inventory";
+import { createStapleGroup } from "@/lib/inventory/staple-groups";
 import { reorderAlerts } from "@/lib/accessories/service";
 import {
   alertDeliverySettled,
@@ -189,6 +190,15 @@ function seeded(spoolCount: number): TestDb {
     finishDrying(t.db, session.key, null, at + 6 * 3_600_000);
   }
   startDrying(t.db, { spoolIds: dryable.slice(-3), plannedHours: 8 }, null, NOW.getTime() - 3_600_000);
+  // Any-brand staples with a days-left reminder (runs-out forecast): one rule per type + color of
+  // the first products, so Home and Shopping walk every matching product's usage (one query).
+  for (const product of t.db.select({ id: products.id }).from(products).orderBy(products.id).limit(6).all()) {
+    try {
+      createStapleGroup(t.db, { productId: product.id }, { minSealed: 1, minGrams: null, minDays: 21 });
+    } catch {
+      // Same type + color as an earlier one: that rule already counts it.
+    }
+  }
   return t;
 }
 

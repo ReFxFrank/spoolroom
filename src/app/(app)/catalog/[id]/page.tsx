@@ -47,6 +47,8 @@ import { PicturePanel } from "@/components/pictures/picture-panel";
 import { filamentDrawing } from "@/components/pictures/specs";
 import { pictureDetails } from "@/lib/pictures/service";
 import type { PictureDetails } from "@/lib/pictures/types";
+import { capitalize, daysLeftText, forecastBasisText, type Forecast } from "@/lib/forecast/logic";
+import { productForecast } from "@/lib/forecast/service";
 
 export const metadata: Metadata = { title: "Product" };
 
@@ -92,6 +94,8 @@ async function ProductView({
   const flash = FLASH[firstParam(sp.saved) ?? ""] ?? null;
   const picture = pictureDetails(db, { kind: "product", id: p.id });
   const anyBrand = archived ? null : stapleGroupForProduct(db, p.id);
+  // Runs-out forecast: how long what is on hand lasts at the pace of the last 60 days.
+  const forecast = productForecast(db, p.id, stock.gramsOnHand);
 
   return (
     <>
@@ -116,7 +120,7 @@ async function ProductView({
 
       <div className="grid gap-4 lg:grid-cols-3 lg:items-start">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
-          <OverviewCard detail={detail} picture={picture} />
+          <OverviewCard detail={detail} picture={picture} forecast={forecast} />
           <SpoolsCard detail={detail} />
           <Card>
             <CardHeader>
@@ -136,6 +140,8 @@ async function ProductView({
               isStaple={detail.isStaple}
               minSealed={detail.reorderRule?.minSealed ?? null}
               minGrams={detail.reorderRule?.minGrams ?? null}
+              minDays={detail.reorderRule?.minDays ?? null}
+              daysLeft={forecast.daysLeft}
               sealedCount={stock.counts.sealed}
               inUseCount={stock.counts.open + stock.counts.loaded}
               gramsOnHand={stock.gramsOnHand}
@@ -192,7 +198,7 @@ async function ProductView({
   );
 }
 
-function OverviewCard({ detail, picture }: { detail: ProductDetail; picture: PictureDetails }) {
+function OverviewCard({ detail, picture, forecast }: { detail: ProductDetail; picture: PictureDetails; forecast: Forecast }) {
   const { product: p, stock } = detail;
   const hexes = swatchHexes(p);
   const tiles: { status: SpoolStatus; label: string }[] = [
@@ -258,6 +264,7 @@ function OverviewCard({ detail, picture }: { detail: ProductDetail; picture: Pic
             </li>
           ))}
         </ul>
+        <ForecastLine forecast={forecast} gramsOnHand={stock.gramsOnHand} ordered={stock.counts.ordered} />
         <Link
           href={`/inventory?product=${p.id}&status=all`}
           className="link mt-3 inline-flex min-h-11 items-center gap-0.5 text-sm lg:min-h-0"
@@ -267,6 +274,31 @@ function OverviewCard({ detail, picture }: { detail: ProductDetail; picture: Pic
         </Link>
       </div>
     </Card>
+  );
+}
+
+/**
+ * Runs-out forecast under the stock tiles: "About 3 weeks left at your pace · + 1 on order" and
+ * "Based on 320 g used in the last 60 days." Never a guess: without enough history it says so.
+ * Hidden for a product with nothing on hand and no use in the window (nothing to say).
+ */
+function ForecastLine({ forecast, gramsOnHand, ordered }: { forecast: Forecast; gramsOnHand: number; ordered: number }) {
+  const { rate, daysLeft } = forecast;
+  if (gramsOnHand <= 0 && rate.usedG <= 0) return null;
+  const onOrder = ordered > 0 ? ` · + ${ordered} on order` : "";
+  return (
+    <div className="mt-3 text-sm" data-testid="product-forecast">
+      {daysLeft !== null ? (
+        <p className="font-medium text-fg tabular">
+          {gramsOnHand > 0 ? `${capitalize(daysLeftText(daysLeft))} at your pace` : "None on hand"}
+          {onOrder}
+        </p>
+      ) : null}
+      <p className={daysLeft !== null ? "muted mt-0.5 tabular" : "muted tabular"}>
+        {forecastBasisText(rate)}
+        {daysLeft === null && ordered > 0 ? ` ${ordered} on order.` : null}
+      </p>
+    </div>
   );
 }
 

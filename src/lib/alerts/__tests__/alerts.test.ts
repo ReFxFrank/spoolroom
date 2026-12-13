@@ -205,7 +205,9 @@ describe("delivery", () => {
     subscribe(null);
     saveDiscordWebhook(t.db, WEBHOOK);
     lowStaple();
+    // Delivery's clock pinned next to the alert (it skips alerts older than 24 h by the real clock).
     const r = await deliverPendingAlerts(t.db, {
+      now: () => T0 + 10,
       env: VAPID_ENV,
       pushSender: async () => {
         throw Object.assign(new Error("Socket timeout"), {});
@@ -222,9 +224,12 @@ describe("delivery", () => {
 
   it("follows the owner's channel switches and skips what isn't set up", async () => {
     lowStaple();
-    setAlertRoutes(t.db, { push: { stock: false, sync: true, spend: true, drying: true }, discord: { stock: true, sync: true, spend: true, drying: true } });
+    setAlertRoutes(t.db, {
+      push: { stock: false, sync: true, spend: true, drying: true, print_done: true, print_failed: true },
+      discord: { stock: true, sync: true, spend: true, drying: true, print_done: false, print_failed: false },
+    });
     const sender = vi.fn<PushSender>(async () => undefined);
-    await deliverPendingAlerts(t.db, { env: VAPID_ENV, pushSender: sender, fetch: async () => ({ ok: true, status: 204 }) });
+    await deliverPendingAlerts(t.db, { env: VAPID_ENV, pushSender: sender, fetch: async () => ({ ok: true, status: 204 }), now: () => T0 + 10 });
     const [row] = t.db.select().from(alerts).all();
     expect(row).toMatchObject({ pushStatus: "skipped", pushDetail: "Push is off for this kind", discordStatus: "skipped", discordDetail: "Discord not set up" });
     expect(sender).not.toHaveBeenCalled();
@@ -238,7 +243,7 @@ describe("delivery", () => {
     subscribe(null);
     lowStaple();
     const sender = vi.fn<PushSender>(async () => undefined);
-    await deliverPendingAlerts(t.db, { env: {}, pushSender: sender });
+    await deliverPendingAlerts(t.db, { env: {}, pushSender: sender, now: () => T0 + 10 });
     expect(t.db.select().from(alerts).all()[0]).toMatchObject({ pushStatus: "skipped", pushDetail: "Push not configured" });
     expect(sender).not.toHaveBeenCalled();
   });
@@ -249,7 +254,7 @@ describe("delivery", () => {
     evaluateAlerts(t.db, T0 + 5, { env: OFF });
     subscribe(null);
     const sender = vi.fn<PushSender>(async () => undefined);
-    await deliverPendingAlerts(t.db, { env: VAPID_ENV, pushSender: sender });
+    await deliverPendingAlerts(t.db, { env: VAPID_ENV, pushSender: sender, now: () => T0 + 10 });
     expect(t.db.select().from(alerts).all()[0]).toMatchObject({ pushStatus: "skipped", pushDetail: "Cleared before it was sent" });
     expect(sender).not.toHaveBeenCalled();
   });

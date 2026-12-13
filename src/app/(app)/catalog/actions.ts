@@ -34,6 +34,7 @@ import {
   updateProduct,
 } from "@/lib/inventory/products";
 import type { ProductInput, ProductUpdateInput } from "@/lib/inventory/schemas";
+import { parseStapleDays, STAPLE_NO_LIMIT_MESSAGE } from "@/lib/shopping/logic";
 import { formDataToObject } from "@/lib/inventory/schemas";
 import {
   parsePositiveId,
@@ -159,7 +160,7 @@ export async function setStapleAction(_prev: ActionState, formData: FormData): P
   const id = parsePositiveId(formData.get("id"));
   if (!id) return notFound("product");
   const staple = formData.get("staple") === "1";
-  const opts: { minSealed?: number; minGrams?: number | null } = {};
+  const opts: { minSealed?: number; minGrams?: number | null; minDays?: number | null } = {};
   if (staple && formData.has("minSealed")) {
     const raw = String(formData.get("minSealed") ?? "").trim();
     const minSealed = raw === "" ? 0 : Number(raw);
@@ -181,9 +182,14 @@ export async function setStapleAction(_prev: ActionState, formData: FormData): P
       opts.minGrams = grams;
     }
   }
-  if (staple && opts.minSealed === 0 && opts.minGrams === null) {
-    const message = "Set at least one limit: sealed spools or grams.";
-    return actionFail(message, { minSealed: message, minGrams: message }, formValues(formData));
+  if (staple && formData.has("minDays")) {
+    const days = parseStapleDays(String(formData.get("minDays") ?? ""));
+    if (!days.ok) return actionFail(days.message, { minDays: days.message }, formValues(formData));
+    opts.minDays = days.minDays;
+  }
+  if (staple && opts.minSealed === 0 && opts.minGrams === null && (opts.minDays ?? null) === null) {
+    const message = STAPLE_NO_LIMIT_MESSAGE;
+    return actionFail(message, { minSealed: message, minGrams: message, minDays: message }, formValues(formData));
   }
   try {
     setStaple(getDb(), id, staple, opts);

@@ -19,6 +19,8 @@ export const ALERT_GROUP_LABEL: Readonly<Record<AlertGroup, string>> = {
   sync: "Printer sync problems (Bambu sign-in, connection)",
   spend: "Label-photo monthly limit reached",
   drying: "Drying time is up",
+  print_done: "A print finished",
+  print_failed: "A print failed or was cancelled",
 };
 
 /** An alert as the in-app list shows it. */

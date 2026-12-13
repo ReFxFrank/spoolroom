@@ -509,7 +509,7 @@ export function buildDashboard(db: Db, now: number = Date.now(), opts: { env?: R
   const rank = { error: 0, warning: 1, info: 2 } as const;
   alerts.sort((a, b) => rank[a.kind] - rank[b.kind]);
 
-  const lowStock: TvLowStockItem[] = listLowStock(db).map((l) => ({
+  const lowStock: TvLowStockItem[] = listLowStock(db, now).map((l) => ({
     productName: l.label,
     material: l.material,
     type: filamentType(l.material, l.line),
@@ -520,7 +520,7 @@ export function buildDashboard(db: Db, now: number = Date.now(), opts: { env?: R
   }));
   // Any-brand staples are their own rows after the product staples (as in alerts), with the swatch
   // of the product bought last (the shopping item's suggestion).
-  for (const g of listLowStapleGroups(db)) {
+  for (const g of listLowStapleGroups(db, now)) {
     const sw = g.suggested?.swatchHex ?? null;
     lowStock.push({
       productName: g.label,

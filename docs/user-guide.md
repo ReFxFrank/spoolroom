@@ -147,6 +147,16 @@ When a staple runs low it goes on the **Shopping** list by itself (and comes off
 is back), with the product you bought last suggested. Add your own items too. **Copy as text**
 gives you the list for a message or a store's search box.
 
+**How long will it last?** SPOOLROOM looks at how much of a filament you actually used in the last
+60 days (prints, weigh-ins and remaining set by hand, counted the same way as Stats) and shows how
+long what you have on hand lasts at that pace: "about 5 days left", "about 3 weeks left", "more
+than 6 months left". You see it on the product page (with what it is based on), on Home's Staples
+card, on shopping list items and on any-brand staples. Spools on order don't count as on hand; they
+are shown next to it. Until a filament has 2 weeks and 50 g of use behind it, it says "not enough
+history yet" instead of guessing. A staple rule can also remind you **before** you run out: set
+"Days left under" (for example 14 days) and it goes on the shopping list, with an alert, as soon as
+fewer days are left at your pace.
+
 **Reorder** (from Shopping, Home, a purchase or a spool) groups what you need by store with links
 to the product pages, then **I placed the order** records the purchase with *ordered* spools, ready
 to be received.
@@ -168,6 +178,15 @@ printer sync being down for 15 minutes and the label photo spending cap. Mainten
 shows on Home, the Maintenance screen and the TV. They appear as a badge in the
 app; each person can also get them as **phone notifications** (**Settings › Alerts**, per device),
 and the owner can send them to a **Discord** channel. Each person has their own read state.
+
+**Print notifications.** When a synced printer finishes or fails a print, SPOOLROOM sends one
+notification, for example "Workshop finished: Benchy" with how long it took, the grams per spool
+("42 g S-0042 PLA Basic Jade White") and the filament cost when the spools have a price. It waits
+up to 10 minutes for the print's grams from Bambu Cloud, then says "Grams not known yet" if they
+haven't come. Tapping it opens the print. These are notifications only, with no badge. They go to
+phones by default and to Discord only if the owner turns that on (**Settings › Alerts › What goes
+where**); anyone can turn them off for their own devices under **Notifications on your devices**.
+Prints that ended while SPOOLROOM was down for more than an hour are not announced afterwards.
 
 ## Stats
 

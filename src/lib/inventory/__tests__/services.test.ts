@@ -747,7 +747,10 @@ describe("settings", () => {
       translate_enabled: true,
       label_photo_monthly_cap_cents: 5000,
       owner_display_name: "Owner",
-      alert_routes: { push: { stock: true, sync: true, spend: true, drying: true }, discord: { stock: true, sync: true, spend: true, drying: true } },
+      alert_routes: {
+        push: { stock: true, sync: true, spend: true, drying: true, print_done: true, print_failed: true },
+        discord: { stock: true, sync: true, spend: true, drying: true, print_done: false, print_failed: false },
+      },
       drying_open_days: { defaultDays: 30, byType: {} },
     });
     expect(updateSettings(t.db, { currency: "eur", default_vendor: " Micro Center " })).toMatchObject({

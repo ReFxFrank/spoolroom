@@ -111,7 +111,7 @@ const OWNER_ONLY_ACTIONS: Record<string, () => Promise<unknown>> = {
   "alertSettings.removeDiscordWebhookAction": () => alertSettings.removeDiscordWebhookAction(),
   "alertSettings.testDiscordWebhookAction": () => alertSettings.testDiscordWebhookAction(),
   "alertSettings.setAlertRoutesAction": () =>
-    alertSettings.setAlertRoutesAction({ routes: { push: { stock: false, sync: false, spend: false, drying: false }, discord: { stock: false, sync: false, spend: false, drying: false } } }),
+    alertSettings.setAlertRoutesAction({ routes: { push: { stock: false, sync: false, spend: false, drying: false, print_done: false, print_failed: false }, discord: { stock: false, sync: false, spend: false, drying: false, print_done: false, print_failed: false } } }),
   // Drying log: the "open too long" thresholds (Settings › Drying).
   "dryingSettings.saveDryingSettingsAction": () => dryingSettings.saveDryingSettingsAction({ ok: false }, form({ defaultDays: "5" })),
   // Try-it sample data (Home empty state, Settings › Sample data).
@@ -211,7 +211,10 @@ describe("owner-only Server Actions", () => {
     expect(saved).toMatchObject({ ok: true });
     expect(JSON.stringify(saved)).not.toContain("abcdefghij");
     expect(t.db.select().from(alertConfig).get()?.discordUrl).toBe(WEBHOOK);
-    const routes = { push: { stock: true, sync: false, spend: true, drying: false }, discord: { stock: false, sync: true, spend: false, drying: true } };
+    const routes = {
+      push: { stock: true, sync: false, spend: true, drying: false, print_done: false, print_failed: true },
+      discord: { stock: false, sync: true, spend: false, drying: true, print_done: true, print_failed: false },
+    };
     expect(await alertSettings.setAlertRoutesAction({ routes })).toMatchObject({ ok: true });
     expect(t.db.select().from(appSettings).all().find((r) => r.key === "alert_routes")?.value).toEqual(routes);
     expect(await alertSettings.removeDiscordWebhookAction()).toMatchObject({ ok: true });
@@ -233,6 +236,10 @@ describe("owner-only Server Actions", () => {
     const owners = t.db.insert(pushSubscriptions).values({ memberId: null, endpoint: "https://fcm.googleapis.com/fcm/send/owner", p256dh: "k", auth: "a" }).returning().get();
     expect(await alertSettings.removePushDeviceAction({ id: owners.id })).toMatchObject({ ok: true, message: "That device was already removed." });
     expect(t.db.select().from(pushSubscriptions).all()).toHaveLength(1);
+    // Print-done pushes: each person turns them off for themselves only.
+    expect(await alertSettings.setMyPrintPushAction({ on: false })).toMatchObject({ ok: true });
+    expect(await alertSettings.setMyPrintPushAction({ on: "no" })).toMatchObject({ ok: false });
+    expect(t.db.select().from(appSettings).all().find((r) => r.key === "print_push_off")?.value).toEqual({ owner: false, members: [memberId] });
   });
 
   it("the owner saves the drying thresholds", async () => {

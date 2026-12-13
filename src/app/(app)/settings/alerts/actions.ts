@@ -3,7 +3,8 @@
 /*
  * Settings › Alerts (Phase 6).
  * - Push devices: every person (owner or member) subscribes, tests and removes their OWN devices
- *   (requireSession; rows are keyed by actorMemberId, so nobody can touch someone else's).
+ *   (requireSession; rows are keyed by actorMemberId, so nobody can touch someone else's), and turns
+ *   print-done pushes on or off for themselves.
  * - Discord webhook and the per-channel switches: owner only (requireOwner, listed in
  *   EXPECTED_OWNER_ONLY). The webhook URL is never sent back to the browser or logged.
  */
@@ -28,6 +29,7 @@ import { actorMemberId } from "@/lib/auth/actor";
 import { requireOwner, requireSession } from "@/lib/auth/session";
 import { isInventoryError, logUnexpectedError } from "@/lib/inventory/errors";
 import { setAlertRoutes } from "@/lib/inventory/settings";
+import { setPrintPushFor } from "@/lib/print-notify/service";
 
 function failure(e: unknown, scope = "alerts"): ActionState {
   if (isInventoryError(e)) return actionFail(e.message, e.fieldErrors);
@@ -59,6 +61,19 @@ export async function removePushDeviceAction(input: { id?: number; endpoint?: st
     const removed = removePushDevice(getDb(), actorMemberId(session.actor), which);
     refresh();
     return removed ? actionOk("Notifications are off for that device.") : actionOk("That device was already removed.");
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+/** The caller's own choice: print-done pushes on their devices or not (the owner's switches still apply). */
+export async function setMyPrintPushAction(input: { on?: unknown }): Promise<ActionState> {
+  const session = await requireSession();
+  if (typeof input?.on !== "boolean") return actionFail("That switch didn't look right. Reload the page.");
+  try {
+    setPrintPushFor(getDb(), actorMemberId(session.actor), input.on);
+    refresh();
+    return actionOk(input.on ? "You'll get a push when a print finishes or fails." : "No more print pushes on your devices.");
   } catch (e) {
     return failure(e);
   }

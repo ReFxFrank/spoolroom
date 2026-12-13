@@ -75,6 +75,11 @@ export type SeedOp =
    * print on the 5th of the month after.
    */
   | { op: "statsHistory"; brandName: string; material: string; colorName: string; storeHex: string; monthsAgo: number; orderNumber: string }
+  /**
+   * Runs-out forecast: an open spool of the product bought `startDaysAgo`, then set by hand to each
+   * reading ([days ago, grams left], oldest first), through the app's own setRemainingManually.
+   */
+  | { op: "usageHistory"; productId: number; startDaysAgo: number; readings: [number, number][] }
   /** Drying log: open spools opened `openedDaysAgo` days back (never dried). */
   | { op: "openSpools"; productId: number; quantity: number; openedDaysAgo: number }
   /** Drying log: each spool's dried date (epoch ms or null) and the sessions it was in. */
@@ -234,6 +239,7 @@ export type SeedResult =
   | { op: "syncPrompts"; prompts: { id: number; kind: string; serial: string | null; unitIndex: number | null; trayIndex: number | null }[] }
   | { op: "statsHistory"; productId: number; months: { purchase: string; next: string } }
   | { op: "openSpools"; spools: SeedSpool[] }
+  | { op: "usageHistory"; spool: SeedSpool }
   | {
       op: "dryingInfo";
       spools: { code: string; driedAt: number | null; sessions: { startedAt: number; endedAt: number | null; quick: boolean; temperatureC: number | null; method: string | null }[] }[];

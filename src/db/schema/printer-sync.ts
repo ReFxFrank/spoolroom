@@ -431,12 +431,20 @@ export const printerSyncPrintJobs = sqliteTable(
     cloudWeightG: real("cloud_weight_g"),
     reviewReason: text("review_reason"),
     bookedAt: integer("booked_at"),
+    /**
+     * When the print-done notification for this print was decided (sent, or deliberately not sent:
+     * end not seen, both channels off). Set once, before anything is sent, so a print is announced at
+     * most once whatever restarts or repeated reports follow (src/lib/print-notify). Null = not yet,
+     * or a print that ended before the feature shipped (never announced).
+     */
+    notifiedAt: integer("notified_at"),
     ...timestamps,
   },
   (t) => [
     uniqueIndex("printer_sync_print_jobs_task_uq").on(t.serial, t.taskId).where(sql`${c(t.taskId)} is not null`),
     index("printer_sync_print_jobs_status_idx").on(t.status, t.nextFetchAt),
     index("printer_sync_print_jobs_serial_idx").on(t.serial, t.startedAt),
+    index("printer_sync_print_jobs_ended_idx").on(t.endedAt),
     check("printer_sync_print_jobs_status_chk", inList(t.status, PRINT_JOB_STATUSES)),
     check("printer_sync_print_jobs_result_chk", sql`${c(t.result)} is null or ${inList(t.result, PRINT_RESULTS)}`),
     check("printer_sync_print_jobs_snapshot_json", jsonCheck(t.snapshot, "array")),

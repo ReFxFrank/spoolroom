@@ -213,8 +213,8 @@ describe("limits", () => {
     expect(updateStapleGroup(t.db, g.id, { minSealed: 2, minGrams: null })).toMatchObject({ minSealed: 2, minGrams: null });
     expect(() => updateStapleGroup(t.db, 999, { minSealed: 2, minGrams: null })).toThrow(/doesn't exist/);
 
-    expect(parseStapleLimits("2", "")).toEqual({ ok: true, minSealed: 2, minGrams: null });
-    expect(parseStapleLimits("", "1,500 g")).toEqual({ ok: true, minSealed: 0, minGrams: 1500 });
+    expect(parseStapleLimits("2", "")).toEqual({ ok: true, minSealed: 2, minGrams: null, minDays: null });
+    expect(parseStapleLimits("", "1,500 g")).toEqual({ ok: true, minSealed: 0, minGrams: 1500, minDays: null });
     expect(parseStapleLimits("0", "")).toMatchObject({ ok: false, field: "both" });
     expect(parseStapleLimits("1.5", "")).toMatchObject({ ok: false, field: "minSealed" });
     expect(parseStapleLimits("1", "abc")).toMatchObject({ ok: false, field: "minGrams" });

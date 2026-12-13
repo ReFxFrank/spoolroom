@@ -5,14 +5,17 @@
  * - listens to the printer sync change bus and evaluates ~2 s after a report changed something or
  *   a print was booked (a slot load can open a sealed spool), so a printer-made drop shows within
  *   one sync. Read-only: it never touches the MQTT side;
- * - queues delivery of whatever is pending after each run.
+ * - queues delivery of whatever is pending after each run;
+ * - announces prints that ended (print-done notifications, src/lib/print-notify) on the same ticks:
+ *   once a minute and ~2 s after a print ended or was booked.
  * Never throws and never crashes the server.
  */
 import "server-only";
 import type { DbLike } from "@/lib/inventory/db";
 import { describeUnexpectedError } from "@/lib/inventory/errors";
 import { subscribePrinterSync, type PrinterSyncChange } from "@/lib/printer-sync/status";
-import { configureAlertDelivery, scheduleAlertDelivery } from "./deliver";
+import { collectPrintNotices } from "@/lib/print-notify/service";
+import { configureAlertDelivery, queuePrintNotices, scheduleAlertDelivery } from "./deliver";
 import { evaluateAlerts } from "./evaluate";
 
 export const ALERTS_TICK_MS = 60_000;
@@ -27,6 +30,11 @@ function runOnce(getDb: () => DbLike): void {
     scheduleAlertDelivery();
   } catch (e) {
     console.error(`[alerts] evaluation failed: ${describeUnexpectedError(e)}`);
+  }
+  try {
+    queuePrintNotices(collectPrintNotices(getDb(), Date.now()));
+  } catch (e) {
+    console.error(`[alerts] print notifications failed: ${describeUnexpectedError(e)}`);
   }
 }
 

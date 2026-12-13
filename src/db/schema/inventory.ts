@@ -574,6 +574,12 @@ export const reorderRules = sqliteTable(
      * so the column is a plain nullable ADD COLUMN without a table rebuild (migration 0010).
      */
     minGrams: real("min_grams"),
+    /**
+     * Remind me when less than this many days are left at the recent pace (runs-out forecast,
+     * src/lib/forecast). Null = off. Validated by setStaple (1 to 365); no CHECK, so the column is a
+     * plain nullable ADD COLUMN without a table rebuild.
+     */
+    minDays: integer("min_days"),
     notes: text("notes"),
     ...timestamps,
   },
@@ -613,6 +619,8 @@ export const stapleGroups = sqliteTable(
     minSealed: integer("min_sealed").notNull().default(1),
     /** Remind me under this many grams on hand across the group; null = no grams limit. */
     minGrams: real("min_grams"),
+    /** Remind me with fewer than this many days left at the group's pace; null = off (no CHECK: plain ADD COLUMN). */
+    minDays: integer("min_days"),
     notes: text("notes"),
     ...timestamps,
   },
@@ -680,7 +688,8 @@ export interface AppSettingValues {
   label_photo_monthly_cap_cents: number;
   /**
    * Which alert groups go to web push and to Discord (Phase 6; owner-only in Settings › Alerts). The
-   * in-app list and badge always show every alert. Default: everything on.
+   * in-app list and badge always show every alert. Default: everything on, except print-done
+   * notifications on Discord (off).
    */
   alert_routes: AlertRoutes;
   /**
@@ -697,8 +706,12 @@ export interface DryingOpenDays {
   byType: Record<string, number>;
 }
 
-/** Alert groups: stock (staples, hotends / plates), sync (Bambu sign-in, the sync worker), spend (label-photo cap). */
-export const ALERT_GROUPS = ["stock", "sync", "spend", "drying"] as const;
+/**
+ * Alert groups: stock (staples, hotends / plates), sync (Bambu sign-in, the sync worker), spend
+ * (label-photo cap), drying (time is up), and the print-done notifications (src/lib/print-notify:
+ * a print finished / failed or was cancelled; notifications only, never an alert row or a badge).
+ */
+export const ALERT_GROUPS = ["stock", "sync", "spend", "drying", "print_done", "print_failed"] as const;
 export type AlertGroup = (typeof ALERT_GROUPS)[number];
 /** Outside channels the owner can switch per group (the in-app badge is always on). */
 export const ALERT_CHANNELS = ["push", "discord"] as const;
@@ -719,8 +732,9 @@ export const DEFAULT_APP_SETTINGS: AppSettingValues = {
   label_photo_monthly_cap_cents: 5000,
   owner_display_name: "Owner",
   alert_routes: {
-    push: { stock: true, sync: true, spend: true, drying: true },
-    discord: { stock: true, sync: true, spend: true, drying: true },
+    // Print-done notifications: push on, Discord off until the owner turns it on.
+    push: { stock: true, sync: true, spend: true, drying: true, print_done: true, print_failed: true },
+    discord: { stock: true, sync: true, spend: true, drying: true, print_done: false, print_failed: false },
   },
   drying_open_days: { defaultDays: 30, byType: {} },
 };

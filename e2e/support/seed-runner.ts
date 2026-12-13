@@ -23,7 +23,7 @@ import { createLocation, createPrinter } from "@/lib/inventory/locations";
 import { createProduct } from "@/lib/inventory/products";
 import { getLabelPhotoSettings, setLabelPhotoSettings, unmarkBothPackagingGtins } from "@/lib/inventory/settings";
 import { createPurchase } from "@/lib/inventory/purchases";
-import { createSpools, getSpoolByCode, recordPrintUsage, recordWeighIn } from "@/lib/inventory/spools";
+import { createSpools, getSpoolByCode, recordPrintUsage, recordWeighIn, setRemainingManually } from "@/lib/inventory/spools";
 import { monthKey } from "@/lib/stats/range";
 import { logLabelPhotoCall } from "@/lib/label-photo/log";
 import { bookPrintJob, listPrintJobs, listPrintUsage } from "@/lib/printer-sync/usage";
@@ -463,6 +463,12 @@ async function run(db: Db, op: SeedOp): Promise<SeedResult> {
       recordWeighIn(db, { spoolId: a.id, grossG: 880 + 200, emptySpoolG: 200 }, day(0, 14));
       recordPrintUsage(db, { spoolId: a.id, grams: 60, printTaskId: null, note: "e2e print", occurredAt: day(1, 5) }, day(1, 5), null);
       return { op: "statsHistory", productId, months };
+    }
+    case "usageHistory": {
+      const day = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000);
+      const [spool] = createSpools(db, { productId: op.productId, quantity: 1, status: "open" }, day(op.startDaysAgo));
+      for (const [daysAgo, grams] of op.readings) setRemainingManually(db, { spoolId: spool.id, remainingG: grams }, day(daysAgo));
+      return { op: "usageHistory", spool: { id: spool.id, code: spool.code } };
     }
     case "printHistory":
       return printHistory(db);

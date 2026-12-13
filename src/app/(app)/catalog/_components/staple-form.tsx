@@ -7,6 +7,7 @@ import { Field, NumberInput } from "@/components/forms/field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { useToast } from "@/components/ui/toast";
 import { formatGrams } from "@/lib/format";
+import { daysLeftText, FORECAST_WINDOW_DAYS } from "@/lib/forecast/logic";
 import { gramsLow, sealedLow, stapleRuleText } from "@/lib/shopping/logic";
 import { setStapleAction } from "../actions";
 
@@ -16,6 +17,10 @@ type StapleFormProps = {
   minSealed: number | null;
   /** The rule's grams limit; null = none. */
   minGrams: number | null;
+  /** The rule's days-left limit; null = none. */
+  minDays: number | null;
+  /** Days what is on hand lasts at the recent pace (runs-out forecast); null = not enough history. */
+  daysLeft: number | null;
   sealedCount: number;
   /** Open + loaded spools. */
   inUseCount: number;
@@ -27,10 +32,22 @@ type StapleFormProps = {
 /**
  * Staple rule editor with a plain explanation (the owner asked what "staple" means). A staple is a
  * filament the owner always wants on the shelf: when fewer sealed spools than "keep at least" are left,
- * or fewer grams than "remind me under", it shows under Low stock, goes on the shopping list and
- * sends an alert. Either limit can be off (sealed 0 / grams blank), not both.
+ * fewer grams than "remind me under", or fewer days left at the recent pace than "days left under",
+ * it shows under Low stock, goes on the shopping list and sends an alert. Each limit can be off
+ * (sealed 0 / grams blank / days blank), not all three.
  */
-export function StapleForm({ productId, isStaple, minSealed, minGrams, sealedCount, inUseCount, gramsOnHand, orderedCount }: StapleFormProps) {
+export function StapleForm({
+  productId,
+  isStaple,
+  minSealed,
+  minGrams,
+  minDays,
+  daysLeft,
+  sealedCount,
+  inUseCount,
+  gramsOnHand,
+  orderedCount,
+}: StapleFormProps) {
   const [state, formAction] = useActionState(setStapleAction, INITIAL_ACTION_STATE);
   const { toast } = useToast();
   const shown = useRef<ActionState>(INITIAL_ACTION_STATE);
@@ -41,13 +58,15 @@ export function StapleForm({ productId, isStaple, minSealed, minGrams, sealedCou
     if (state.message) toast(state.message, { tone: state.ok ? "success" : "error" });
   }, [state, toast]);
 
-  const rule = { minSealed: minSealed ?? 1, minGrams };
+  const rule = { minSealed: minSealed ?? 1, minGrams, minDays };
   const lowSealed = isStaple && sealedLow({ sealed: sealedCount, minSealed: rule.minSealed });
   const lowGrams = isStaple && gramsLow({ remainingG: gramsOnHand, minGrams: rule.minGrams });
+  const lowDays = isStaple && rule.minDays !== null && daysLeft !== null && daysLeft < rule.minDays;
   const now = [
     `${sealedCount} sealed`,
     inUseCount > 0 ? `${inUseCount} in use` : null,
     `${formatGrams(gramsOnHand)} on hand`,
+    daysLeft !== null ? daysLeftText(daysLeft) : null,
     orderedCount > 0 ? `${orderedCount} on order` : null,
   ].filter(Boolean);
 
@@ -72,7 +91,7 @@ export function StapleForm({ productId, isStaple, minSealed, minGrams, sealedCou
           ) : null}
           {isStaple ? (
             <p className="muted mt-1 text-sm tabular" data-testid="staple-now">
-              {lowSealed || lowGrams ? <span className="font-medium text-fg">Low now: </span> : "Now: "}
+              {lowSealed || lowGrams || lowDays ? <span className="font-medium text-fg">Low now: </span> : "Now: "}
               {now.join(" · ")}
               {lowGrams && rule.minGrams !== null ? ` (under ${formatGrams(rule.minGrams)})` : null}
             </p>
@@ -102,10 +121,22 @@ export function StapleForm({ productId, isStaple, minSealed, minGrams, sealedCou
                 defaultValue={rule.minGrams === null ? "" : String(rule.minGrams)}
               />
             </Field>
+            <Field label="Days left under" hint="Blank = off" error={state.fieldErrors?.minDays}>
+              <NumberInput
+                key={`d${rule.minDays ?? ""}`}
+                name="minDays"
+                inputMode="numeric"
+                unit="days"
+                placeholder="14"
+                defaultValue={rule.minDays === null ? "" : String(rule.minDays)}
+              />
+            </Field>
           </div>
           <p className="field-hint -mt-1">
-            Grams count what is left on sealed, open and loaded spools, the same figures as Inventory. Spools on order
-            don&apos;t count as on hand; while they cover what is missing, it stays off the shopping list.
+            Grams count what is left on sealed, open and loaded spools, the same figures as Inventory. Days left use how
+            fast you used it in the last {FORECAST_WINDOW_DAYS} days; until there are 2 weeks and 50 g of use, that limit
+            waits. Spools on order don&apos;t count as on hand; while they cover what is missing, it stays off the
+            shopping list.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <SubmitButton name="staple" value="1" variant="secondary" size="sm">
