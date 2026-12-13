@@ -391,6 +391,28 @@ export interface PrintSnapshotSlot {
   mapped?: boolean;
 }
 
+/**
+ * A running print's planned grams per slot for the run-out warning (printer_sync_print_jobs.plan_grams_json).
+ * - state "pending": cloud lookups still to come (`tries` made so far, at most 3);
+ *   "known": `slots` holds the slicer's grams per slot; "none": SPOOLROOM gave up (`reason`).
+ * - source: "cloud" (the running task's per-slot weights), "cloud_total" (the task's total weight
+ *   on the one slot the slicer mapped), "past_print" (the newest finished print of the same model on
+ *   the same printer and slots, `pastJobId`).
+ * - warned: slot keys ("unit:tray") already warned about (once per print per slot); noted: slot
+ *   keys already written to the sync log as "no spool linked" (logged once).
+ */
+export interface PrintRunoutPlan {
+  state: "pending" | "known" | "none";
+  tries: number;
+  source: "cloud" | "cloud_total" | "past_print" | null;
+  pastJobId?: number | null;
+  slots: { unit: number; tray: number; grams: number }[];
+  reason?: string | null;
+  decidedAt?: number | null;
+  warned: string[];
+  noted: string[];
+}
+
 /** Active-tray changes while the print ran, with the progress at that moment (for backup-slot splits). */
 export interface PrintTimelineEntry {
   at: number;
@@ -438,6 +460,16 @@ export const printerSyncPrintJobs = sqliteTable(
      * or a print that ended before the feature shipped (never announced).
      */
     notifiedAt: integer("notified_at"),
+    /**
+     * Run-out warning (src/lib/print-notify/runout*.ts): the print's planned grams per slot and the
+     * state of the lookup that found them (at most 3 Bambu Cloud task lookups in the first ~2
+     * minutes, else the newest finished print of the same model), plus which slots were warned
+     * about. Null = never looked at (prints before the feature, or not eligible). No CHECK: added by
+     * a plain nullable ADD COLUMN; readers parse it leniently (runout.ts parseRunoutPlan).
+     */
+    planGramsJson: text("plan_grams_json", { mode: "json" }).$type<PrintRunoutPlan>(),
+    /** When the first run-out warning for this print was claimed (before it was sent). Null = none. */
+    runoutWarnedAt: integer("runout_warned_at"),
     ...timestamps,
   },
   (t) => [

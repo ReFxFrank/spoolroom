@@ -180,8 +180,8 @@ export const printFinish = () => delta({ gcode_state: "FINISH", mc_percent: 100,
 export const printCancelled = () => delta({ gcode_state: "FAILED", mc_percent: 0, print_error: 50348044 });
 export const printIdle = () => delta({ gcode_state: "IDLE", mc_percent: 0, ams: { tray_now: "255" } });
 
-/** A my/tasks hit as Bambu Cloud lists it (status 2 = finished, 3 = failed / cancelled). `ams` = flat AMS slot. */
-export function cloudTask(o: { id: string; title: string; status: 2 | 3; slots: { ams: number; weight: number; type: string; filamentId?: string }[] }) {
+/** A my/tasks hit as Bambu Cloud lists it (status 2 = finished, 3 = failed / cancelled, 4 = running). `ams` = flat AMS slot. */
+export function cloudTask(o: { id: string; title: string; status: 2 | 3 | 4; slots: { ams: number; weight: number; type: string; filamentId?: string }[] }) {
   return {
     id: Number(o.id),
     designId: 0,

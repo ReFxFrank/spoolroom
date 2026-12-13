@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ROOT_DIR } from "./env.mjs";
 import { waitForApp } from "./support/app";
-import { addSpools, ensureLocation, ensurePurchase, ensurePrinter, ensureProduct, printHistory, PRODUCTS } from "./support/seed";
+import { addSpools, ensureLocation, ensurePurchase, ensurePrinter, ensureProduct, printHistory, PRODUCTS, willItFit } from "./support/seed";
 
 // Phase 7 accessibility pass (WCAG 2.2 AA): axe on every main screen, signed in and signed out,
 // in light and dark mode, at phone (390 x 844) and desktop (1280 x 800) sizes. Fails on any
@@ -106,6 +106,7 @@ test.describe("accessibility (axe, WCAG 2.2 AA)", () => {
     "/printers",
     "/prints",
     "/prints/models",
+    "/prints/fit",
     "/purchases",
     "/purchases/new",
     "/purchases/import",
@@ -142,6 +143,17 @@ test.describe("accessibility (axe, WCAG 2.2 AA)", () => {
       `/locations/${locationId}/edit`,
       `/prints/${printJobId}`,
     ]) {
+      const r = await auditEverywhere(page, route, { signedIn: true });
+      if (Object.keys(r).length) found[route] = r;
+    }
+    expect(found).toEqual({});
+  });
+
+  test("signed in: Will it fit? (a model checked against the printers, and one never finished)", async ({ page }) => {
+    test.setTimeout(240_000);
+    willItFit();
+    const found: Record<string, Record<string, Finding[]>> = {};
+    for (const route of ["/prints/fit?model=fit+bracket", "/prints/fit?model=fit+never+done", "/prints/fit?q=zzzz"]) {
       const r = await auditEverywhere(page, route, { signedIn: true });
       if (Object.keys(r).length) found[route] = r;
     }

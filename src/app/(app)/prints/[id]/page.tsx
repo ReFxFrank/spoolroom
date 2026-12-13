@@ -6,6 +6,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { Swatch } from "@/components/swatch";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { KeyValueList, type KeyValueItem } from "@/components/ui/key-value";
 import { Pill } from "@/components/ui/status-pill";
@@ -13,7 +14,7 @@ import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
 import { syncClock } from "@/lib/printer-sync/view";
 import { formatGrams, formatPercent } from "@/lib/format";
-import { formatDuration } from "@/lib/prints/models";
+import { formatDuration, modelKey } from "@/lib/prints/models";
 import { getPrintDetail, spoolProductTitle, type PrintDetail, type PrintLine } from "@/lib/prints/service";
 import { lineSwatch, OutcomePill } from "../_components/print-parts";
 import { dateTimeText, gramsText, lineMoneyText, moneyText } from "../_lib/format";
@@ -39,6 +40,7 @@ async function Print({ params }: { params: PageProps<"/prints/[id]">["params"] }
   if (!print) notFound();
   const now = syncClock();
   const running = print.outcome === "printing";
+  const fitKey = modelKey(print.rawName);
 
   const details: KeyValueItem[] = [
     { label: "Printer", value: print.printerName },
@@ -65,6 +67,11 @@ async function Print({ params }: { params: PageProps<"/prints/[id]">["params"] }
         <p className="muted mt-1 text-[0.9375rem] lg:text-sm">
           {print.printerName} · {dateTimeText(print.startedAt)}
         </p>
+        {fitKey ? (
+          <Link href={`/prints/fit?model=${encodeURIComponent(fitKey)}`} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })} data-testid="print-fit">
+            Will it fit?
+          </Link>
+        ) : null}
       </header>
 
       <div className="flex flex-col gap-4">

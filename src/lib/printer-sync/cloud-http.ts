@@ -15,7 +15,9 @@
  *
  * Endpoints (OpenBambuAPI cloud-http.md; ha-bambulab, MIT): email code, code login, the uid from
  * /my/preference, the bound printers from /iot-service/api/user/bind and the task history
- * /user-service/my/tasks (called only once per print FINISH/FAILED, never on a timer).
+ * /user-service/my/tasks (once per print FINISH/FAILED with bounded retries, and, the owner's decision
+ * 2026-12-13, at most 3 times in the first ~2 minutes after a print starts for the run-out warning;
+ * never on a timer otherwise).
  */
 import "server-only";
 import { z } from "zod";
@@ -471,7 +473,8 @@ export class BambuHttpClient {
 
   /**
    * Task history (raw hits; the usage module parses them). Call once per print FINISH/FAILED
-   * transition (plus its bounded retries), never on a timer.
+   * transition (plus its bounded retries), and at most 3 times in the first ~2 minutes after a print
+   * starts (runout-plan.ts, the owner's decision 2026-12-13); never on a timer otherwise.
    */
   async getTasks(token: string, opts: { deviceId?: string; limit?: number; after?: string } = {}): Promise<unknown[]> {
     const limit = Math.max(1, Math.min(opts.limit ?? 10, 50));

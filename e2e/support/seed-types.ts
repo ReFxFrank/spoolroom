@@ -93,6 +93,14 @@ export type SeedOp =
    */
   | { op: "printHistory" }
   /**
+   * "Will it fit?" (idempotent): a hand-made printer "Fit Bench" (AMS lite) with a third-party Sunlu
+   * "Fit White" PLA (300 g) and an Overture "Fit Teal" PETG with 20 g loaded, a sealed Fit Teal on
+   * "Fit Shelf", and prints on a serial-only printer: "Fit Bracket" finished twice (50 g, then the
+   * reference: 100 g Bambu Fit White + 40 g Fit Teal) and failed once after that, "Fit Never Done"
+   * only failed.
+   */
+  | { op: "willItFit" }
+  /**
    * Sample-data spec: save every inventory table to a JSON file (the app's own backup), empty the
    * inventory so SPOOLROOM looks brand new, and put the file back afterwards. Sign-in is untouched.
    */
@@ -184,6 +192,9 @@ export type SeedPrintJob = {
   result: string | null;
   lastPercent: number | null;
   reviewReason: string | null;
+  /** Run-out warning: the plan's state (null = never looked at) and when the first warning was claimed. */
+  planState: string | null;
+  runoutWarnedAt: number | null;
   usage: { unitIndex: number; trayIndex: number; spoolId: number | null; grams: number; factor: number; status: string }[];
 };
 
@@ -247,6 +258,12 @@ export type SeedResult =
   | { op: "snapshotInventory" }
   | { op: "wipeInventory" }
   | { op: "restoreInventory" }
+  | {
+      op: "willItFit";
+      printerName: string;
+      jobs: Record<"old" | "reference" | "failed" | "never", number>;
+      spools: { loadedWhite: SeedSpool; loadedTeal: SeedSpool; shelfTeal: SeedSpool };
+    }
   | { op: "printHistory"; serials: { p1s: string; p2s: string }; spools: { white: SeedSpool; teal: SeedSpool; grey: SeedSpool }; jobs: Record<"pod1" | "pod2" | "cjk" | "running", number> };
 
 export type SeedLabelPhotoCall = {

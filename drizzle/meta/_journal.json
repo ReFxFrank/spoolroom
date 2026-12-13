@@ -141,6 +141,13 @@
       "when": 1797172900302,
       "tag": "0019_cold_guardian",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797198778709,
+      "tag": "0020_daffy_silvermane",
+      "breakpoints": true
     }
   ]
 }

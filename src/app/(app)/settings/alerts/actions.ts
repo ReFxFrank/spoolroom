@@ -4,7 +4,7 @@
  * Settings › Alerts (Phase 6).
  * - Push devices: every person (owner or member) subscribes, tests and removes their OWN devices
  *   (requireSession; rows are keyed by actorMemberId, so nobody can touch someone else's), and turns
- *   print-done pushes and the weekly summary on or off for themselves.
+ *   print pushes (print done, failed, may run out) and the weekly summary on or off for themselves.
  * - Discord webhook, the per-channel switches, the weekly summary's day and hour and its test: owner only (requireOwner, listed in
  *   EXPECTED_OWNER_ONLY). The webhook URL is never sent back to the browser or logged.
  */
@@ -69,14 +69,14 @@ export async function removePushDeviceAction(input: { id?: number; endpoint?: st
   }
 }
 
-/** The caller's own choice: print-done pushes on their devices or not (the owner's switches still apply). */
+/** The caller's own choice: print pushes (done, failed, may run out) on their devices or not (the owner's switches still apply). */
 export async function setMyPrintPushAction(input: { on?: unknown }): Promise<ActionState> {
   const session = await requireSession();
   if (typeof input?.on !== "boolean") return actionFail("That switch didn't look right. Reload the page.");
   try {
     setPrintPushFor(getDb(), actorMemberId(session.actor), input.on);
     refresh();
-    return actionOk(input.on ? "You'll get a push when a print finishes or fails." : "No more print pushes on your devices.");
+    return actionOk(input.on ? "You'll get a push when a print finishes, fails or may run out of filament." : "No more print pushes on your devices.");
   } catch (e) {
     return failure(e);
   }

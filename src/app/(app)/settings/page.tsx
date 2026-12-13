@@ -257,8 +257,8 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
         title="Your data"
         description={
           isOwner
-            ? "Download everything as a JSON backup, or spreadsheets of your spools and purchases."
-            : "Download spreadsheets of the spools and purchases."
+            ? "Download everything as a JSON backup."
+            : "Backups are kept by the owner."
         }
       >
         {/* Plain <a>: these are file downloads from route handlers, not app pages. */}
@@ -269,20 +269,35 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
               Download backup (JSON)
             </a>
           ) : null}
-          <a href="/api/export/spools.csv" download className={buttonVariants({ variant: "secondary" })}>
-            <FileSpreadsheet className="size-4" aria-hidden="true" />
-            Export spools (CSV)
-          </a>
-          <a href="/api/export/purchases.csv" download className={buttonVariants({ variant: "secondary" })}>
-            <FileSpreadsheet className="size-4" aria-hidden="true" />
-            Export purchases (CSV)
-          </a>
         </div>
         <p className="muted mt-3 text-xs leading-relaxed" data-testid="backup-note">
           {isOwner
             ? "Sign-in details are never included in a download. Keep server backups too: see the self-hosting guide."
             : `Backups and restores: ${askOwner("download or restore a backup")}`}
         </p>
+      </Section>
+
+      <Section
+        id="settings-export"
+        title="Export"
+        description="Spreadsheets of your spools, orders, prints and weigh-ins. Opens in Excel, Numbers or Google Sheets. Money and grams are plain numbers. This is for looking at your data, not a backup."
+      >
+        {/* Plain <a>: file downloads from route handlers, not app pages. */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" data-testid="export-links">
+          {(
+            [
+              ["spools", "Spools"],
+              ["purchases", "Purchases"],
+              ["prints", "Print history"],
+              ["usage", "Usage events"],
+            ] as const
+          ).map(([kind, label]) => (
+            <a key={kind} href={`/api/export/${kind}`} download data-testid={`export-${kind}`} className={buttonVariants({ variant: "secondary" })}>
+              <FileSpreadsheet className="size-4" aria-hidden="true" />
+              {label} (CSV)
+            </a>
+          ))}
+        </div>
       </Section>
 
       {isOwner ? (

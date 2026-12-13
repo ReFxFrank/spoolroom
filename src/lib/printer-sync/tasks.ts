@@ -2,7 +2,9 @@
  * Bambu Cloud task lookup for per-print grams (server-only). The owner's decision: GET
  * /v1/user-service/my/tasks once per FINISH / FAILED transition, matched by task id, with bounded
  * retries (15 s, 30 s, 1, 2, 5 and 10 min; ha-bambulab's schedule, because the cloud can still list
- * the previous job or have no weight yet), never on a timer otherwise. Every call goes through
+ * the previous job or have no weight yet). The owner's decision 2026-12-13 adds one more bounded use: at
+ * most 3 lookups in the first ~2 minutes after a print starts, once per print, for the run-out
+ * warning's planned grams (runout-plan.ts). Never on a timer otherwise. Every call goes through
  * withCloudAccess (honest identity, shared 60 / hour cap, Cloudflare and 401/403 handling in
  * cloud-http.ts / auth.ts). A blocked or refused cloud, no token, or the last try without a match
  * turns the print into a "needs review" item; it is never retried in a loop.

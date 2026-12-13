@@ -374,6 +374,8 @@ export interface PrintFilters {
   q?: string | null;
   /** How many to show (newest first); PRINTS_PAGE_SIZE by default. */
   limit?: number;
+  /** Every matching print, past PRINTS_MAX_SHOWN (the spreadsheet export). */
+  all?: boolean;
 }
 
 export interface PrintsList {
@@ -424,7 +426,7 @@ export function listPrints(db: DbLike, filters: PrintFilters = {}): PrintsList {
     if (filters.outcome && outcome !== filters.outcome) continue;
     matching.push(j.id);
   }
-  const limit = Math.max(1, Math.min(filters.limit ?? PRINTS_PAGE_SIZE, PRINTS_MAX_SHOWN));
+  const limit = filters.all ? Math.max(1, matching.length) : Math.max(1, Math.min(filters.limit ?? PRINTS_PAGE_SIZE, PRINTS_MAX_SHOWN));
   const shownIds = matching.slice(0, limit);
 
   const jobs = shownIds.length

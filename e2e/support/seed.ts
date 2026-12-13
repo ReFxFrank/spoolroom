@@ -277,3 +277,8 @@ export function dryingInfo(codes: string[]) {
 export function printHistory() {
   return one({ op: "printHistory" });
 }
+
+/** "Will it fit?": a hand-made printer with loaded spools, a shelf spool and the "Fit Bracket" prints (see the "willItFit" op). */
+export function willItFit() {
+  return one({ op: "willItFit" });
+}

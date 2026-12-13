@@ -233,6 +233,20 @@ export function recordActiveTray(db: DbLike, serial: string, to: SlotRef | null,
 }
 
 /**
+ * Keeps a running print's highest progress current (last_percent) on every progress report, so the
+ * run-out check (runout-check.ts) reads where the print is. Only ever raises it, like the parser's
+ * own last active percent, so a FAILED frame resetting to 0 can't lower it. Returns the job id when
+ * it changed.
+ */
+export function recordProgress(db: DbLike, serial: string, percent: number | null): number | null {
+  if (percent === null || !Number.isFinite(percent)) return null;
+  const job = runningJob(db, serial);
+  if (!job || (job.lastPercent !== null && percent <= job.lastPercent)) return null;
+  db.update(printerSyncPrintJobs).set({ lastPercent: Math.min(100, Math.max(0, Math.round(percent))) }).where(eq(printerSyncPrintJobs.id, job.id)).run();
+  return job.id;
+}
+
+/**
  * SPOOLROOM may have missed part of a running print (server restart, MQTT reconnect, the printer
  * back online, a long silence): the running job no longer counts as seen from its start, so its
  * booking falls back to "an anchor after the start wins" for every slot (print-slots.ts
@@ -396,7 +410,7 @@ const anchorCondition = or(
 );
 
 /** True when an anchor (weigh-in, manual remaining, AMS value) was set at or after `since`. */
-function anchoredSince(db: DbLike, spoolId: number, since: number): boolean {
+export function anchoredSince(db: DbLike, spoolId: number, since: number): boolean {
   return Boolean(
     db
       .select({ id: usageEvents.id })

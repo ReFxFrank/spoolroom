@@ -9,7 +9,12 @@
  * - TrayRemoved: the spool leaves the slot (claims.ts).
  * - PrintStarted / ActiveTrayChanged / PrintEnded: the print's start snapshot, active-tray timeline
  *   and end (usage.ts); a FINISH / FAILED end arms the bounded cloud task lookup (tasks.ts).
- *   PrintProgress hands a task id that only arrived after PREPARE to the running job.
+ *   PrintProgress hands a task id that only arrived after PREPARE to the running job and keeps its
+ *   highest progress current (the run-out check reads it).
+ * - Run-out warning (the owner's decision 2026-12-13): a PrintStarted arms at most 3 Bambu Cloud task
+ *   lookups for the running print's planned grams per slot (runout-plan.ts: 20 s, 60 s and 120 s
+ *   after the start, once per print, only prints after the feature's baseline); a restart resumes the
+ *   tries left. The warning itself is decided by the alerts runner (src/lib/print-notify), DB only.
  * - A changed AMS remain of a linked RFID spool may set its cross-check baseline, and once the
  *   report's events are applied (so a print that starts, or switches to a tray, in the same frame
  *   already holds that slot back) SPOOLROOM follows the AMS reading of linked RFID spools
@@ -55,7 +60,8 @@ import { captureAmsBaseline, followAmsForPrinter, followAmsForReading, type Live
 import { emitPrinterSyncChange, subscribePrinterSync } from "./status";
 import { appendSyncLog } from "./store";
 import { lookupPrintTask, type LookupDeps, type LookupOutcome } from "./tasks";
-import { adoptTaskId, listJobsAwaitingTask, markTrackingGap, recordActiveTray, recordPrintEnded, recordPrintStarted, requeuePrintLookup } from "./usage";
+import { adoptTaskId, listJobsAwaitingTask, markTrackingGap, recordActiveTray, recordPrintEnded, recordPrintStarted, recordProgress, requeuePrintLookup } from "./usage";
+import { listPendingPlanJobs, lookupRunningPlan, nextPlanLookupAt, runoutBaseline, type PlanLookupOutcome } from "./runout-plan";
 import { addReportListener } from "./worker";
 import { recordNozzleReport } from "@/lib/accessories/nozzle";
 
@@ -87,6 +93,8 @@ export interface ReportOutcome {
   amsFollowed: number[];
   /** Jobs whose cloud lookup was armed by this report. */
   lookups: number[];
+  /** Running jobs whose run-out plan lookups may be armed (started in this report). */
+  planLookups: number[];
 }
 
 export class PrinterSyncDomain {
@@ -99,6 +107,9 @@ export class PrinterSyncDomain {
   private readonly trackingGap = new Set<string>();
   private readonly timers = new Map<number, Timer>();
   private readonly inflight = new Map<number, Promise<LookupOutcome>>();
+  /** Run-out plan lookups (runout-plan.ts), per running job. */
+  private readonly planTimers = new Map<number, Timer>();
+  private readonly planInflight = new Map<number, Promise<PlanLookupOutcome>>();
   private stopped = false;
 
   constructor(private readonly config: DomainConfig = {}) {}
@@ -118,7 +129,7 @@ export class PrinterSyncDomain {
 
   /** Parses one report, applies its events to the DB and arms cloud lookups. Never throws. */
   handleReport(serial: string, payload: unknown, receivedAt: number): ReportOutcome {
-    const out: ReportOutcome = { events: [], slots: [], amsFollowed: [], lookups: [] };
+    const out: ReportOutcome = { events: [], slots: [], amsFollowed: [], lookups: [], planLookups: [] };
     const readings: TrayReading[] = [];
     let db: DbLike;
     let result: ApplyResult;
@@ -173,6 +184,7 @@ export class PrinterSyncDomain {
     }
     this.maybeSave(db, state, receivedAt, result.events.length > 0);
     for (const jobId of out.lookups) this.scheduleLookup(jobId, this.lookupDelay(db, jobId));
+    for (const jobId of out.planLookups) this.armPlanLookup(jobId);
     if (out.events.length) emitPrinterSyncChange({ type: "log", serial, kind: "domain", at: receivedAt });
     return out;
   }
@@ -210,11 +222,12 @@ export class PrinterSyncDomain {
         return;
       }
       case "PrintStarted":
-        recordPrintStarted(db, ev);
+        out.planLookups.push(recordPrintStarted(db, ev).id);
         return;
       case "PrintProgress":
         // A task id that only arrives after PREPARE belongs to the job already running.
         adoptTaskId(db, ev.serial, ev.taskId, null);
+        recordProgress(db, ev.serial, ev.percent);
         return;
       case "ActiveTrayChanged":
         recordActiveTray(db, ev.serial, ev.to, state.print.percent, ev.at);
@@ -392,10 +405,81 @@ export class PrinterSyncDomain {
     return [...this.timers.keys()];
   }
 
+  // -------------------------------------------------------------------------
+  // Run-out plan lookups (bounded, per print start)
+  // -------------------------------------------------------------------------
+
+  /** Arms the next run-out plan lookup for a running job, when one is due (never more than 3 per print). */
+  armPlanLookup(jobId: number, minDelayMs = 0): void {
+    if (this.stopped) return;
+    let at: number | null;
+    try {
+      at = nextPlanLookupAt(this.db(), jobId);
+    } catch (e) {
+      console.error(`[printer-sync] run-out plan lookup not armed: ${describeUnexpectedError(e)}`);
+      return;
+    }
+    if (at === null) return;
+    const clear = this.config.clearTimer ?? ((t) => clearTimeout(t as ReturnType<typeof setTimeout>));
+    const existing = this.planTimers.get(jobId);
+    if (existing) clear(existing);
+    const set = this.config.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
+    const t = set(() => {
+      this.planTimers.delete(jobId);
+      void this.runPlanLookup(jobId);
+    }, Math.max(minDelayMs, at - this.now(), 0));
+    (t as { unref?: () => void }).unref?.();
+    this.planTimers.set(jobId, t);
+  }
+
+  /** Runs one run-out plan lookup for a job now (one at a time per job) and arms the next try when needed. */
+  runPlanLookup(jobId: number): Promise<PlanLookupOutcome> {
+    const running = this.planInflight.get(jobId);
+    if (running) return running;
+    const p = (async (): Promise<PlanLookupOutcome> => {
+      try {
+        const db = this.db();
+        const outcome = await lookupRunningPlan(db, jobId, { now: this.config.now, ...this.config.lookupDeps });
+        if (outcome.kind === "retry") this.armPlanLookup(jobId);
+        // The alerts runner re-checks ~2 s after this; the Printers card re-renders.
+        if (outcome.kind === "known" || outcome.kind === "none") emitPrinterSyncChange({ type: "log", serial: null, kind: "domain", at: this.now() });
+        return outcome;
+      } catch (e) {
+        console.error(`[printer-sync] run-out plan lookup crashed: ${describeUnexpectedError(e)}`);
+        return { kind: "skipped" } as PlanLookupOutcome;
+      } finally {
+        this.planInflight.delete(jobId);
+      }
+    })();
+    this.planInflight.set(jobId, p);
+    return p;
+  }
+
+  /** Re-arms run-out plan lookups of running prints after a restart (past the window: DB-only fallback). */
+  resumePlanLookups(): number {
+    let n = 0;
+    try {
+      for (const job of listPendingPlanJobs(this.db())) {
+        this.armPlanLookup(job.id, RESUME_MIN_DELAY_MS);
+        n++;
+      }
+    } catch (e) {
+      console.error(`[printer-sync] run-out plan lookups not resumed: ${describeUnexpectedError(e)}`);
+    }
+    return n;
+  }
+
+  pendingPlanLookups(): number[] {
+    return [...this.planTimers.keys()];
+  }
+
   stop(): void {
     this.stopped = true;
-    for (const t of this.timers.values()) (this.config.clearTimer ?? ((x) => clearTimeout(x as ReturnType<typeof setTimeout>)))(t);
+    const clear = this.config.clearTimer ?? ((x) => clearTimeout(x as ReturnType<typeof setTimeout>));
+    for (const t of this.timers.values()) clear(t);
     this.timers.clear();
+    for (const t of this.planTimers.values()) clear(t);
+    this.planTimers.clear();
   }
 }
 
@@ -430,6 +514,13 @@ export function registerPrinterSyncDomain(config: DomainConfig & { getDb: () => 
     ];
     globalForDomain.__spoolroomPrinterSyncDomain = { domain, unsubscribe };
     domain.resumePendingLookups();
+    try {
+      // The run-out warning's baseline: prints already running before the first start are never looked at.
+      runoutBaseline(config.getDb(), (config.now ?? Date.now)());
+    } catch (e) {
+      console.error(`[printer-sync] run-out baseline not set: ${describeUnexpectedError(e)}`);
+    }
+    domain.resumePlanLookups();
     return domain;
   } catch (e) {
     console.error(`[printer-sync] domain not registered: ${describeUnexpectedError(e)}`);

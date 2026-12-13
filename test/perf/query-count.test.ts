@@ -36,6 +36,7 @@ import { dryingCardContext, finishDrying, listDryingHistory, listRunningSessions
 import { spools } from "@/db/schema/inventory";
 import { inArray } from "drizzle-orm";
 import { getPrintDetail, listPrintModels, listPrints, printsForSpool } from "@/lib/prints/service";
+import { listFitModels, loadFitScreen } from "@/lib/prints/fit-service";
 import { itemPictures } from "@/db/schema/pictures";
 import { createBrand } from "@/lib/inventory/brands";
 import { findSlotLocation } from "@/lib/inventory/locations";
@@ -149,6 +150,13 @@ const SCREENS: Record<string, (t: TestDb) => unknown> = {
   "prints by model": ({ db }) => {
     listPrintModels(db, "count");
     listPrintModels(db, "cost", { printer: "22E00APERF00002" });
+  },
+  // src/app/(app)/prints/fit/page.tsx (the model picker, a search, and one model checked against every printer)
+  "will it fit": ({ db }) => {
+    listFitModels(db);
+    listFitModels(db, "bracket");
+    const screen = loadFitScreen(db, "rear dry pod ams 2 pro", { margin: true });
+    if (screen.kind !== "ok") throw new Error(`will it fit: expected a reference print, got ${screen.kind}`);
   },
   // src/app/api/ha/v1/state/route.ts (the Home Assistant feed)
   "home assistant": ({ db }) => buildHaState(db, NOW.getTime(), { env: { SPOOLROOM_PRINTER_SYNC: "0" } }),

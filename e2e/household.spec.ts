@@ -184,7 +184,7 @@ test("owner invites, the member joins with a password, adds and weighs a spool, 
   await expect(member.getByTestId("people-settings")).toHaveCount(0);
   await expect(member.getByRole("button", { name: "Create invite link" })).toHaveCount(0);
   await expect(member.getByRole("link", { name: "Download backup (JSON)" })).toHaveCount(0);
-  await expect(member.getByRole("link", { name: "Export spools (CSV)" })).toBeVisible();
+  await expect(member.getByRole("link", { name: "Spools (CSV)" })).toBeVisible();
   await expect(member.getByTestId("backup-note")).toHaveText(`Backups and restores: Ask ${OWNER_NAME} to download or restore a backup.`);
   await expect(member.getByRole("region", { name: "Restore from backup" })).toHaveCount(0);
   const memberLabelPhotos = member.getByRole("region", { name: "Label photos" });

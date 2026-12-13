@@ -523,8 +523,10 @@ test("a print start -> finish books each slot's slicer grams to the spool that w
   // The Ember spool in slot 4 wasn't used by this print.
   expect(spoolUsageOne(story.emberCode).events.some((e) => e.printTaskId === "900001")).toBe(false);
 
-  // Exactly one my/tasks call for this print, honestly identified, for this printer.
-  const taskCalls = (await fakeBambu.state()).calls.filter((c) => c.path === "/v1/user-service/my/tasks").slice(tasksCallsBefore);
+  // Exactly one my/tasks call after the end, honestly identified, for this printer. (While a print
+  // runs, the run-out warning may also look it up, at most 3 times in its first 2 minutes; this print
+  // ends well before its first try at 20 s, which then skips.)
+  const taskCalls = (await fakeBambu.state()).calls.filter((c) => c.path === "/v1/user-service/my/tasks").slice(tasksCallsBefore).filter((c) => c.at >= ended);
   expect(taskCalls).toHaveLength(1);
   expect(taskCalls[0]).toMatchObject({ method: "GET", token: "ok", clientName: "SPOOLROOM" });
   expect(taskCalls[0].query.deviceId).toBe(P1S_SERIAL);
@@ -582,6 +584,43 @@ test("a print without a Bambu Cloud task becomes a 'needs review' item at once, 
   await review.getByRole("button", { name: /^Dismiss, book nothing/ }).click();
   await review.getByRole("button", { name: "Tap again: book nothing more" }).click();
   await expect(review).toHaveCount(0, { timeout: GATE_MS });
+  await printerSays(printIdle());
+});
+
+test("run-out warning: a running print that needs more than the third-party spool in its slot has left shows a line on its card", async ({ page }) => {
+  test.setTimeout(120_000);
+  const greyLeft = spoolUsageOne(story.greyCode).remainingG;
+  const planG = Math.round(greyLeft + 150);
+  // Bambu Cloud lists the running print (status 4) with the slicer's grams per slot: more than the
+  // Grey PETG in slot 2 (assigned by hand, no RFID) holds.
+  await fakeBambu.configure({ tasks: [cloudTask({ id: "900021", title: "E2E long vase", status: 4, slots: [{ ams: 1, weight: planG, type: "PETG" }] })] });
+  const callsBefore = (await fakeBambu.state()).calls.filter((c) => c.path === "/v1/user-service/my/tasks").length;
+
+  await openPrinters(page);
+  const started = await printerSays(printPrepare("900021", "E2E long vase"));
+  await printerSays(printRunning(5, 1));
+  await expect(slot(page, 0, 1)).toHaveAttribute("data-active", "true", { timeout: GATE_MS });
+
+  // One plan lookup 20 s after the start, then the card says it (live, no reload).
+  const warning = page.getByTestId(`printer-${P1S_SERIAL}`).getByTestId("runout-warning");
+  await expect(warning).toContainText(new RegExp(`${story.greyCode} may run out (around \\d+ %|near the end)`), { timeout: 45_000 });
+  await expect(warning).toContainText("SPOOLROOM's estimate");
+  const job = printJobs(P1S_SERIAL).find((j) => j.taskId === "900021")!;
+  expect(job.planState).toBe("known");
+  const calls = (await fakeBambu.state()).calls.filter((c) => c.path === "/v1/user-service/my/tasks").slice(callsBefore);
+  expect(calls).toHaveLength(1);
+  expect(calls[0].at - started).toBeGreaterThanOrEqual(19_000);
+  expect(calls[0]).toMatchObject({ method: "GET", token: "ok", clientName: "SPOOLROOM" });
+  // Nothing was published to the printer for it.
+  expectOnlyAllowlisted(await publishes());
+
+  // Cancelled: the line goes away with the print; the booking takes a sliver (5 % of 10 g).
+  await fakeBambu.configure({ tasks: [cloudTask({ id: "900021", title: "E2E long vase", status: 3, slots: [{ ams: 1, weight: 10, type: "PETG" }] })] });
+  await printerSays(printCancelled());
+  await expect(page.getByTestId(`printer-${P1S_SERIAL}`).getByTestId("runout-warning")).toHaveCount(0, { timeout: GATE_MS });
+  await expect
+    .poll(() => printJobs(P1S_SERIAL).find((j) => j.taskId === "900021")?.status, { timeout: 60_000, intervals: [1_000] })
+    .toBe("booked");
   await printerSays(printIdle());
 });
 

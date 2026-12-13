@@ -689,7 +689,7 @@ export interface AppSettingValues {
   /**
    * Which alert groups go to web push and to Discord (Phase 6; owner-only in Settings › Alerts). The
    * in-app list and badge always show every alert. Default: everything on, except print-done
-   * notifications and the weekly summary on Discord (off).
+   * notifications, run-out warnings and the weekly summary on Discord (off).
    */
   alert_routes: AlertRoutes;
   /**
@@ -719,10 +719,11 @@ export interface DryingOpenDays {
 /**
  * Alert groups: stock (staples, hotends / plates), sync (Bambu sign-in, the sync worker), spend
  * (label-photo cap), drying (time is up), and the print-done notifications (src/lib/print-notify:
- * a print finished / failed or was cancelled; notifications only, never an alert row or a badge) and
- * the weekly summary (src/lib/weekly-summary; a notification only as well).
+ * a print finished / failed or was cancelled; notifications only, never an alert row or a badge), the
+ * run-out warning (src/lib/print-notify/runout*.ts: a running print may need more than its spool has
+ * left; a notification only) and the weekly summary (src/lib/weekly-summary; a notification only as well).
  */
-export const ALERT_GROUPS = ["stock", "sync", "spend", "drying", "print_done", "print_failed", "weekly"] as const;
+export const ALERT_GROUPS = ["stock", "sync", "spend", "drying", "print_done", "print_failed", "print_runout", "weekly"] as const;
 export type AlertGroup = (typeof ALERT_GROUPS)[number];
 /** Outside channels the owner can switch per group (the in-app badge is always on). */
 export const ALERT_CHANNELS = ["push", "discord"] as const;
@@ -744,9 +745,9 @@ export const DEFAULT_APP_SETTINGS: AppSettingValues = {
   owner_display_name: "Owner",
   alert_routes: {
     // Print-done notifications: push on, Discord off until the owner turns it on.
-    // Weekly summary: push on, Discord off as well.
-    push: { stock: true, sync: true, spend: true, drying: true, print_done: true, print_failed: true, weekly: true },
-    discord: { stock: true, sync: true, spend: true, drying: true, print_done: false, print_failed: false, weekly: false },
+    // Run-out warnings and the weekly summary: push on, Discord off as well.
+    push: { stock: true, sync: true, spend: true, drying: true, print_done: true, print_failed: true, print_runout: true, weekly: true },
+    discord: { stock: true, sync: true, spend: true, drying: true, print_done: false, print_failed: false, print_runout: false, weekly: false },
   },
   drying_open_days: { defaultDays: 30, byType: {} },
   weekly_summary: { day: 0, hour: 18 },

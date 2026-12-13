@@ -232,7 +232,7 @@ function PushPanel({ push, devices, printPushOn, weeklyPushOn }: Pick<Props, "pu
   );
 }
 
-/** Each person's own switch for print-done pushes (saved at once; the owner's switches below still apply). */
+/** Each person's own switch for print pushes: done, failed, may run out (saved at once; the owner's switches below still apply). */
 function PrintPushChoice({ on }: { on: boolean }) {
   const { toast } = useToast();
   const [value, setValue] = useState(on);
@@ -256,10 +256,11 @@ function PrintPushChoice({ on }: { on: boolean }) {
             });
           }}
         />
-        Tell me when a print finishes or fails
+        Tell me when a print finishes, fails or may run out
       </label>
       <p className="muted text-xs leading-relaxed">
-        For your devices only: which printer, how long it took, the grams per spool and the filament cost. Tapping it opens the print.
+        For your devices only: which printer, how long it took, the grams per spool and the filament cost (tapping it opens the print), and
+        an early warning while a print runs when its spool may not hold what is still to print (opens Printers).
       </p>
     </div>
   );
@@ -379,7 +380,7 @@ function RoutesPanel({ isOwner, askOwner, routes }: Pick<Props, "isOwner" | "ask
         What goes where
       </h3>
       <p className="muted mt-1 text-sm">
-        The badge on Shopping always shows every alert. Push and Discord follow these switches. Finished and failed prints are
+        The badge on Shopping always shows every alert. Push and Discord follow these switches. Finished, failed and possibly running-out prints are
         notifications only: no badge, nothing on the alerts list.
       </p>
       {/* Scrolls sideways on its own when large text makes it wider than the phone. */}

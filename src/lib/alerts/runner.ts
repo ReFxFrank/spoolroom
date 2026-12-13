@@ -8,6 +8,8 @@
  * - queues delivery of whatever is pending after each run;
  * - announces prints that ended (print-done notifications, src/lib/print-notify) on the same ticks:
  *   once a minute and ~2 s after a print ended or was booked;
+ * - warns about a running print that may run out of filament (src/lib/print-notify/runout-service.ts)
+ *   on the same ticks: once a minute and ~2 s after a progress or remain report or a plan found;
  * - sends the weekly summary (src/lib/weekly-summary) when its slot comes round (checked every tick).
  * Never throws and never crashes the server.
  */
@@ -15,9 +17,10 @@ import "server-only";
 import type { DbLike } from "@/lib/inventory/db";
 import { describeUnexpectedError } from "@/lib/inventory/errors";
 import { subscribePrinterSync, type PrinterSyncChange } from "@/lib/printer-sync/status";
+import { collectRunoutNotices } from "@/lib/print-notify/runout-service";
 import { collectPrintNotices } from "@/lib/print-notify/service";
 import { collectWeeklySummary } from "@/lib/weekly-summary/service";
-import { configureAlertDelivery, queuePrintNotices, queueWeeklySummary, scheduleAlertDelivery } from "./deliver";
+import { configureAlertDelivery, queuePrintNotices, queueRunoutNotices, queueWeeklySummary, scheduleAlertDelivery } from "./deliver";
 import { evaluateAlerts } from "./evaluate";
 
 export const ALERTS_TICK_MS = 60_000;
@@ -37,6 +40,11 @@ function runOnce(getDb: () => DbLike): void {
     queuePrintNotices(collectPrintNotices(getDb(), Date.now()));
   } catch (e) {
     console.error(`[alerts] print notifications failed: ${describeUnexpectedError(e)}`);
+  }
+  try {
+    queueRunoutNotices(collectRunoutNotices(getDb(), Date.now()));
+  } catch (e) {
+    console.error(`[alerts] run-out warnings failed: ${describeUnexpectedError(e)}`);
   }
   try {
     queueWeeklySummary(collectWeeklySummary(getDb(), Date.now()));

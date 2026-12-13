@@ -134,9 +134,16 @@ function ModelCard({ model: m, printer }: { model: PrintModelView; printer: stri
           ))}
         </ul>
       ) : null}
-      <Link href={listHref} className="link inline-flex min-h-11 items-center self-start text-sm lg:min-h-0">
-        See these prints<span className="sr-only">: {m.name}</span>
-      </Link>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <Link href={listHref} className="link inline-flex min-h-11 items-center text-sm lg:min-h-0">
+          See these prints<span className="sr-only">: {m.name}</span>
+        </Link>
+        {m.name !== UNTITLED_PRINT ? (
+          <Link href={`/prints/fit?model=${encodeURIComponent(m.key)}`} className="link inline-flex min-h-11 items-center text-sm lg:min-h-0" data-testid="model-fit">
+            Will it fit?<span className="sr-only"> {m.name}</span>
+          </Link>
+        ) : null}
+      </div>
     </li>
   );
 }

@@ -17,13 +17,13 @@ import { accessories, maintenanceLog } from "@/db/schema/accessories";
 import { barcodes, brands, locations, printers, products, purchases, spools, usageEvents } from "@/db/schema/inventory";
 import { labelPhotoCalls } from "@/db/schema/label-photo";
 import { dryingSessions, dryingSessionSpools } from "@/db/schema/drying";
-import { printerSyncAccount, printerSyncPrintJobs, printerSyncPrompts, type PrintSnapshotSlot } from "@/db/schema/printer-sync";
+import { printerSyncAccount, printerSyncPrintJobs, printerSyncPrintUsage, printerSyncPrompts, type PrintSnapshotSlot } from "@/db/schema/printer-sync";
 import { getCatalogCounts, getCatalogStatus, refreshCatalogs } from "@/lib/catalog/refresh";
-import { createLocation, createPrinter } from "@/lib/inventory/locations";
+import { addAmsUnit, createLocation, createPrinter } from "@/lib/inventory/locations";
 import { createProduct } from "@/lib/inventory/products";
 import { getLabelPhotoSettings, setLabelPhotoSettings, unmarkBothPackagingGtins } from "@/lib/inventory/settings";
 import { createPurchase } from "@/lib/inventory/purchases";
-import { createSpools, getSpoolByCode, recordPrintUsage, recordWeighIn, setRemainingManually } from "@/lib/inventory/spools";
+import { createSpools, getSpoolByCode, moveSpool, recordPrintUsage, recordWeighIn, setRemainingManually } from "@/lib/inventory/spools";
 import { monthKey } from "@/lib/stats/range";
 import { logLabelPhotoCall } from "@/lib/label-photo/log";
 import { bookPrintJob, listPrintJobs, listPrintUsage } from "@/lib/printer-sync/usage";
@@ -429,6 +429,8 @@ async function run(db: Db, op: SeedOp): Promise<SeedResult> {
           result: j.result,
           lastPercent: j.lastPercent,
           reviewReason: j.reviewReason,
+          planState: (j.planGramsJson as { state?: string } | null)?.state ?? null,
+          runoutWarnedAt: j.runoutWarnedAt,
           usage: listPrintUsage(db, j.id).map((u) => ({
             unitIndex: u.unitIndex,
             trayIndex: u.trayIndex,
@@ -472,6 +474,8 @@ async function run(db: Db, op: SeedOp): Promise<SeedResult> {
     }
     case "printHistory":
       return printHistory(db);
+    case "willItFit":
+      return willItFit(db);
     case "snapshotInventory":
       fs.writeFileSync(op.file, JSON.stringify(exportBackup(db)));
       return { op: "snapshotInventory" };
@@ -556,6 +560,96 @@ function printHistory(db: Db): Extract<SeedResult, { op: "printHistory" }> {
     serials: { p1s: HISTORY_P1S, p2s: HISTORY_P2S },
     spools: { white: { id: w.id, code: w.code }, teal: { id: t.id, code: t.code }, grey: { id: g.id, code: g.code } },
     jobs: { pod1: pod1.id, pod2: pod2.id, cjk: cjk.id, running: running.id },
+  };
+}
+
+const FIT_SERIAL = "01P00E2EFIT0001";
+const FIT_PRINTER = "Fit Bench";
+
+function willItFit(db: Db): Extract<SeedResult, { op: "willItFit" }> {
+  const HOUR = 3_600_000;
+  const now = Date.now();
+  const before = new Date(now - 5 * 24 * HOUR);
+  const product = (o: Omit<Extract<SeedOp, { op: "product" }>, "op">) =>
+    findProduct(db, { op: "product", ...o }) ??
+    createProduct(db, { brandName: o.brandName, line: o.line ?? null, material: o.material, colorName: o.colorName, storeHex: o.storeHex ?? null, netWeightG: 1000 }).id;
+  const white = product({ brandName: "Bambu Lab", line: "PLA Basic", material: "PLA", colorName: "Fit White", storeHex: "#FAFAFA" });
+  const sunluWhite = product({ brandName: "Sunlu", line: null, material: "PLA", colorName: "Fit White", storeHex: "#F2F2F2" });
+  const teal = product({ brandName: "Overture", line: null, material: "PETG", colorName: "Fit Teal", storeHex: "#119988" });
+  const firstSpool = (productId: number, status: "open" | "sealed" | "loaded") => {
+    const r = db
+      .select({ id: spools.id, code: spools.code })
+      .from(spools)
+      .where(and(eq(spools.productId, productId), eq(spools.status, status)))
+      .orderBy(asc(spools.id))
+      .get()!;
+    return { id: r.id, code: r.code };
+  };
+
+  const existing = db.select().from(printerSyncPrintJobs).where(eq(printerSyncPrintJobs.serial, FIT_SERIAL)).orderBy(asc(printerSyncPrintJobs.startedAt)).all();
+  if (existing.length === 4) {
+    const [old, reference, never, failed] = existing;
+    // A spec that wipes and restores the inventory in between (sample data) sets the booking
+    // lines' spool to null (ON DELETE SET NULL); the restore reuses the spool ids, so re-tie each
+    // line to the spool its print's start snapshot names.
+    for (const job of existing) {
+      const lines = db
+        .select()
+        .from(printerSyncPrintUsage)
+        .where(and(eq(printerSyncPrintUsage.jobId, job.id), isNull(printerSyncPrintUsage.spoolId)))
+        .all();
+      for (const line of lines) {
+        const snap = job.snapshot.find((s) => s.unit === line.unitIndex && s.tray === line.trayIndex);
+        if (snap?.spoolId) db.update(printerSyncPrintUsage).set({ spoolId: snap.spoolId }).where(eq(printerSyncPrintUsage.id, line.id)).run();
+      }
+    }
+    return {
+      op: "willItFit",
+      printerName: FIT_PRINTER,
+      jobs: { old: old.id, reference: reference.id, failed: failed.id, never: never.id },
+      spools: { loadedWhite: firstSpool(sunluWhite, "loaded"), loadedTeal: firstSpool(teal, "loaded"), shelfTeal: firstSpool(teal, "sealed") },
+    };
+  }
+
+  const [w] = createSpools(db, { productId: white, quantity: 1, status: "open" }, before);
+  const [usedTeal] = createSpools(db, { productId: teal, quantity: 1, status: "open" }, before);
+  const bench = createPrinter(db, { name: FIT_PRINTER, model: "other" });
+  const { slots } = addAmsUnit(db, { printerId: bench.id, kind: "ams_lite" });
+  const [lw] = createSpools(db, { productId: sunluWhite, quantity: 1, status: "open" }, before);
+  setRemainingManually(db, { spoolId: lw.id, remainingG: 300 }, before);
+  const [lt] = createSpools(db, { productId: teal, quantity: 1, status: "open" }, before);
+  setRemainingManually(db, { spoolId: lt.id, remainingG: 20 }, before);
+  moveSpool(db, lw.id, slots[0]!.id, before);
+  moveSpool(db, lt.id, slots[1]!.id, before);
+  const shelf = createLocation(db, { name: "Fit Shelf", type: "shelf" });
+  const [st] = createSpools(db, { productId: teal, quantity: 1, status: "sealed", locationId: shelf.id }, before);
+
+  const slot = (unit: number, tray: number, spoolId: number, type: string): PrintSnapshotSlot => ({
+    unit, tray, flat: unit * 4 + tray, locationId: null, spoolId, trayUuid: null, filamentId: null, type, color: null, mapped: true,
+  });
+  const job = (v: { taskId: string; name: string; startedAt: number; result: "FINISH" | "FAILED"; snapshot: PrintSnapshotSlot[] }) =>
+    db
+      .insert(printerSyncPrintJobs)
+      .values({ serial: FIT_SERIAL, taskId: v.taskId, subtaskName: v.name, status: "awaiting_task", result: v.result, startedAt: v.startedAt, endedAt: v.startedAt + HOUR, lastPercent: v.result === "FAILED" ? 20 : 100, snapshot: v.snapshot })
+      .returning()
+      .get();
+  const book = (jobId: number, taskId: string, status: number, mapping: [number, number, string][]) =>
+    bookPrintJob(db, jobId, { id: taskId, status, weightG: null, title: null, amsDetailMapping: mapping.map(([ams, weightG, filamentType]) => ({ ams, weightG, filamentId: null, filamentType })) }, now);
+
+  const old = job({ taskId: "71000001", name: "Fit Bracket", startedAt: now - 4 * 24 * HOUR, result: "FINISH", snapshot: [slot(0, 0, w.id, "PLA")] });
+  book(old.id, "71000001", 2, [[0, 50, "PLA"]]);
+  const reference = job({ taskId: "71000002", name: "Fit Bracket", startedAt: now - 3 * 24 * HOUR, result: "FINISH", snapshot: [slot(0, 0, w.id, "PLA"), slot(0, 1, usedTeal.id, "PETG")] });
+  book(reference.id, "71000002", 2, [[0, 100, "PLA"], [1, 40, "PETG"]]);
+  const never = job({ taskId: "71000003", name: "Fit Never Done", startedAt: now - 2 * 24 * HOUR, result: "FAILED", snapshot: [slot(0, 0, w.id, "PLA")] });
+  book(never.id, "71000003", 3, [[0, 30, "PLA"]]);
+  const failed = job({ taskId: "71000004", name: "Fit Bracket", startedAt: now - 1 * 24 * HOUR, result: "FAILED", snapshot: [slot(0, 0, w.id, "PLA")] });
+  book(failed.id, "71000004", 3, [[0, 100, "PLA"]]);
+
+  return {
+    op: "willItFit",
+    printerName: FIT_PRINTER,
+    jobs: { old: old.id, reference: reference.id, failed: failed.id, never: never.id },
+    spools: { loadedWhite: { id: lw.id, code: lw.code }, loadedTeal: { id: lt.id, code: lt.code }, shelfTeal: { id: st.id, code: st.code } },
   };
 }
 

@@ -1,4 +1,4 @@
-import { ChevronRight, Hourglass } from "lucide-react";
+import { ChevronRight, Hourglass, TriangleAlert } from "lucide-react";
 import { PrintEnglish } from "@/components/print-english";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
@@ -125,6 +125,16 @@ function PrintStrip({ print }: { print: NonNullable<PrinterCardView["print"]> })
         >
           <span className="block h-full rounded-full bg-hotend" style={{ width: `${Math.max(1, Math.min(100, print.percent))}%` }} />
         </span>
+      ) : null}
+      {running && print.runout.length > 0 ? (
+        <ul className="flex flex-col gap-0.5 text-sm text-fg-2" data-testid="runout-warning" aria-label="Run-out warning">
+          {print.runout.map((line) => (
+            <li key={line} className="flex items-start gap-1.5">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+              <span>{line} (SPOOLROOM&apos;s estimate)</span>
+            </li>
+          ))}
+        </ul>
       ) : null}
     </div>
   );

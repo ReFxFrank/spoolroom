@@ -23,6 +23,8 @@ and how to connect.
   different spool is loaded.
 - **Grams per print,** booked to the right spools from Bambu Cloud's task history, and a **print
   history** with filament cost.
+- **A run-out warning** while a print runs, when the spool in a slot may not hold what is still to
+  print (see [Run-out warning](#run-out-warning)).
 - **An AMS cross-check:** where the AMS's own remaining estimate and SPOOLROOM's grams disagree, a
   badge offers **Use AMS value**.
 - **The installed nozzle** as the printer reports it, compared with the hotend you recorded.
@@ -84,6 +86,23 @@ history and books it to the spool in that slot:
 - Each print is booked once, even after restarts or reconnects.
 
 The full rules are in [How it works](how-it-works.md#printer-sync).
+
+## Run-out warning
+
+Shortly after a print starts, SPOOLROOM looks up the print's planned grams per AMS slot in Bambu
+Cloud's task list: at most 3 times in the first 2 minutes (about 20 s, 60 s and 120 s after the
+start), once per print, within the same hourly cap and backoff as every other call. Nothing is sent
+to the printer. If Bambu Cloud gives no grams per slot, SPOOLROOM uses the last finished print of
+the same model on the same slots, if there is one; otherwise it stays quiet for that print.
+
+While the print runs, it compares what each slot still has to print with what the spool in that
+slot has left (SPOOLROOM's estimate, minus what this print has already used). When it may not be
+enough (with a small margin), you get one notification per print and slot, for example
+"Workshop: S-0042 may run out around 70 %", with the grams needed and left, and the printer's card on
+**Printers** shows the same line while it applies. If another loaded spool of the same filament sits
+in the same printer, the message names it as the one AMS backup may switch to (if you turned AMS
+backup on in the printer). Works the same for third-party spools you assigned to a slot by hand.
+A slot without a spool assigned in SPOOLROOM gets no warning.
 
 ## Printers and models
 

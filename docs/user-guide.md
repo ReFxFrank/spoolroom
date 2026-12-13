@@ -116,6 +116,8 @@ name, grams and whether that number is weighed, estimated or the AMS's own readi
 - A slot whose spool you marked empty, while the AMS still reads filament, offers **Put back in use**.
 - **Refresh from printer** asks for an up-to-date status (only if you turned that on; see
   [Bambu printer sync](printer-sync.md)).
+- While a print runs, a line such as "S-0042 may run out around 70 %" appears on the printer's
+  card when the spool in a slot may not hold what is still to print (SPOOLROOM's estimate).
 
 Without printer sync, record what's in each slot by hand under **Locations**.
 
@@ -125,6 +127,25 @@ Without printer sync, record what's in each slot by hand under **Locations**.
 cost. Filter by printer, result or name. A print's page shows each spool's grams and why it was (or
 wasn't) booked. **By model** groups repeated prints: how often, how often they succeed, and what
 they cost. Print names in other scripts get an English title next to them (with Claude configured).
+
+### Will it fit?
+
+Before printing a model again, tap **Will it fit?** on its row in **By model** or on one of its
+prints (or open `https://spoolroom.example.com/prints/fit` and pick the model). SPOOLROOM takes the
+grams of the last print of that model that **finished**, adds a 5 % margin (at least 2 g; you can
+turn it off) and checks each printer:
+
+- For each filament, it looks for a loaded spool of the same product, then for the same filament
+  type and color name from any brand (third-party spools count the same; a matching hex alone never
+  does). Only the fullest matching spool counts: two half spools in the AMS aren't added up.
+- Each filament reads **Fits**, **Short by N g** or **Not loaded**. When short or not loaded, it
+  suggests spools from your shelves: "Load S-0071 (1,000 g, Shelf A)".
+- Grams left are SPOOLROOM's estimate (weigh-ins, the AMS and booked prints), so weigh a spool
+  that matters.
+- A model that never printed to the end has no answer: failed or cancelled prints only count what
+  they used before they stopped, so SPOOLROOM doesn't guess.
+
+Printers you set up by hand work too, as long as their AMS slots are set up and the spools are in them.
 
 ## Hotends, build plates and maintenance
 
@@ -189,6 +210,13 @@ phones by default and to Discord only if the owner turns that on (**Settings ›
 where**); anyone can turn them off for their own devices under **Notifications on your devices**.
 Prints that ended while SPOOLROOM was down for more than an hour are not announced afterwards.
 
+**Run-out warnings.** While a synced print runs, SPOOLROOM warns once per print and slot when the
+spool there may not hold what is still to print, for example "Workshop: S-0042 may run out around 70 %"
+with "Needs about 95 g, about 64 g left". It names another loaded spool of the same filament that
+AMS backup could switch to. Tapping it opens **Printers**. Like print notifications these go to
+phones by default and to Discord only if the owner turns that on, and the same **Tell me when a
+print finishes, fails or may run out** checkbox turns them off for your own devices.
+
 **Weekly summary.** Once a week (Sunday at 6 pm by default, in the server's time zone) SPOOLROOM
 sends a short summary of the past 7 days: how many prints finished or failed and the most printed
 models, the grams used and what that filament cost, what was spent on orders, what is low or will
@@ -205,6 +233,13 @@ otherwise that week is skipped.
 **Stats** shows spend per month, grams used per month by material, cost per kg by brand, your
 most-used colors and a print summary, for the last 6 or 12 months, this year or all time. Every
 chart has **Show as table**. The counting rules are in [How it works](how-it-works.md#stats).
+
+## Export to a spreadsheet
+
+**Settings › Export** downloads **Spools**, **Purchases**, **Print history** and **Usage events** as CSV files that open
+in Excel, Numbers or Google Sheets. Money and grams are plain numbers (money has its own currency column), dates are in
+the server's local time, and archived spools are included. Everyone in the household can export. This is for looking at
+your data, not a backup: use **Download backup (JSON)** (owner) for that.
 
 ## Sample data
 

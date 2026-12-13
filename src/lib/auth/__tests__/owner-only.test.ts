@@ -119,7 +119,7 @@ const OWNER_ONLY_ACTIONS: Record<string, () => Promise<unknown>> = {
   "alertSettings.removeDiscordWebhookAction": () => alertSettings.removeDiscordWebhookAction(),
   "alertSettings.testDiscordWebhookAction": () => alertSettings.testDiscordWebhookAction(),
   "alertSettings.setAlertRoutesAction": () =>
-    alertSettings.setAlertRoutesAction({ routes: { push: { stock: false, sync: false, spend: false, drying: false, print_done: false, print_failed: false, weekly: false }, discord: { stock: false, sync: false, spend: false, drying: false, print_done: false, print_failed: false, weekly: false } } }),
+    alertSettings.setAlertRoutesAction({ routes: { push: { stock: false, sync: false, spend: false, drying: false, print_done: false, print_failed: false, print_runout: false, weekly: false }, discord: { stock: false, sync: false, spend: false, drying: false, print_done: false, print_failed: false, print_runout: false, weekly: false } } }),
   // Weekly summary: day and hour, and the test send (Settings › Alerts).
   "alertSettings.saveWeeklyScheduleAction": () => alertSettings.saveWeeklyScheduleAction({ day: 3, hour: 9 }),
   "alertSettings.sendTestWeeklySummaryAction": () => alertSettings.sendTestWeeklySummaryAction(),
@@ -240,8 +240,8 @@ describe("owner-only Server Actions", () => {
     expect(JSON.stringify(saved)).not.toContain("abcdefghij");
     expect(t.db.select().from(alertConfig).get()?.discordUrl).toBe(WEBHOOK);
     const routes = {
-      push: { stock: true, sync: false, spend: true, drying: false, print_done: false, print_failed: true, weekly: true },
-      discord: { stock: false, sync: true, spend: false, drying: true, print_done: true, print_failed: false, weekly: false },
+      push: { stock: true, sync: false, spend: true, drying: false, print_done: false, print_failed: true, print_runout: true, weekly: true },
+      discord: { stock: false, sync: true, spend: false, drying: true, print_done: true, print_failed: false, print_runout: false, weekly: false },
     };
     expect(await alertSettings.setAlertRoutesAction({ routes })).toMatchObject({ ok: true });
     expect(t.db.select().from(appSettings).all().find((r) => r.key === "alert_routes")?.value).toEqual(routes);

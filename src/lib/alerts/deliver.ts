@@ -14,6 +14,8 @@
  *   sent at most once; the outcome is only on the devices (sendPush) and in the log.
  * - And the weekly summary (src/lib/weekly-summary): claimed on its week before it is queued, same
  *   one-attempt rule; each person can turn it off for their own devices.
+ * - And run-out warnings mid-print (src/lib/print-notify/runout*.ts): claimed per print slot before
+ *   they are queued, same one-attempt rule; the per-person print push switch covers them too.
  */
 import "server-only";
 import { eq } from "drizzle-orm";
@@ -25,6 +27,7 @@ import { discordMessage, postToDiscord, type FetchLike } from "./discord";
 import { ALERT_KIND_GROUP } from "./logic";
 import { sendPush, vapidStatus, type PushSender } from "./push";
 import type { PrintNotice } from "@/lib/print-notify/message";
+import type { RunoutNotice } from "@/lib/print-notify/runout";
 import { getPrintPushOff } from "@/lib/print-notify/service";
 import type { WeeklySummaryNotice } from "@/lib/weekly-summary/message";
 import { getWeeklyPushOff } from "@/lib/weekly-summary/service";
@@ -181,6 +184,49 @@ export async function deliverPrintNotice(db: DbLike, notice: PrintNotice, deps: 
 }
 
 // ---------------------------------------------------------------------------
+// Run-out warnings mid-print
+// ---------------------------------------------------------------------------
+
+/**
+ * Sends one run-out warning: push to every device of the people who haven't turned print pushes off
+ * for themselves (the same switch as print-done pushes), Discord when the owner switched it on (group
+ * print_runout). Urgency high: it is about a print still running. One attempt each. Never throws.
+ */
+export async function deliverRunoutNotice(db: DbLike, notice: RunoutNotice, deps: DeliveryDeps = {}): Promise<PrintNoticeOutcome> {
+  const now = deps.now ?? Date.now;
+  const env = deps.env ?? process.env;
+  const out: PrintNoticeOutcome = { push: "skipped", discord: "skipped" };
+  try {
+    const routes = getAlertRoutes(db);
+    if (routes.push.print_runout) {
+      const vapid = vapidStatus(env);
+      if (!vapid.ok) out.push = "push not configured";
+      else {
+        const off = getPrintPushOff(db);
+        const subs = listAllPushSubscriptions(db).filter((s) => allowsPush(off, s.memberId));
+        if (subs.length === 0) out.push = "no devices";
+        else {
+          const r = await sendPush(db, subs, { title: notice.title, body: notice.body, url: notice.href, tag: notice.tag }, { sender: deps.pushSender, vapid: vapid.config, now, urgency: "high" });
+          out.push = r.sent > 0 ? `sent (${r.detail})` : r.failed > 0 ? `failed (${r.detail})` : "no devices";
+        }
+      }
+    }
+    if (routes.discord.print_runout) {
+      const url = getDiscordWebhookUrl(db);
+      if (!url) out.discord = "Discord not set up";
+      else {
+        const r = await postToDiscord(url, discordMessage(notice, env.APP_URL ?? null), deps.fetch);
+        out.discord = r.ok ? "sent" : `failed (${r.error})`;
+      }
+    }
+  } catch (e) {
+    console.error(`[alerts] run-out warning error: ${describeUnexpectedError(e)}`);
+  }
+  console.info(`[alerts] run-out warning for print ${notice.jobId} (${notice.slotKey}): push ${out.push}, Discord ${out.discord}`);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // Weekly summary
 // ---------------------------------------------------------------------------
 
@@ -248,6 +294,8 @@ const globalForQueue = globalThis as unknown as {
     notices: PrintNotice[];
     /** Weekly summaries waiting for their turn (already claimed on their week). */
     weekly: WeeklySummaryNotice[];
+    /** Run-out warnings waiting for their turn (already claimed on their print slot). */
+    runout: RunoutNotice[];
   };
 };
 
@@ -255,9 +303,10 @@ const globalForQueue = globalThis as unknown as {
 const MAX_QUEUED_NOTICES = 50;
 
 function queue() {
-  const q = (globalForQueue.__spoolroomAlertDelivery ??= { running: null, again: false, deps: null, getDb: null, notices: [], weekly: [] });
+  const q = (globalForQueue.__spoolroomAlertDelivery ??= { running: null, again: false, deps: null, getDb: null, notices: [], weekly: [], runout: [] });
   q.notices ??= []; // a queue made by an older module instance (dev hot reload)
   q.weekly ??= [];
+  q.runout ??= [];
   return q;
 }
 
@@ -267,6 +316,15 @@ export function queuePrintNotices(notices: readonly PrintNotice[]): void {
   const q = queue();
   q.notices.push(...notices);
   if (q.notices.length > MAX_QUEUED_NOTICES) q.notices.splice(0, q.notices.length - MAX_QUEUED_NOTICES);
+  scheduleAlertDelivery();
+}
+
+/** Queues run-out warnings and a delivery run; returns at once (never throws). */
+export function queueRunoutNotices(notices: readonly RunoutNotice[]): void {
+  if (notices.length === 0) return;
+  const q = queue();
+  q.runout.push(...notices);
+  if (q.runout.length > MAX_QUEUED_NOTICES) q.runout.splice(0, q.runout.length - MAX_QUEUED_NOTICES);
   scheduleAlertDelivery();
 }
 
@@ -300,8 +358,9 @@ export function scheduleAlertDelivery(): void {
         const db = q.getDb ? q.getDb() : (await import("@/db/client")).getDb();
         await deliverPendingAlerts(db, q.deps ?? {});
         for (let notice = q.notices.shift(); notice; notice = q.notices.shift()) await deliverPrintNotice(db, notice, q.deps ?? {});
+        for (let runout = q.runout.shift(); runout; runout = q.runout.shift()) await deliverRunoutNotice(db, runout, q.deps ?? {});
         for (let weekly = q.weekly.shift(); weekly; weekly = q.weekly.shift()) await deliverWeeklySummary(db, weekly, q.deps ?? {});
-      } while (q.again || q.notices.length > 0 || q.weekly.length > 0);
+      } while (q.again || q.notices.length > 0 || q.runout.length > 0 || q.weekly.length > 0);
     } catch (e) {
       console.error(`[alerts] delivery run failed: ${describeUnexpectedError(e)}`);
     } finally {

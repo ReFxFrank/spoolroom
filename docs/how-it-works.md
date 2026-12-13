@@ -66,6 +66,11 @@ A spool's remaining grams come from a chain of events, newest figure first:
   scaled by progress for failed or cancelled prints and split at an AMS backup switch. Each booking
   carries the print's task id, so it can never be booked twice. A slot's share is skipped when a
   person weighed that spool after the print started using it (the scale already saw that use).
+- **Run-out warning:** up to 3 Bambu Cloud task lookups in the first 2 minutes of a print (once per
+  print) give its planned grams per slot (else the last finished print of the same model on the same
+  slots). Needed from now = plan x (1 - progress); left now = the spool's remaining minus what this
+  print has used so far; a warning goes out once per print and slot when left now is under needed
+  plus a margin (5 %, at least 5 g). The check itself reads only the database.
 - **Restore or wipe** turns running prints into review items, so nothing points at spools from the
   old database.
 

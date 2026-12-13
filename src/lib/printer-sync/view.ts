@@ -40,7 +40,9 @@ import { loadEnglishNames } from "@/lib/translate/service";
 import { getPrinterSyncDomain } from "./domain";
 import { restorePrinterState, type PrinterState, type TrayState, type UnitState } from "./state";
 import { listDevices } from "./store";
-import { getAmsCrossCheck, listAmsDrift, listPrintJobs, listPrintUsage, type AmsCrossCheck, type PrintJob } from "./usage";
+import { getAmsCrossCheck, listAmsDrift, listPrintJobs, listPrintUsage, runningJob, type AmsCrossCheck, type PrintJob } from "./usage";
+import { runoutCardText } from "@/lib/print-notify/runout";
+import { checkRunout } from "./runout-check";
 
 // ---------------------------------------------------------------------------
 // View types (serializable: handed to client components)
@@ -166,6 +168,11 @@ export interface PrintCardView {
   /** English title when the name is in another script and translated (src/lib/translate). */
   nameEnglish: string | null;
   active: boolean;
+  /**
+   * Run-out warning lines while they apply ("S-0066 may run out around 70 %"): slots of the running
+   * print whose spool may not hold what is still to print (runout-check.ts). Empty otherwise.
+   */
+  runout: string[];
 }
 
 export type PictureSource = "live" | "saved" | "none";
@@ -446,7 +453,25 @@ function printCard(state: PrinterState | null, english: EnglishMap): PrintCardVi
     name: p.subtaskName,
     nameEnglish: englishFor(english, p.subtaskName),
     active: p.active,
+    runout: [],
   };
+}
+
+/** The running print's run-out lines (DB only; nothing unless a plan is known and a slot is at risk). */
+function runoutLines(db: DbLike, serial: string, percent: number | null): string[] {
+  try {
+    const job = runningJob(db, serial);
+    if (!job || job.planGramsJson === null) return [];
+    const check = checkRunout(db, job, { percent });
+    return (check?.lines ?? []).filter((l) => l.atRisk).map((l) => runoutCardText(l.spool.code, l.runoutPercent));
+  } catch {
+    return []; // a warning line must never break the Printers screen
+  }
+}
+
+function withRunout(db: DbLike, serial: string, print: PrintCardView | null): PrintCardView | null {
+  if (!print?.active || print.gcodeState === "FINISH" || print.gcodeState === "FAILED") return print;
+  return { ...print, runout: runoutLines(db, serial, print.percent) };
 }
 
 function sameSlot(a: SlotRef | null | undefined, unit: number, tray: number): boolean {
@@ -618,7 +643,7 @@ function buildPrinterCard(
     lastFullAt: state?.lastFullAt ?? null,
     savedAt,
     units,
-    print: printCard(state, english),
+    print: withRunout(db, src.serial, printCard(state, english)),
     setupPromptId: setup?.id ?? null,
   };
 }

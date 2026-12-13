@@ -238,10 +238,15 @@ describe("migration safety", () => {
  * of the tables they touch (a print job's notified_at, 0017, comes back from INSERT ... RETURNING),
  * which an older schema doesn't have, and printer sync swallows that error, so the seed would
  * silently write no print jobs. The newer columns are added for the seed and dropped again (none is
- * indexed), so the database is a true older one when the test dumps it.
+ * indexed), so the database is a true older one when the test dumps it. 0020 added plan_grams_json and
+ * runout_warned_at (the run-out warning) to the same table.
  */
 function seedOnOldSchema(live: { sqlite: ReturnType<typeof openDatabase>["sqlite"]; db: ReturnType<typeof openDatabase>["db"] }, opts: Parameters<typeof seedTvDashboard>[1]) {
-  const later = [{ table: "printer_sync_print_jobs", column: "notified_at", type: "integer" }].filter(
+  const later = [
+    { table: "printer_sync_print_jobs", column: "notified_at", type: "integer" },
+    { table: "printer_sync_print_jobs", column: "plan_grams_json", type: "text" },
+    { table: "printer_sync_print_jobs", column: "runout_warned_at", type: "integer" },
+  ].filter(
     (c) => !(live.sqlite.prepare(`pragma table_info("${c.table}")`).all() as { name: string }[]).some((col) => col.name === c.column),
   );
   for (const c of later) live.sqlite.exec(`alter table "${c.table}" add "${c.column}" ${c.type}`);
@@ -1686,7 +1691,7 @@ describe("upgrading a print-done notifications database to the runs-out forecast
     const s = live.sqlite;
     s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
     s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
-    seedTvDashboard(live.db, { now, withP2S: true });
+    seedOnOldSchema(live, { now, withP2S: true });
     // A third-party PETG used over the last month (raw SQL rule rows: today's writers set min_days).
     const teal = createProduct(live.db, { brandName: "Polymaker", material: "PETG", colorName: "Teal", netWeightG: 1000 });
     s.prepare("insert into reorder_rules (product_id, staple, min_sealed, min_grams, notes) values (?, 1, 0, 100, 'keep some')").run(teal.id);
@@ -1768,7 +1773,7 @@ describe("upgrading a runs-out forecast database to the Home Assistant link (001
     const s = live.sqlite;
     s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
     s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
-    seedTvDashboard(live.db, { now, withP2S: true, upkeep: true });
+    seedOnOldSchema(live, { now, withP2S: true, upkeep: true });
     s.prepare("update reorder_rules set min_days = 14").run();
 
     const userTables = (sqlite: typeof s) =>
@@ -1821,6 +1826,94 @@ describe("upgrading a runs-out forecast database to the Home Assistant link (001
       expect(state.staples.every((x) => x.minDays === 14)).toBe(true);
       expect(state.summary.maintenanceDueCount).toBe(2);
       expect(JSON.stringify(exportBackup(db))).not.toContain("ha_tokens");
+    } finally {
+      upgraded.sqlite.close();
+    }
+  });
+});
+
+// 0019 -> the run-out warning (0020): two nullable columns on printer_sync_print_jobs (plan_grams_json
+// text, runout_warned_at integer; plain ALTER TABLE ... ADD, no rebuild, no index), nothing else. Every
+// old row stays as it was with both null; a print that was running before the upgrade is never looked
+// at (the baseline is set at the first start), and its end is still announced by print-done
+// notifications as before.
+describe("upgrading a Home Assistant link database to the run-out warning (0020)", () => {
+  it("keeps every row, adds only the two columns, and prints from before the upgrade are never warned about", async () => {
+    const ownerSession = generateToken(32);
+    const now = Date.now();
+    const live = freshFileDb();
+    runMigrations(live.db, migrationsUpTo("0019_cold_guardian"));
+    const s = live.sqlite;
+    s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
+    s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
+    seedOnOldSchema(live, { now, withP2S: true, upkeep: true });
+    const job = s.prepare(
+      "insert into printer_sync_print_jobs (serial, task_id, subtask_name, status, result, started_at, ended_at, last_percent, snapshot, timeline, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]', ?, ?)",
+    );
+    job.run(SEED_P2S_SERIAL, "910001", "Ended before the upgrade", "booked", "FINISH", now - 3_600_000, now - 60_000, 100, now, now);
+    job.run(SEED_P2S_SERIAL, "910002", "Running across the upgrade", "running", null, now - 600_000, null, 40, now, now);
+
+    const userTables = (sqlite: typeof s) =>
+      sqlite
+        .prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '__drizzle%' order by name")
+        .all()
+        .map((r) => (r as { name: string }).name);
+    const dump = (sqlite: typeof s, tables: string[]) =>
+      Object.fromEntries(tables.map((table) => [table, sqlite.prepare(`select * from "${table}" order by rowid`).all()]));
+    const objects = (sqlite: typeof s) =>
+      sqlite.prepare("select type, name, sql from sqlite_master where name not like 'sqlite_%' order by type, name").all() as { type: string; name: string; sql: string | null }[];
+    const oldTables = userTables(s);
+    const before = dump(s, oldTables);
+    const oldObjects = objects(s);
+    expect((before.printer_sync_print_jobs as unknown[]).length).toBeGreaterThanOrEqual(2);
+    live.sqlite.close();
+
+    const copyDir = fs.mkdtempSync(path.join(os.tmpdir(), "spoolroom-mig-copy-"));
+    tmpDirs.push(copyDir);
+    const copy = path.join(copyDir, "spoolroom.db");
+    fs.copyFileSync(live.sqlite.name, copy);
+    const upgraded = openDatabase(copy);
+    // Pinned to 0020 so later migrations don't change what this proves.
+    const UP_TO_0020 = migrationsUpTo("0020_daffy_silvermane");
+    try {
+      runMigrations(upgraded.db, UP_TO_0020);
+      const u = upgraded.sqlite;
+      expect(dump(u, oldTables)).toEqual({
+        ...before,
+        printer_sync_print_jobs: (before.printer_sync_print_jobs as Record<string, unknown>[]).map((r) => ({ ...r, plan_grams_json: null, runout_warned_at: null })),
+      });
+      const newObjects = objects(u);
+      for (const o of oldObjects.filter((x) => x.name !== "printer_sync_print_jobs")) expect(newObjects, o.name).toContainEqual(o);
+      expect(newObjects.map((o) => `${o.type} ${o.name}`)).toEqual(oldObjects.map((o) => `${o.type} ${o.name}`));
+      const jobsSql = newObjects.find((o) => o.name === "printer_sync_print_jobs")!.sql!;
+      expect(jobsSql).toContain("`plan_grams_json` text");
+      expect(jobsSql).toContain("`runout_warned_at` integer");
+      expect(u.pragma("foreign_key_check")).toEqual([]);
+      expect(u.pragma("integrity_check", { simple: true })).toBe("ok");
+      const everything = dump(u, userTables(u));
+      runMigrations(upgraded.db, UP_TO_0020);
+      expect(dump(u, userTables(u))).toEqual(everything);
+      runMigrations(upgraded.db, MIGRATIONS);
+
+      const db = upgraded.db;
+      expect(validateSessionToken(db, ownerSession)?.actor).toEqual({ kind: "owner" });
+      const { collectRunoutNotices } = await import("@/lib/print-notify/runout-service");
+      const { nextPlanLookupAt, readRunoutBaseline } = await import("@/lib/printer-sync/runout-plan");
+      const running = u.prepare("select id from printer_sync_print_jobs where task_id = '910002'").get() as { id: number };
+      // First run after the deploy: the baseline; the print running across the upgrade is never looked at.
+      expect(collectRunoutNotices(db, now)).toEqual([]);
+      expect(readRunoutBaseline(db)).toBe(now);
+      expect(nextPlanLookupAt(db, running.id)).toBeNull();
+      expect(collectRunoutNotices(db, now + 60_000)).toEqual([]);
+      expect(u.prepare("select task_id, plan_grams_json, runout_warned_at from printer_sync_print_jobs where task_id like '9100%' order by task_id").all()).toEqual([
+        { task_id: "910001", plan_grams_json: null, runout_warned_at: null },
+        { task_id: "910002", plan_grams_json: null, runout_warned_at: null },
+      ]);
+      // Print-done notifications still work on the old rows: the running print ends and is announced once.
+      const { collectPrintNotices } = await import("@/lib/print-notify/service");
+      expect(collectPrintNotices(db, now)).toEqual([]);
+      u.prepare("update printer_sync_print_jobs set status = 'needs_review', result = 'FINISH', ended_at = ? where task_id = '910002'").run(now + 120_000);
+      expect(collectPrintNotices(db, now + 130_000).map((n) => n.title)).toEqual([expect.stringMatching(/ finished: Running across the upgrade$/)]);
     } finally {
       upgraded.sqlite.close();
     }

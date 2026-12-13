@@ -6,6 +6,24 @@ All notable changes to SPOOLROOM are listed here, newest first. The format follo
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
+### Added
+
+- Run-out warning: while a synced print runs, SPOOLROOM compares the grams it still needs (from
+  the print's plan in Bambu Cloud, read at most 3 times in its first two minutes, or the last
+  finished print of the same model) with what the loaded spool has left, and pushes "S-0042 may run
+  out around 70 %" early. The running print's card on Printers shows it too. Nothing is sent to the
+  printer. Push on and Discord off by default; the per-person print push switch covers it.
+- Export to a spreadsheet: Settings › Export downloads spools, purchases, print history and usage
+  as CSV files for Excel, Numbers or Google Sheets (UTF-8, local times, money as plain numbers with
+  a currency column). Replaces the earlier spools and purchases CSV links, which still work.
+- Will it fit?: pick a model you printed before (Prints by model, a print's page, or
+  `/prints/fit`) and SPOOLROOM checks the spools loaded in each printer against the grams its last
+  finished print used, with a 5 % margin you can turn off. Each filament reads fits, short by N g or
+  not loaded, matched by product or by type and color name (third-party spools too), with spools
+  from your shelves to load instead. Models never printed to the end show no guess.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added
