@@ -6,6 +6,18 @@ All notable changes to SPOOLROOM are listed here, newest first. The format follo
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-14
+
+### Changed
+
+- Updates take effect by themselves: after a new version is deployed, an open app or tab switches
+  to it at a safe moment (the next tap on a link, coming back to the app, or a minute idle on
+  screen), never while you're typing, have a sheet open or have changed something on the page.
+  Installed apps look for a new version when they come back to the front and every few minutes.
+- Screens stay current: coming back to the app after 15 seconds or more re-reads the figures, and an
+  open screen left idle refreshes once a minute (not while a field has focus or a sheet is open).
+  No manual refresh or closing the app needed to see changes made on another device.
+
 ## [0.6.0] - 2026-12-13
 
 ### Added

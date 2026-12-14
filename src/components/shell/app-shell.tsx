@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Wordmark } from "@/components/brand-mark";
 import { OfflineEngineHost } from "@/components/offline/offline-provider";
+import { FreshScreen } from "@/components/pwa/app-freshness";
 import { SyncStatusBar } from "@/components/offline/pending-writes";
 import { ScanFlowHost } from "@/components/scan-flow/scan-flow-host";
 import { ScanProvider } from "@/components/scanner/scan-provider";
@@ -88,6 +89,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <KeyboardShortcuts />
       {/* The offline write queue's engine: replays on reconnect, focus and a timer. */}
       <OfflineEngineHost />
+      {/* Fresh figures without a manual refresh: on return to the app and while idle. */}
+      <FreshScreen />
       {/* The app-wide scan result handler: confirm, learn and message sheets for every read. */}
       <ScanFlowHost />
       </ScanProvider>

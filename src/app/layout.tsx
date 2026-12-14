@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AppUpdater } from "@/components/pwa/app-freshness";
 import { ServiceWorkerRegistration } from "@/components/pwa/service-worker-registration";
 import "./globals.css";
 
@@ -58,6 +59,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
       <body>
         <ServiceWorkerRegistration>{children}</ServiceWorkerRegistration>
+        {/* A new deploy takes effect by itself: reloads at a safe moment (no typing, no open sheet). */}
+        <AppUpdater />
       </body>
     </html>
   );

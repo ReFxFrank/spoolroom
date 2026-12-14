@@ -322,6 +322,11 @@ and sent when the connection is back, **with the time you actually did them**. A
 shows what's waiting; **Sync** lists it, with retry or discard if the server refused something.
 Recently viewed pages, spool pages and scans keep working while offline.
 
+You never need to refresh or close the app. Coming back to it re-reads the figures, and a screen
+left open refreshes itself about once a minute. After an update to the server, the app switches to
+the new version at a quiet moment (your next tap on a link, or when you come back to it), never
+while you're typing or have a sheet open.
+
 ## Household members
 
 The owner invites people from **Settings › People**. Members can do everything day to day; only
