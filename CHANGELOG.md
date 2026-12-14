@@ -6,6 +6,8 @@ All notable changes to SPOOLROOM are listed here, newest first. The format follo
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
 ### Added
 
 - Run-out warning on the TV and in Home Assistant: a printing printer shows "S-0066 may run out
