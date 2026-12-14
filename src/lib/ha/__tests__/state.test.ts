@@ -15,7 +15,7 @@ import { resetPrinterSyncDomainForTests } from "@/lib/printer-sync/domain";
 import { resetSyncRuntime, setSyncPhase } from "@/lib/printer-sync/status";
 import { buildDashboard } from "@/lib/tv/dashboard";
 import { openTestDb, type TestDb } from "../../../../test/db/test-db";
-import { SEED_DUE_SOON_JOB, SEED_OVERDUE_JOB, SEED_P1S_SERIAL, SEED_P2S_SERIAL, SEED_SYNC_ENV, seedTvDashboard, type DashboardSeed } from "../../../../test/tv/dashboard-seed";
+import { SEED_DUE_SOON_JOB, SEED_OVERDUE_JOB, SEED_P1S_SERIAL, SEED_P2S_SERIAL, SEED_SYNC_ENV, seedRunoutPlan, seedTvDashboard, type DashboardSeed } from "../../../../test/tv/dashboard-seed";
 import { buildHaState, haSlug, type HaState } from "../state";
 import { haStateSchema } from "../state-schema";
 
@@ -75,6 +75,7 @@ describe("an empty database", () => {
         printsRunning: 0,
         printerCount: 0,
         printersOnline: 0,
+        runoutWarningCount: 0,
         soonestRunOut: null,
       },
       printers: [],
@@ -188,6 +189,21 @@ describe("seeded Bambu printers, sync connected, a live picture", () => {
       spoolsOnHand: 4,
     });
     expect(s.alerts).toEqual(tv.alerts);
+  });
+
+  it("run-out warning: none without a plan, the Printers card's warning once the plan says the spool falls short", () => {
+    let s = state();
+    expect(s.printers.every((p) => p.runout === null)).toBe(true);
+    expect(s.summary.runoutWarningCount).toBe(0);
+    seedRunoutPlan(t.db, 100); // fits
+    s = state();
+    expect(s.printers.every((p) => p.runout === null)).toBe(true);
+    seedRunoutPlan(t.db, 2000);
+    s = state();
+    const p1s = s.printers.find((p) => p.name === "Garage P1S")!;
+    expect(p1s.runout).toEqual({ spoolCode: seed.bambuSpoolCode, slotLabel: expect.any(String), atPercent: expect.any(Number), text: expect.stringMatching(new RegExp(`^${seed.bambuSpoolCode} may run out (around \\d+ %|near the end)$`)) });
+    expect(s.printers.filter((p) => p !== p1s).every((p) => p.runout === null)).toBe(true);
+    expect(s.summary.runoutWarningCount).toBe(1);
   });
 
   it("sync not connected: printers read offline, nothing running, the TV's alert", () => {

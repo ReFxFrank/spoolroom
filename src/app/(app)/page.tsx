@@ -1,4 +1,4 @@
-import { ChevronRight, ClipboardList, Droplets, PackageOpen, Plus, ScanLine, Wrench } from "lucide-react";
+import { ChevronRight, ClipboardList, Droplets, ListOrdered, PackageOpen, Plus, ScanLine, Wrench } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -28,6 +28,7 @@ import { capitalize, daysLeftText, ruleDaysText } from "@/lib/forecast/logic";
 import { getOwnerDisplayName, getSettings } from "@/lib/inventory/settings";
 import { homeSummary, type HomeSummary, type StapleItem } from "@/lib/inventory/summary";
 import type { StapleGroupItem } from "@/lib/inventory/staple-groups";
+import { onSaleProductIds } from "@/lib/sale-watch/service";
 import { HomeAmsStrip } from "@/components/printer-sync/home-ams-strip";
 import { bannerViewer, syncBanners, type BannerViewer, type SyncBanner } from "@/components/printer-sync/printer-sync-logic";
 import { getPrinterSyncStatus } from "@/lib/printer-sync/status";
@@ -40,6 +41,9 @@ import { DryingFlag, type DryingFlagContext } from "@/components/drying/drying-f
 import { DryingProgress } from "@/components/drying/drying-progress";
 import { spoolSwatchHex } from "@/components/spool-card";
 import { dryingCardContext, listRunningSessions, needsDrying, type DryingSessionView, dryingClock } from "@/lib/drying/service";
+import { PrintEnglish } from "@/components/print-english";
+import { leftText } from "@/lib/print-queue/logic";
+import { loadUpNext, type UpNext } from "@/lib/print-queue/service";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -71,6 +75,7 @@ async function HomeData() {
       sample={sample}
       upkeep={upkeep}
       drying={drying}
+      upNext={loadUpNext(db)}
       dryingCtx={dryingCtx}
       summary={summary}
       currency={getSettings(db).currency}
@@ -78,6 +83,8 @@ async function HomeData() {
       printers={printers}
       // One query for the recent spools' pictures (own or official); the rest draw their spool.
       pictures={productPictures(db, summary.recentSpools.map((s) => s.productId))}
+      // Staples whose store price dropped at the last daily check (one query; src/lib/sale-watch).
+      onSale={onSaleProductIds(db, now)}
     />
   );
 }
@@ -181,13 +188,16 @@ function Dashboard({
   sample,
   upkeep,
   drying,
+  upNext,
   dryingCtx,
   summary,
   currency,
   names,
   printers,
   pictures,
+  onSale,
 }: {
+  upNext: UpNext | null;
   sample: { isOwner: boolean; askOwner: string } | null;
   upkeep: HomeUpkeep;
   drying: HomeDrying;
@@ -197,6 +207,7 @@ function Dashboard({
   names: AttributionNames;
   printers: HomePrinters;
   pictures: ProductPictureMap;
+  onSale: ReadonlySet<number>;
 }) {
   return (
     <>
@@ -241,7 +252,8 @@ function Dashboard({
         <div className="flex min-w-0 flex-col gap-4">
           <DryingCard drying={drying} />
           <UpkeepCard upkeep={upkeep} />
-          <StaplesCard summary={summary} />
+          <UpNextCard upNext={upNext} />
+          <StaplesCard summary={summary} onSale={onSale} />
           <PrintersCard printers={printers} />
           <Card>
             <CardTitle>Counting spools you already own?</CardTitle>
@@ -389,12 +401,16 @@ function stapleEntries(summary: HomeSummary): StapleEntry[] {
   );
 }
 
-function StapleEntryRow({ entry }: { entry: StapleEntry }) {
-  return entry.kind === "product" ? <StapleRow item={entry.item} /> : <StapleGroupRow item={entry.item} />;
+function StapleEntryRow({ entry, onSale }: { entry: StapleEntry; onSale: ReadonlySet<number> }) {
+  return entry.kind === "product" ? (
+    <StapleRow item={entry.item} onSale={onSale.has(entry.item.productId)} />
+  ) : (
+    <StapleGroupRow item={entry.item} onSale={entry.item.suggested !== null && onSale.has(entry.item.suggested.productId)} />
+  );
 }
 
 /** Every staple with what's on hand, low ones first (the owner, 2026-12-13); any-brand rules mixed in. */
-function StaplesCard({ summary }: { summary: HomeSummary }) {
+function StaplesCard({ summary, onSale }: { summary: HomeSummary; onSale: ReadonlySet<number> }) {
   const staples = stapleEntries(summary);
   if (staples.length === 0) {
     return (
@@ -437,7 +453,7 @@ function StaplesCard({ summary }: { summary: HomeSummary }) {
       ) : null}
       <ul className="flex flex-col divide-y divide-line">
         {[...low, ...shown].map((e) => (
-          <StapleEntryRow key={e.key} entry={e} />
+          <StapleEntryRow key={e.key} entry={e} onSale={onSale} />
         ))}
       </ul>
       {rest.length > 0 ? (
@@ -448,7 +464,7 @@ function StaplesCard({ summary }: { summary: HomeSummary }) {
           </summary>
           <ul className="flex flex-col divide-y divide-line">
             {rest.map((e) => (
-              <StapleEntryRow key={e.key} entry={e} />
+              <StapleEntryRow key={e.key} entry={e} onSale={onSale} />
             ))}
           </ul>
         </details>
@@ -482,10 +498,15 @@ function StapleForecast({ item: p }: { item: StapleItem | StapleGroupItem }) {
   );
 }
 
-function StapleStockFigures({ item: p }: { item: StapleItem | StapleGroupItem }) {
+function StapleStockFigures({ item: p, onSale }: { item: StapleItem | StapleGroupItem; onSale: boolean }) {
   return (
     <span className="flex shrink-0 flex-col items-end gap-0.5 text-right text-xs text-fg-muted tabular">
       {p.low ? <Pill tone="amber">Low</Pill> : null}
+      {onSale ? (
+        <span data-testid="staple-on-sale">
+          <Pill tone="green">On sale</Pill>
+        </span>
+      ) : null}
       <span className={p.sealedLow ? "font-medium text-warning" : undefined}>
         {p.sealed} sealed{p.inUse > 0 ? ` · ${p.inUse} in use` : ""}
       </span>
@@ -496,7 +517,7 @@ function StapleStockFigures({ item: p }: { item: StapleItem | StapleGroupItem })
 }
 
 /** "PLA Matte Charcoal · any brand", with the swatch of the product bought last (name and hex shown). */
-function StapleGroupRow({ item: g }: { item: StapleGroupItem }) {
+function StapleGroupRow({ item: g, onSale }: { item: StapleGroupItem; onSale: boolean }) {
   return (
     <li data-testid={`home-staple-group-${g.groupId}`}>
       <Link
@@ -511,13 +532,13 @@ function StapleGroupRow({ item: g }: { item: StapleGroupItem }) {
           <StapleLimits minSealed={g.minSealed} minGrams={g.minGrams} minDays={g.minDays} />
           <StapleForecast item={g} />
         </span>
-        <StapleStockFigures item={g} />
+        <StapleStockFigures item={g} onSale={onSale} />
       </Link>
     </li>
   );
 }
 
-function StapleRow({ item: p }: { item: StapleItem }) {
+function StapleRow({ item: p, onSale }: { item: StapleItem; onSale: boolean }) {
   return (
     <li data-testid={`home-staple-${p.productId}`}>
       <Link
@@ -532,7 +553,7 @@ function StapleRow({ item: p }: { item: StapleItem }) {
           <StapleLimits minSealed={p.minSealed} minGrams={p.minGrams} minDays={p.minDays} />
           <StapleForecast item={p} />
         </span>
-        <StapleStockFigures item={p} />
+        <StapleStockFigures item={p} onSale={onSale} />
       </Link>
     </li>
   );
@@ -580,6 +601,39 @@ function DryingCard({ drying }: { drying: HomeDrying }) {
         <Link href="/drying" className="link mt-1 flex min-h-11 items-center text-sm lg:min-h-0" data-testid="home-needs-drying">
           {needs} open spool{needs === 1 ? " needs" : "s need"} drying
         </Link>
+      ) : null}
+    </Card>
+  );
+}
+
+/** The print queue's first items; nothing when the queue is empty. */
+function UpNextCard({ upNext }: { upNext: UpNext | null }) {
+  if (!upNext) return null;
+  return (
+    <Card aria-labelledby="home-up-next" data-testid="home-up-next">
+      <CardHeader className="mb-2">
+        <CardTitle id="home-up-next" className="flex items-center gap-2">
+          <ListOrdered className="size-4 text-fg-muted" aria-hidden="true" />
+          Up next
+        </CardTitle>
+        <Link href="/queue" className="link inline-flex min-h-11 items-center gap-0.5 text-sm lg:min-h-0">
+          Print queue
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </Link>
+      </CardHeader>
+      <ol className="flex flex-col gap-1.5">
+        {upNext.items.map((item) => (
+          <li key={item.id} className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="min-w-0 break-words text-fg">
+              {item.name}
+              <PrintEnglish english={item.englishName} className="font-normal" />
+            </span>
+            <span className="muted shrink-0 text-xs tabular">{leftText(item.left)}</span>
+          </li>
+        ))}
+      </ol>
+      {upNext.open > upNext.items.length ? (
+        <p className="muted mt-2 text-xs">and {upNext.open - upNext.items.length} more</p>
       ) : null}
     </Card>
   );

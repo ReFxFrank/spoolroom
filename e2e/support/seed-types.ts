@@ -93,6 +93,16 @@ export type SeedOp =
    */
   | { op: "printHistory" }
   /**
+   * Projects (idempotent): prints on a serial-only printer from a Bambu "Project Oak" PLA ($20.00
+   * for 1000 g: 2 cents a gram), a third-party Sunlu "Project Slate" PETG ($15.00 loose: 1.5 cents
+   * a gram) and an Elegoo "Project Fog" PLA with no price. "Shelf bracket" finished (100 g Oak + 40 g
+   * Slate, 2 h), "Shelf bracket" failed at 50 % (30 g Fog planned -> 15 g, 1 h), "Shelf end cap"
+   * finished (20 g Oak, 1 h), "Shelf peg" still printing. No project is made here.
+   */
+  | { op: "projectHistory" }
+  /** A project with these prints (idempotent by name; the prints move into it). */
+  | { op: "project"; name: string; printJobIds: number[] }
+  /**
    * "Will it fit?" (idempotent): a hand-made printer "Fit Bench" (AMS lite) with a third-party Sunlu
    * "Fit White" PLA (300 g) and an Overture "Fit Teal" PETG with 20 g loaded, a sealed Fit Teal on
    * "Fit Shelf", and prints on a serial-only printer: "Fit Bracket" finished twice (50 g, then the
@@ -100,6 +110,22 @@ export type SeedOp =
    * only failed.
    */
   | { op: "willItFit" }
+  /**
+   * Sale alerts: make a product a staple (or not) through the app's own setStaple, forget its price
+   * watch row (`reset`), or move its "Check now" and readings back a day (`rewind`) so the spec can
+   * check again without waiting 10 minutes. Returns the watch row as stored.
+   */
+  | { op: "saleWatch"; productId: number; staple?: boolean; reset?: boolean; rewind?: boolean }
+  /**
+   * Print queue (resets on every call): Bambu "Queue Grey" PLA (120 g loaded in "Queue Bench") and
+   * Overture "Queue Orange" PETG (a sealed 1,000 g spool), "Queue Bracket" finished once on a
+   * serial-only printer (100 g grey + 50 g orange) and "Queue Hook" only failed. Removes queue items
+   * for those models and closes open shopping items for those products. `fill`: then queues
+   * "Queue Bracket" twice and "Queue Hook" once.
+   */
+  | { op: "printQueue"; fill?: boolean }
+  /** A finished print of a model, ending now (no grams), on the print-queue printer. */
+  | { op: "printQueueFinish"; name: string }
   /**
    * Sample-data spec: save every inventory table to a JSON file (the app's own backup), empty the
    * inventory so SPOOLROOM looks brand new, and put the file back afterwards. Sign-in is untouched.
@@ -255,15 +281,23 @@ export type SeedResult =
       op: "dryingInfo";
       spools: { code: string; driedAt: number | null; sessions: { startedAt: number; endedAt: number | null; quick: boolean; temperatureC: number | null; method: string | null }[] }[];
     }
+  | {
+      op: "saleWatch";
+      watch: { status: string; priceCents: number | null; currency: string | null; available: boolean | null; saleFromCents: number | null; lowestCents: number | null } | null;
+    }
   | { op: "snapshotInventory" }
   | { op: "wipeInventory" }
   | { op: "restoreInventory" }
+  | { op: "printQueue"; printerName: string; jobs: { bracket: number; hook: number }; spools: { grey: SeedSpool; orange: SeedSpool } }
+  | { op: "printQueueFinish"; jobId: number }
   | {
       op: "willItFit";
       printerName: string;
       jobs: Record<"old" | "reference" | "failed" | "never", number>;
       spools: { loadedWhite: SeedSpool; loadedTeal: SeedSpool; shelfTeal: SeedSpool };
     }
+  | { op: "project"; projectId: number }
+  | { op: "projectHistory"; jobs: Record<"bracket" | "failed" | "cap" | "running", number> }
   | { op: "printHistory"; serials: { p1s: string; p2s: string }; spools: { white: SeedSpool; teal: SeedSpool; grey: SeedSpool }; jobs: Record<"pod1" | "pod2" | "cjk" | "running", number> };
 
 export type SeedLabelPhotoCall = {

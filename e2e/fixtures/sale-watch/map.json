@@ -1,0 +1,6 @@
+{
+  "https://store.fixture.test/products/sale-teal": "sale-teal.html",
+  "https://store.fixture.test/products/sale-teal.js": "sale-teal.js.json",
+  "https://plain.fixture.test/filament/sale-grey": "sale-grey.html",
+  "https://busy.fixture.test/products/sale-ember": "status:429"
+}

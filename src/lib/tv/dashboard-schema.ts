@@ -64,6 +64,15 @@ export const tvAmsUnitSchema = z.strictObject({
   slots: z.array(tvSlotSchema),
 });
 
+export const tvRunoutSchema = z
+  .strictObject({
+    spoolCode: z.string().regex(/^S-\d{4,}$/),
+    slotLabel: z.string().min(1).max(40),
+    atPercent: z.number().int().min(1).max(100),
+    text: z.string().min(1).max(120),
+  })
+  .refine((r) => r.text.startsWith(r.spoolCode), "the text names the spool");
+
 export const tvPrinterSchema = z.strictObject({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -78,8 +87,11 @@ export const tvPrinterSchema = z.strictObject({
   totalLayers: z.number().int().min(1).optional(),
   amsUnits: z.array(tvAmsUnitSchema),
   externalSpool: tvSlotSchema.optional(),
+  /** Run-out warning while a print runs (added 2026-12-13, optional). */
+  runout: tvRunoutSchema.optional(),
 })
   .refine((p) => p.online || p.state === "offline", "a printer that isn't online reads offline")
+  .refine((p) => p.runout === undefined || p.state === "printing" || p.state === "paused", "a run-out warning only while a print runs")
   .refine(
     (p) => p.state === "printing" || p.state === "paused" || ![...p.amsUnits.flatMap((u) => u.slots), ...(p.externalSpool ? [p.externalSpool] : [])].some((s) => s.active),
     "a slot is active only while its printer is printing or paused",

@@ -302,6 +302,14 @@ sub DrawPrinter(parent as object, printer as dynamic, x as dynamic, y as dynamic
         totalLayers = NumOr(printer, "totalLayers", -1)
         if layer >= 0 and totalLayers > 0 then AddLabel(g, "Layer " + NumText(layer) + " / " + NumText(totalLayers), w - pad - 300, 156, 300, 27, false, pal.muted, "right")
         amsTop = 207
+        ' Run-out warning (optional, only while a print runs): the server's own text, in amber.
+        runout = ObjectOf(printer, "runout")
+        runoutText = ""
+        if runout <> invalid and (state = "printing" or state = "paused") then runoutText = StrOf(runout, "text")
+        if runoutText <> ""
+            AddLabel(g, runoutText, pad, 189, cw, 27, true, pal.warning)
+            amsTop = 237
+        end if
     end if
 
     ' AMS units (and the external spool holder) as rows of slot tiles.

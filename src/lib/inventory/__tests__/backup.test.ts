@@ -252,6 +252,11 @@ function buildRichDataset(db: TestDb["db"], sqlite: Database.Database) {
   pic.run(teal.id, null, null, "own", "link", "https://example.com/teal?c=%E2%9C%93", "https://cdn.example.com/teal.webp", "ready", "00112233445566778899aabbccddeeff", 640, 640, 0, null, null, t, null, t, t);
   pic.run(null, null, "biqu:panda-build-plate:x", "official", null, "https://biqu.equipment/products/panda?variant=1", null, "pending", null, null, null, 2, t + 60_000, "biqu.equipment answered HTTP 503.", null, null, t, t);
 
+  // Print queue (0021): a model planned twice by a member, with a note and automatic counting off.
+  sqlite
+    .prepare("insert into print_queue_items (model_key, name, count, printed_by_hand, auto_count, note, position, created_by_member_id, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .run("龙猫 摆件", "龙猫 摆件", 2, 1, 0, "For the shelf ✓", 1, 2, t, t + 1);
+
   // Auth rows that restore must never touch.
   sqlite
     .prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, 'argon-hash', 'webauthn-user', 1, 2)")

@@ -104,6 +104,14 @@ const EXPECTED_TABLES = [
   "owner_recoveries",
   // Home Assistant read-only tokens (0019)
   "ha_tokens",
+  // Projects: prints grouped under a name (0021)
+  "project_prints",
+  "projects",
+  // Sale alerts for staples: the price watch cache (0021)
+  "sale_watches",
+  "sale_price_history",
+  // Print queue (0021)
+  "print_queue_items",
 ];
 
 const tmpDirs: string[] = [];
@@ -1914,6 +1922,253 @@ describe("upgrading a Home Assistant link database to the run-out warning (0020)
       expect(collectPrintNotices(db, now)).toEqual([]);
       u.prepare("update printer_sync_print_jobs set status = 'needs_review', result = 'FINISH', ended_at = ? where task_id = '910002'").run(now + 120_000);
       expect(collectPrintNotices(db, now + 130_000).map((n) => n.title)).toEqual([expect.stringMatching(/ finished: Running across the upgrade$/)]);
+    } finally {
+      upgraded.sqlite.close();
+    }
+  });
+});
+
+// 0020 -> projects (0021): two new tables (projects, project_prints) and their three indexes, nothing
+// else. Every old row stays as it was; on the upgraded data a project groups prints recorded before
+// the upgrade (their grams and cost come out of the old bookings), deleting it leaves every print and
+// booking alone, and neither table is in the JSON backup.
+describe("upgrading a run-out warning database to projects (0021)", () => {
+  it("keeps every row, adds only the two tables, and a project groups prints from before the upgrade", async () => {
+    const ownerSession = generateToken(32);
+    const now = Date.now();
+    const live = freshFileDb();
+    runMigrations(live.db, migrationsUpTo("0020_daffy_silvermane"));
+    const s = live.sqlite;
+    s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
+    s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
+    seedOnOldSchema(live, { now, withP2S: true, upkeep: true });
+    const job = s.prepare(
+      "insert into printer_sync_print_jobs (serial, task_id, subtask_name, status, result, started_at, ended_at, last_percent, snapshot, timeline, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]', ?, ?)",
+    );
+    job.run(SEED_P2S_SERIAL, "920001", "Shelf bracket", "booked", "FINISH", now - 7_200_000, now - 3_600_000, 100, now, now);
+    job.run(SEED_P2S_SERIAL, "920002", "Shelf bracket", "booked", "FAILED", now - 3_000_000, now - 2_400_000, 40, now, now);
+    const ids = (s.prepare("select id from printer_sync_print_jobs where task_id like '9200%' order by task_id").all() as { id: number }[]).map((r) => r.id);
+    const anySpool = s.prepare("select id from spools order by id limit 1").get() as { id: number };
+    const line = s.prepare("insert into printer_sync_print_usage (job_id, unit_index, tray_index, spool_id, grams, factor, status, created_at) values (?, 0, 0, ?, ?, 1, 'booked', ?)");
+    line.run(ids[0], anySpool.id, 120, now);
+    line.run(ids[1], anySpool.id, 30, now);
+
+    const userTables = (sqlite: typeof s) =>
+      sqlite
+        .prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '__drizzle%' order by name")
+        .all()
+        .map((r) => (r as { name: string }).name);
+    const dump = (sqlite: typeof s, tables: string[]) =>
+      Object.fromEntries(tables.map((table) => [table, sqlite.prepare(`select * from "${table}" order by rowid`).all()]));
+    const objects = (sqlite: typeof s) =>
+      sqlite.prepare("select type, name, sql from sqlite_master where name not like 'sqlite_%' order by type, name").all() as { type: string; name: string; sql: string | null }[];
+    const oldTables = userTables(s);
+    const before = dump(s, oldTables);
+    const oldObjects = objects(s);
+    expect((before.printer_sync_print_usage as unknown[]).length).toBeGreaterThanOrEqual(2);
+    live.sqlite.close();
+
+    const copyDir = fs.mkdtempSync(path.join(os.tmpdir(), "spoolroom-mig-copy-"));
+    tmpDirs.push(copyDir);
+    const copy = path.join(copyDir, "spoolroom.db");
+    fs.copyFileSync(live.sqlite.name, copy);
+    const upgraded = openDatabase(copy);
+    // Pinned to 0021 so later migrations don't change what this proves.
+    const UP_TO_0021 = migrationsUpTo("0021_public_serpent_society");
+    try {
+      runMigrations(upgraded.db, UP_TO_0021);
+      const u = upgraded.sqlite;
+      expect(dump(u, oldTables)).toEqual(before);
+      const newObjects = objects(u);
+      for (const o of oldObjects) expect(newObjects, o.name).toContainEqual(o);
+      const added = newObjects.filter((o) => !oldObjects.some((x) => x.name === o.name)).map((o) => `${o.type} ${o.name}`);
+      expect(added.sort()).toEqual([
+        "index project_prints_job_uq",
+        "index project_prints_project_idx",
+        "index projects_status_idx",
+        "table project_prints",
+        "table projects",
+      ]);
+      expect(u.pragma("foreign_key_check")).toEqual([]);
+      expect(u.pragma("integrity_check", { simple: true })).toBe("ok");
+      const everything = dump(u, userTables(u));
+      runMigrations(upgraded.db, UP_TO_0021);
+      expect(dump(u, userTables(u))).toEqual(everything);
+      runMigrations(upgraded.db, MIGRATIONS);
+
+      const db = upgraded.db;
+      expect(validateSessionToken(db, ownerSession)?.actor).toEqual({ kind: "owner" });
+      const { createProject, deleteProject, getProject, setPrintsProject } = await import("@/lib/projects/service");
+      const project = createProject(db, { name: "Garage shelves" }, null, now);
+      expect(setPrintsProject(db, ids, project.id, null, now)).toBe(2);
+      const got = getProject(db, project.id)!;
+      expect(got.totals).toMatchObject({ prints: 2, finished: 1, failed: 1, successRate: 0.5, gramsTotal: 150 });
+      expect(JSON.stringify(exportBackup(db))).not.toContain("Garage shelves");
+      const kept = dump(u, oldTables);
+      deleteProject(db, project.id);
+      expect(dump(u, oldTables)).toEqual(kept);
+      expect(u.prepare("select count(*) as n from project_prints").get()).toEqual({ n: 0 });
+    } finally {
+      upgraded.sqlite.close();
+    }
+  });
+});
+
+// 0021 -> sale alerts for staples (0022): two new tables (sale_watches, sale_price_history) and their
+// three indexes, nothing else. Every old row stays as it was; on the upgraded data a staple with a
+// store link is watched, its first reading is a baseline and a later drop is announced; neither
+// table is in the JSON backup (a cache).
+describe("upgrading a projects database to sale alerts (0022)", () => {
+  it("keeps every row, adds only the two price watch tables, and an old staple is watched", async () => {
+    const ownerSession = generateToken(32);
+    const now = Date.now();
+    const live = freshFileDb();
+    runMigrations(live.db, migrationsUpTo("0021_public_serpent_society"));
+    const s = live.sqlite;
+    s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
+    s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
+    seedOnOldSchema(live, { now, withP2S: true, upkeep: true });
+    const staple = s.prepare("select product_id from reorder_rules where staple = 1 order by product_id limit 1").get() as { product_id: number } | undefined;
+    expect(staple).toBeDefined();
+    const PAGE = "https://shop.example.com/products/pla-test";
+    s.prepare("update products set store_url = ? where id = ?").run(`${PAGE}?variant=501`, staple!.product_id);
+
+    const userTables = (sqlite: typeof s) =>
+      sqlite
+        .prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '__drizzle%' order by name")
+        .all()
+        .map((r) => (r as { name: string }).name);
+    const dump = (sqlite: typeof s, tables: string[]) =>
+      Object.fromEntries(tables.map((table) => [table, sqlite.prepare(`select * from "${table}" order by rowid`).all()]));
+    const objects = (sqlite: typeof s) =>
+      sqlite.prepare("select type, name, sql from sqlite_master where name not like 'sqlite_%' order by type, name").all() as { type: string; name: string; sql: string | null }[];
+    const oldTables = userTables(s);
+    const before = dump(s, oldTables);
+    const oldObjects = objects(s);
+    expect((before.reorder_rules as unknown[]).length).toBeGreaterThan(0);
+    live.sqlite.close();
+
+    const copyDir = fs.mkdtempSync(path.join(os.tmpdir(), "spoolroom-mig-copy-"));
+    tmpDirs.push(copyDir);
+    const copy = path.join(copyDir, "spoolroom.db");
+    fs.copyFileSync(live.sqlite.name, copy);
+    const upgraded = openDatabase(copy);
+    // Pinned to 0022 so later migrations don't change what this proves.
+    const UP_TO_0022 = migrationsUpTo("0022_unknown_hercules");
+    try {
+      runMigrations(upgraded.db, UP_TO_0022);
+      const u = upgraded.sqlite;
+      expect(dump(u, oldTables)).toEqual(before);
+      const newObjects = objects(u);
+      for (const o of oldObjects) expect(newObjects, o.name).toContainEqual(o);
+      const added = newObjects.filter((o) => !oldObjects.some((x) => x.name === o.name)).map((o) => `${o.type} ${o.name}`);
+      expect(added.sort()).toEqual([
+        "index sale_price_history_product_idx",
+        "index sale_watches_next_check_idx",
+        "index sale_watches_product_uq",
+        "table sale_price_history",
+        "table sale_watches",
+      ]);
+      expect(u.pragma("foreign_key_check")).toEqual([]);
+      expect(u.pragma("integrity_check", { simple: true })).toBe("ok");
+      const everything = dump(u, userTables(u));
+      runMigrations(upgraded.db, UP_TO_0022);
+      expect(dump(u, userTables(u))).toEqual(everything);
+      runMigrations(upgraded.db, MIGRATIONS);
+
+      const db = upgraded.db;
+      expect(validateSessionToken(db, ownerSession)?.actor).toEqual({ kind: "owner" });
+      const { syncWatches, checkWatch, clearSaleCachesForTests } = await import("@/lib/sale-watch/service");
+      clearSaleCachesForTests();
+      expect(syncWatches(db, now, false).watched).toBeGreaterThanOrEqual(1);
+      const page = (price: number) =>
+        `<script>Shopify.currency = {"active":"USD"};</script><script type="application/ld+json">${JSON.stringify({ "@type": "Product", name: "PLA", offers: [{ "@type": "Offer", sku: "501", url: `${PAGE}?variant=501`, price, priceCurrency: "USD", availability: "https://schema.org/InStock" }] })}</script>`;
+      const fetcherFor = (price: number) =>
+        (async (url: string) => {
+          if (url !== PAGE) throw new Error(`unexpected ${url}`);
+          return { url, status: 200, contentType: "text/html", headers: { "content-type": "text/html" }, body: Buffer.from(page(price)) };
+        }) as never;
+      const deps = (price: number, at: number) => ({ fetcher: fetcherFor(price), gapMs: 0, now: () => at, fixtures: false, cacheMs: 0 });
+      expect(await checkWatch(db, staple!.product_id, deps(24.99, now))).toMatchObject({ outcome: "ok", change: "baseline", notice: null });
+      const drop = await checkWatch(db, staple!.product_id, deps(19.99, now + 86_400_000));
+      expect(drop).toMatchObject({ outcome: "ok", change: "drop" });
+      expect(drop.notice?.body).toMatch(/^19\.99 USD \(was 24\.99\)/);
+      const json = JSON.stringify(exportBackup(db));
+      expect(json).not.toContain("sale_watches");
+      expect(json).not.toContain("sale_price_history");
+      expect(json).not.toContain("saleWatches");
+    } finally {
+      upgraded.sqlite.close();
+    }
+  });
+});
+
+// 0022 -> the print queue (0023): one new table (print_queue_items) and its two indexes, nothing else.
+// Every old row stays as it was; on the upgraded data a model printed before the upgrade can be
+// queued, a print that finished before it was added doesn't count, one that finishes after does,
+// and the queue is in the JSON backup.
+describe("upgrading a sale alerts database to the print queue (0023)", () => {
+  it("keeps every row, adds only print_queue_items, and queues a model printed before the upgrade", async () => {
+    const ownerSession = generateToken(32);
+    const now = Date.now();
+    const live = freshFileDb();
+    runMigrations(live.db, migrationsUpTo("0022_unknown_hercules"));
+    const s = live.sqlite;
+    s.prepare("insert into owner (id, password_hash, webauthn_user_id, created_at, updated_at) values (1, ?, 'owner-handle', ?, ?)").run(await hashPassword("the owner's password"), now, now);
+    s.prepare("insert into sessions (id, created_at, expires_at, last_seen_at) values (?, ?, ?, ?)").run(hashToken(ownerSession), now, now + 1e9, now);
+    seedOnOldSchema(live, { now, withP2S: true, upkeep: true });
+    const job = s.prepare(
+      "insert into printer_sync_print_jobs (serial, task_id, subtask_name, status, result, started_at, ended_at, last_percent, snapshot, timeline, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]', ?, ?)",
+    );
+    job.run(SEED_P2S_SERIAL, "920001", "Desk Hook", "booked", "FINISH", now - 3_600_000, now - 60_000, 100, now, now);
+
+    const userTables = (sqlite: typeof s) =>
+      sqlite
+        .prepare("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like '__drizzle%' order by name")
+        .all()
+        .map((r) => (r as { name: string }).name);
+    const dump = (sqlite: typeof s, tables: string[]) =>
+      Object.fromEntries(tables.map((table) => [table, sqlite.prepare(`select * from "${table}" order by rowid`).all()]));
+    const objects = (sqlite: typeof s) =>
+      sqlite.prepare("select type, name, sql from sqlite_master where name not like 'sqlite_%' order by type, name").all() as { type: string; name: string; sql: string | null }[];
+    const oldTables = userTables(s);
+    const before = dump(s, oldTables);
+    const oldObjects = objects(s);
+    expect((before.spools as unknown[]).length).toBeGreaterThan(0);
+    live.sqlite.close();
+
+    const copyDir = fs.mkdtempSync(path.join(os.tmpdir(), "spoolroom-mig-copy-"));
+    tmpDirs.push(copyDir);
+    const copy = path.join(copyDir, "spoolroom.db");
+    fs.copyFileSync(live.sqlite.name, copy);
+    const upgraded = openDatabase(copy);
+    // Pinned to 0023 so later migrations don't change what this proves.
+    const UP_TO_0023 = migrationsUpTo("0023_wakeful_mac_gargan");
+    try {
+      runMigrations(upgraded.db, UP_TO_0023);
+      const u = upgraded.sqlite;
+      expect(dump(u, oldTables)).toEqual(before);
+      const newObjects = objects(u);
+      for (const o of oldObjects) expect(newObjects, o.name).toContainEqual(o);
+      const added = newObjects.filter((o) => !oldObjects.some((x) => x.name === o.name)).map((o) => `${o.type} ${o.name}`);
+      expect(added.sort()).toEqual(["index print_queue_items_model_idx", "index print_queue_items_position_idx", "table print_queue_items"]);
+      expect(u.pragma("foreign_key_check")).toEqual([]);
+      expect(u.pragma("integrity_check", { simple: true })).toBe("ok");
+      const everything = dump(u, userTables(u));
+      runMigrations(upgraded.db, UP_TO_0023);
+      expect(dump(u, userTables(u))).toEqual(everything);
+      runMigrations(upgraded.db, MIGRATIONS);
+
+      const db = upgraded.db;
+      expect(validateSessionToken(db, ownerSession)?.actor).toEqual({ kind: "owner" });
+      const { addToQueue, loadQueueScreen } = await import("@/lib/print-queue/service");
+      addToQueue(db, { key: "desk hook", times: 2 }, null, now);
+      expect(loadQueueScreen(db).open.map((i) => [i.name, i.left])).toEqual([["Desk Hook", 2]]);
+      u.prepare(
+        "insert into printer_sync_print_jobs (serial, task_id, subtask_name, status, result, started_at, ended_at, last_percent, snapshot, timeline, created_at, updated_at) values (?, '920002', 'Desk Hook', 'booked', 'FINISH', ?, ?, 100, '[]', '[]', ?, ?)",
+      ).run(SEED_P2S_SERIAL, now + 1000, now + 60_000, now, now);
+      expect(loadQueueScreen(db).open.map((i) => [i.name, i.left, i.counted.length])).toEqual([["Desk Hook", 1, 1]]);
+      expect(exportBackup(db).tables.print_queue_items).toHaveLength(1);
     } finally {
       upgraded.sqlite.close();
     }

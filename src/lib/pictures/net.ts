@@ -8,9 +8,13 @@
  * - An honest User-Agent, no cookies, no Referer, nothing about the owner. A timeout on the whole
  *   exchange, a byte cap on the body (also after gzip / brotli decoding).
  * - Fixture mode (`SPOOLROOM_IMAGES_FIXTURES=<dir>`, e2e): URLs are answered from local files listed
- *   in `<dir>/map.json` ({ "<url>": "<file>" }) and nothing touches the network. Honored outside
- *   production, and in production only with SPOOLROOM_E2E=1 and a plain-http loopback APP_URL
- *   (same rule as the label photo fake), so the live site can never be switched to it.
+ *   in `<dir>/map.json` ({ "<url>": "<file>" }, or "status:<code>" for an HTTP error) and nothing
+ *   touches the network. Honored outside production, and in production only with SPOOLROOM_E2E=1
+ *   and a plain-http loopback APP_URL (same rule as the label photo fake), so the live site can never
+ *   be switched to it. The price watch (src/lib/sale-watch) uses the same fetcher, queue and rules
+ *   with its own fixture folder (SPOOLROOM_SALE_FIXTURES) and user agent.
+ * - One request at a time (`networkTurn`): every caller waits its turn, at least its gap after the
+ *   previous request, pictures and price checks alike.
  */
 import "server-only";
 import dns from "node:dns";
@@ -39,14 +43,19 @@ export interface FetchOptions {
   accept: string;
   maxBytes: number;
   timeoutMs?: number;
+  /** Honest identity of the caller (default: the picture fetch's). */
+  userAgent?: string;
 }
 
 export type PictureFetcher = (url: string, opts: FetchOptions) => Promise<FetchedBody>;
 
 export class PictureFetchError extends Error {
-  constructor(message: string) {
+  /** The HTTP status when the site answered with an error (429, 403, 404, ...); undefined otherwise. */
+  readonly status?: number;
+  constructor(message: string, status?: number) {
     super(message);
     this.name = "PictureFetchError";
+    this.status = status;
   }
 }
 
@@ -109,7 +118,7 @@ function getOnce(url: URL, opts: FetchOptions, deadline: number): Promise<Fetche
         method: "GET",
         lookup: guardedLookup as unknown as typeof dns.lookup,
         headers: {
-          "User-Agent": PICTURE_USER_AGENT,
+          "User-Agent": opts.userAgent ?? PICTURE_USER_AGENT,
           Accept: opts.accept,
           "Accept-Encoding": "gzip, deflate, br",
           "Accept-Language": "en-US,en;q=0.8",
@@ -183,10 +192,42 @@ export const networkFetcher: PictureFetcher = async (raw, opts) => {
       }
       continue;
     }
-    if (res.status < 200 || res.status >= 300) throw new PictureFetchError(`${hostOf(res.url)} answered HTTP ${res.status}.`);
+    if (res.status < 200 || res.status >= 300) throw new PictureFetchError(`${hostOf(res.url)} answered HTTP ${res.status}.`, res.status);
     return res;
   }
 };
+
+// ---------------------------------------------------------------------------
+// One network request at a time, spaced out (pictures and price checks share it)
+// ---------------------------------------------------------------------------
+
+const net = globalThis as unknown as { __spoolroomPictureQueue?: { tail: Promise<unknown>; lastAt: number } };
+
+function queueState() {
+  net.__spoolroomPictureQueue ??= { tail: Promise.resolve(), lastAt: 0 };
+  return net.__spoolroomPictureQueue;
+}
+
+/** Runs `fn` after every earlier network turn, at least `gapMs` after the previous one. */
+export async function networkTurn<T>(gapMs: number, fn: () => Promise<T>): Promise<T> {
+  const q = queueState();
+  const run = q.tail.then(async () => {
+    const wait = q.lastAt + gapMs - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    try {
+      return await fn();
+    } finally {
+      q.lastAt = Date.now();
+    }
+  });
+  q.tail = run.catch(() => undefined);
+  return run;
+}
+
+/** Test hook: forget the queue (and when its last request ran). */
+export function resetNetworkQueueForTests(): void {
+  net.__spoolroomPictureQueue = undefined;
+}
 
 // ---------------------------------------------------------------------------
 // Fixture mode (e2e, tests)
@@ -204,19 +245,27 @@ function isLoopbackHttp(url: string | undefined): boolean {
   }
 }
 
-let warned = false;
+const warned = new Set<string>();
 
-/** The fixture folder when fixture mode is set and allowed, else null. */
-export function pictureFixturesDir(env: Env = process.env, warn: (m: string) => void = (m) => console.warn(m)): string | null {
-  const dir = env.SPOOLROOM_IMAGES_FIXTURES?.trim();
+/**
+ * The fixture folder named by env `key` when fixture mode is set and allowed, else null: honored
+ * outside production, and in production only with SPOOLROOM_E2E=1 and a plain-http loopback APP_URL.
+ */
+export function fixturesDirFor(key: string, scope: string, env: Env = process.env, warn: (m: string) => void = (m) => console.warn(m)): string | null {
+  const dir = env[key]?.trim();
   if (!dir) return null;
   if (env.NODE_ENV !== "production") return dir;
   if (env.SPOOLROOM_E2E === "1" && isLoopbackHttp(env.APP_URL)) return dir;
-  if (!warned) {
-    warned = true;
-    warn("[pictures] SPOOLROOM_IMAGES_FIXTURES is ignored in production (only the e2e server may use it).");
+  if (!warned.has(key)) {
+    warned.add(key);
+    warn(`[${scope}] ${key} is ignored in production (only the e2e server may use it).`);
   }
   return null;
+}
+
+/** The picture fixture folder when fixture mode is set and allowed, else null. */
+export function pictureFixturesDir(env: Env = process.env, warn: (m: string) => void = (m) => console.warn(m)): string | null {
+  return fixturesDirFor("SPOOLROOM_IMAGES_FIXTURES", "pictures", env, warn);
 }
 
 const TYPES: Record<string, string> = {
@@ -233,7 +282,10 @@ const TYPES: Record<string, string> = {
   ".gif": "image/gif",
 };
 
-/** Answers URLs from `<dir>/map.json`; an unlisted URL is a 404. Never touches the network. */
+/**
+ * Answers URLs from `<dir>/map.json`; an unlisted URL is a 404, and an entry "status:<code>" answers
+ * that HTTP error (429, 403, ...). Never touches the network.
+ */
 export function fixtureFetcher(dir: string): PictureFetcher {
   return async (url, opts) => {
     let map: Record<string, string>;
@@ -243,7 +295,9 @@ export function fixtureFetcher(dir: string): PictureFetcher {
       throw new PictureFetchError("The picture fixtures have no map.json.");
     }
     const file = map[url];
-    if (!file || file.includes("..") || path.isAbsolute(file)) throw new PictureFetchError(`${hostOf(url)} answered HTTP 404.`);
+    const status = typeof file === "string" ? /^status:(\d{3})$/.exec(file) : null;
+    if (status) throw new PictureFetchError(`${hostOf(url)} answered HTTP ${status[1]}.`, Number(status[1]));
+    if (!file || file.includes("..") || path.isAbsolute(file)) throw new PictureFetchError(`${hostOf(url)} answered HTTP 404.`, 404);
     const body = await fs.readFile(path.join(/* turbopackIgnore: true */ dir, file));
     if (body.length > opts.maxBytes) throw new PictureFetchError(`${hostOf(url)} sent more than ${megabytes(opts.maxBytes)}.`);
     const contentType = TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream";

@@ -26,6 +26,7 @@ import {
   type PrintSnapshotSlot,
   type PrintUsageStatus,
 } from "@/db/schema/printer-sync";
+import { projectPrints } from "@/db/schema/projects";
 import type { DbLike } from "@/lib/inventory/db";
 import { pickerSwatchHex } from "@/lib/inventory/product-search";
 import { computeTotalCents } from "@/lib/inventory/purchases";
@@ -173,7 +174,7 @@ type JobRow = Pick<
   "id" | "serial" | "taskId" | "subtaskName" | "status" | "result" | "cloudStatus" | "cloudWeightG" | "startedAt" | "endedAt" | "lastPercent" | "snapshot" | "reviewReason"
 >;
 
-const usageColumns = {
+export const usageColumns = {
   id: printerSyncPrintUsage.id,
   jobId: printerSyncPrintUsage.jobId,
   unitIndex: printerSyncPrintUsage.unitIndex,
@@ -186,7 +187,7 @@ const usageColumns = {
   filamentType: printerSyncPrintUsage.filamentType,
 };
 
-type UsageRow = {
+export type UsageRow = {
   id: number;
   jobId: number;
   unitIndex: number;
@@ -350,7 +351,7 @@ function spoolIdsOf(jobs: readonly Pick<JobRow, "snapshot">[], usage: readonly U
   return ids;
 }
 
-function usageByJob(usage: readonly UsageRow[]): Map<number, UsageRow[]> {
+export function usageByJob(usage: readonly UsageRow[]): Map<number, UsageRow[]> {
   const out = new Map<number, UsageRow[]>();
   for (const u of usage) {
     const list = out.get(u.jobId) ?? [];
@@ -370,6 +371,8 @@ export const PRINTS_MAX_SHOWN = 1000;
 export interface PrintFilters {
   /** Printer serial. */
   printer?: string | null;
+  /** Only the prints of this project (src/lib/projects). */
+  project?: number | null;
   outcome?: PrintOutcome | null;
   q?: string | null;
   /** How many to show (newest first); PRINTS_PAGE_SIZE by default. */
@@ -415,10 +418,14 @@ export function listPrints(db: DbLike, filters: PrintFilters = {}): PrintsList {
     .all();
   const perPrinter = new Map<string, number>();
   for (const j of light) perPrinter.set(j.serial, (perPrinter.get(j.serial) ?? 0) + 1);
+  const inProject = filters.project
+    ? new Set(db.select({ id: projectPrints.printJobId }).from(projectPrints).where(eq(projectPrints.projectId, filters.project)).all().map((r) => r.id))
+    : null;
   const counts: Record<PrintOutcome, number> = { printing: 0, finished: 0, failed: 0, unknown: 0 };
   const matching: number[] = [];
   for (const j of light) {
     if (filters.printer && j.serial !== filters.printer) continue;
+    if (inProject && !inProject.has(j.id)) continue;
     // The search matches the printed name and its English title.
     if (!nameMatches(j.subtaskName, filters.q) && !nameMatches(englishFor(english, j.subtaskName), filters.q)) continue;
     const outcome = printOutcome(j);
@@ -467,7 +474,8 @@ function countUnpricedPrints(db: DbLike, jobIds: ReadonlySet<number>, appCurrenc
   return n;
 }
 
-function costOfUsage(u: Pick<UsageRow, "spoolId" | "status">, spoolsById: Map<number, PrintSpool>): SpoolCost | null {
+/** A booking line's spool cost: only when SPOOLROOM is sure of the spool (booked or skipped) and it has a price. */
+export function costOfUsage(u: Pick<UsageRow, "spoolId" | "status">, spoolsById: Map<number, PrintSpool>): SpoolCost | null {
   if (u.spoolId === null || (u.status !== "booked" && u.status !== "skipped")) return null;
   return spoolsById.get(u.spoolId)?.cost ?? null;
 }

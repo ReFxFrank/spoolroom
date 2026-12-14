@@ -123,6 +123,7 @@ async function main(): Promise<void> {
     SPOOLROOM_CATALOG_AUTO: "0",
     SPOOLROOM_PRINTER_SYNC: "0",
     SPOOLROOM_IMAGES_AUTO: "0",
+    SPOOLROOM_SALE_AUTO: "0",
     SPOOLROOM_TRANSLATE_AUTO: "0",
   });
   const server: ChildProcess = spawn(process.execPath, [serverJs], {

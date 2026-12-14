@@ -74,6 +74,8 @@ export function buildDashboard({ startedAt, now, refreshMs }) {
         remainingMin,
         layer,
         totalLayers,
+        // Run-out warning (optional, only while printing): the A2 spool (344 g) may run out.
+        runout: { spoolCode: "S-0057", slotLabel: "A2", atPercent: 80, text: "S-0057 may run out around 80 %" },
         amsUnits: [
           {
             id: "ams_p1s_0",

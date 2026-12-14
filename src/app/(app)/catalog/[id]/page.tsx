@@ -49,6 +49,8 @@ import { pictureDetails } from "@/lib/pictures/service";
 import type { PictureDetails } from "@/lib/pictures/types";
 import { capitalize, daysLeftText, forecastBasisText, type Forecast } from "@/lib/forecast/logic";
 import { productForecast } from "@/lib/forecast/service";
+import { PriceWatchCard } from "@/components/sale-watch/price-watch-card";
+import { productPriceWatch } from "@/lib/sale-watch/service";
 
 export const metadata: Metadata = { title: "Product" };
 
@@ -96,6 +98,8 @@ async function ProductView({
   const anyBrand = archived ? null : stapleGroupForProduct(db, p.id);
   // Runs-out forecast: how long what is on hand lasts at the pace of the last 60 days.
   const forecast = productForecast(db, p.id, stock.gramsOnHand);
+  // Price watch: staples and the product an any-brand staple suggests (src/lib/sale-watch).
+  const { view: priceWatch, now } = productPriceWatch(db, { id: p.id, storeUrl: p.storeUrl, archived }, detail.isStaple || anyBrand?.item?.suggested?.productId === p.id);
 
   return (
     <>
@@ -156,6 +160,7 @@ async function ProductView({
             </div>
           </Card>
           <PriceCard detail={detail} currency={currency} />
+          <PriceWatchCard productId={p.id} view={priceWatch} now={now} />
           <BarcodesCard detail={detail} />
           <Card>
             <CardTitle>Manage</CardTitle>

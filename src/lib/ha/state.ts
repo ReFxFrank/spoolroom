@@ -103,6 +103,8 @@ export interface HaPrinter {
   totalLayers: number | null;
   amsUnits: HaAmsUnit[];
   slots: HaSlot[];
+  /** Run-out warning while a print runs (added 2026-12-13); null otherwise. */
+  runout: { spoolCode: string; slotLabel: string; atPercent: number; text: string } | null;
 }
 
 export interface HaLowStockItem {
@@ -193,6 +195,8 @@ export interface HaSummary {
   printsRunning: number;
   printerCount: number;
   printersOnline: number;
+  /** Printers with a run-out warning right now (added 2026-12-13). */
+  runoutWarningCount: number;
   /** The staple that runs out first at the recent pace (null: no staple has enough history). */
   soonestRunOut: { name: string; daysLeft: number; daysLeftText: string } | null;
 }
@@ -306,6 +310,7 @@ function bambuPrinter(p: TvPrinter, slug: string, now: number): HaPrinter {
     totalLayers: p.totalLayers ?? null,
     amsUnits: p.amsUnits.map((u) => ({ label: u.label, model: u.model, humidityPct: u.humidityPct ?? null, tempC: u.tempC ?? null })),
     slots,
+    runout: p.runout ?? null,
   };
 }
 
@@ -349,6 +354,7 @@ function manualPrinter(p: ReturnType<typeof listPrinters>[number], slug: string)
     totalLayers: null,
     amsUnits: p.units.filter((u) => u.kind !== "external").map((u) => ({ label: u.displayName, model: u.kind, humidityPct: null, tempC: null })),
     slots,
+    runout: null,
   };
 }
 
@@ -493,6 +499,7 @@ export function buildHaState(db: Db, now: number = Date.now(), opts: { env?: Rec
       printsRunning: printers.filter((p) => p.printing).length,
       printerCount: printers.length,
       printersOnline: printers.filter((p) => p.online === true).length,
+      runoutWarningCount: printers.filter((p) => p.runout !== null).length,
       soonestRunOut: soonest ? { name: soonest.name, daysLeft: soonest.daysLeft!, daysLeftText: soonest.daysLeftText } : null,
     },
     printers,

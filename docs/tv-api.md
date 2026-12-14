@@ -204,6 +204,7 @@ printers, spools, stock. No member names, emails, prices, tokens or URLs.
       "remainingMin": 74,
       "layer": 130,
       "totalLayers": 310,
+      "runout": { "spoolCode": "S-0057", "slotLabel": "A2", "atPercent": 80, "text": "S-0057 may run out around 80 %" },
       "amsUnits": [
         {
           "id": "ams_p1s_0",
@@ -284,6 +285,7 @@ Printer:
 | `remainingMin` | number? | Shown as "1 h 12 min left". |
 | `layer`, `totalLayers` | number? | Shown as "Layer 130 / 310" when both are present. |
 | `amsUnits` | array | Empty for a printer without AMS. |
+| `runout` | object? | Run-out warning, while a print runs (`printing` or `paused`) and a slot's spool may not hold what is still to print; the same warning the Printers screen shows (SPOOLROOM's estimate). The soonest slot when several apply. Fields: `spoolCode` (`S-0066`), `slotLabel` (the slot's `label`, e.g. `A2`), `atPercent` (1-100, 100 = near the end), `text` (ready to draw: `S-0066 may run out around 70 %`). No prices, names or serials. Omitted otherwise. Added 2026-12-13, backward compatible: older channels ignore it. The channel draws `text` in amber under the progress line. |
 | `externalSpool` | slot? | The external spool holder, same shape as a slot. Compact view shows it only with a spool in it; detailed view always. |
 
 AMS unit:

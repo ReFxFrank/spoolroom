@@ -150,6 +150,22 @@ export interface TvPrinter {
   totalLayers?: number;
   amsUnits: TvAmsUnit[];
   externalSpool?: TvSlot;
+  /**
+   * Run-out warning (added 2026-12-13, optional): while a print runs, the soonest slot whose spool
+   * may not hold what is still to print. Never prices, names or serials.
+   */
+  runout?: TvRunout;
+}
+
+export interface TvRunout {
+  /** The spool that may run out, "S-0066". */
+  spoolCode: string;
+  /** The slot it sits in, as the printer's slots are labelled ("A2", "Ext"). */
+  slotLabel: string;
+  /** 1..100: the percent of the print where it may run out; 100 = near the end. */
+  atPercent: number;
+  /** Ready to draw: "S-0066 may run out around 70 %". */
+  text: string;
 }
 
 export interface TvLowStockItem {
@@ -487,6 +503,18 @@ function tvPrinter(card: PrinterCardView, health: SyncHealth, now: number, items
     if (typeof u.humidityPct === "number" && Number.isFinite(u.humidityPct) && u.humidityPct >= 0) unit.humidityPct = Math.round(u.humidityPct);
     if (typeof u.tempC === "number" && Number.isFinite(u.tempC)) unit.tempC = round1(u.tempC);
     printer.amsUnits.push(unit);
+  }
+  if (feeding && print) {
+    const w = [...(print.runoutWarnings ?? [])].sort((a, b) => a.atPercent - b.atPercent)[0];
+    if (w) {
+      const own = [...printer.amsUnits.flatMap((u) => u.slots), ...(printer.externalSpool ? [printer.externalSpool] : [])].find((s) => s.spool?.code === w.spoolCode);
+      printer.runout = {
+        spoolCode: w.spoolCode,
+        slotLabel: (own?.label ?? w.slotLabel).slice(0, 40),
+        atPercent: Math.min(100, Math.max(1, Math.round(w.atPercent))),
+        text: w.text,
+      };
+    }
   }
   return printer;
 }

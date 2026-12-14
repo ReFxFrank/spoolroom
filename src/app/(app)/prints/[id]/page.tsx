@@ -4,12 +4,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { PrintProjectCard } from "@/components/projects/print-project-card";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { Swatch } from "@/components/swatch";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { KeyValueList, type KeyValueItem } from "@/components/ui/key-value";
 import { Pill } from "@/components/ui/status-pill";
+import { AddToQueueButton } from "@/components/print-queue/add-to-queue-button";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
 import { syncClock } from "@/lib/printer-sync/view";
@@ -68,9 +70,12 @@ async function Print({ params }: { params: PageProps<"/prints/[id]">["params"] }
           {print.printerName} · {dateTimeText(print.startedAt)}
         </p>
         {fitKey ? (
-          <Link href={`/prints/fit?model=${encodeURIComponent(fitKey)}`} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })} data-testid="print-fit">
-            Will it fit?
-          </Link>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href={`/prints/fit?model=${encodeURIComponent(fitKey)}`} className={buttonVariants({ variant: "secondary", size: "sm" })} data-testid="print-fit">
+              Will it fit?
+            </Link>
+            <AddToQueueButton modelKey={fitKey} name={print.name} />
+          </div>
         ) : null}
       </header>
 
@@ -98,6 +103,8 @@ async function Print({ params }: { params: PageProps<"/prints/[id]">["params"] }
           )}
           {print.hasUsage ? <CostFootnote print={print} /> : null}
         </Card>
+
+        <PrintProjectCard printId={print.id} />
 
         <Card aria-labelledby="print-details-title">
           <CardHeader>

@@ -1,0 +1,8 @@
+{
+  "id": 7000,
+  "title": "Sale Spec Teal PETG",
+  "variants": [
+    { "id": 7001, "title": "Teal / 1 kg", "price": 1999, "available": true },
+    { "id": 7002, "title": "Black / 1 kg", "price": 2499, "available": false }
+  ]
+}

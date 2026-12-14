@@ -58,7 +58,16 @@ export const haPrinterSchema = z
       }),
     ),
     slots: z.array(haSlotSchema),
+    runout: z
+      .strictObject({
+        spoolCode: z.string().regex(/^S-\d{4,}$/),
+        slotLabel: z.string().min(1).max(40),
+        atPercent: z.number().int().min(1).max(100),
+        text: z.string().min(1).max(120),
+      })
+      .nullable(),
   })
+  .refine((p) => p.runout === null || p.printing, "a run-out warning only while printing")
   .refine((p) => (p.source === "manual") === (p.online === null), "only a printer set up by hand has online null")
   .refine((p) => (p.online === null) === (p.state === null), "online and state are null together")
   .refine((p) => p.printing === (p.state === "printing" || p.state === "paused"), "printing = printing or paused")
@@ -126,6 +135,7 @@ export const haStateSchema = z
       printsRunning: count,
       printerCount: count,
       printersOnline: count,
+      runoutWarningCount: count,
       soonestRunOut: z.strictObject({ name: z.string().min(1), daysLeft: nonNegative, daysLeftText: z.string().min(1) }).nullable(),
     }),
     printers: z.array(haPrinterSchema),

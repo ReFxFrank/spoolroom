@@ -147,6 +147,16 @@ test("CJK print, printer and color names use the bundled font; undrawable charac
   has("dashboard-emoji-only", "Print (name not shown)");
 });
 
+test("run-out warning: drawn in amber while a print runs, never otherwise or on an older server", () => {
+  has("dashboard-runout", "S-0042 may run out around 70 %");
+  has("dashboard-runout-many", "S-0091 may run out near the end");
+  lacks("dashboard-runout-idle", "may run out");
+  has("dashboard-cjk", "S-0057 may run out around 80 %"); // the mock's printing printer carries one
+  lacks("dashboard-old-server", "may run out");
+  // The slot tiles still show with the extra line.
+  has("dashboard-runout", "A1");
+});
+
 test("one printer, and a printer with two AMS, an AMS HT and the external spool", () => {
   has("dashboard-single", "厨房手机支架");
   lacks("dashboard-single", "Basement P2S");

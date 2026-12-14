@@ -278,6 +278,31 @@ export function printHistory() {
   return one({ op: "printHistory" });
 }
 
+/** A project with these prints, made through the app's own service (idempotent by name). Returns its id. */
+export function ensureProject(name: string, printJobIds: number[]): number {
+  return one({ op: "project", name, printJobIds }).projectId;
+}
+
+/** Projects: four prints with priced, third-party and unpriced spools (see the "projectHistory" op). */
+export function projectHistory() {
+  return one({ op: "projectHistory" });
+}
+
+/** Sale alerts: staple switch, forget the watch, or move it back a day (see the "saleWatch" op). */
+export function saleWatch(productId: number, opts: { staple?: boolean; reset?: boolean; rewind?: boolean } = {}) {
+  return one({ op: "saleWatch", productId, ...opts }).watch;
+}
+
+/** Print queue: products, a printer and the "Queue Bracket" / "Queue Hook" prints; resets the queue (see the "printQueue" op). */
+export function printQueueSeed(opts: { fill?: boolean } = {}) {
+  return one({ op: "printQueue", ...opts });
+}
+
+/** A finished print of a model, ending now, on the print-queue printer. */
+export function printQueueFinish(name: string) {
+  return one({ op: "printQueueFinish", name });
+}
+
 /** "Will it fit?": a hand-made printer with loaded spools, a shelf spool and the "Fit Bracket" prints (see the "willItFit" op). */
 export function willItFit() {
   return one({ op: "willItFit" });

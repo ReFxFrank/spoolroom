@@ -40,6 +40,7 @@ import {
 import { shoppingItems } from "@/db/schema/shopping";
 import { itemPictures } from "@/db/schema/pictures";
 import { dryingSessions, dryingSessionSpools } from "@/db/schema/drying";
+import { printQueueItems } from "@/db/schema/print-queue";
 import type { Db } from "./db";
 import { InventoryError } from "./errors";
 import { isHttpUrl } from "@/lib/safe-url";
@@ -81,6 +82,9 @@ export const BACKUP_TABLES = [
   "drying_session_spools",
   // Any-brand staples (0014): a rule per filament type + color. Older backups restore it as empty.
   "staple_groups",
+  // Print queue (0021): the owner's plan of models to print next (a model key, no link to print jobs).
+  // Older backups restore it as empty.
+  "print_queue_items",
 ] as const;
 export type BackupTableName = (typeof BACKUP_TABLES)[number];
 
@@ -107,6 +111,7 @@ const TABLES: Record<BackupTableName, SQLiteTable> = {
   drying_sessions: dryingSessions,
   drying_session_spools: dryingSessionSpools,
   staple_groups: stapleGroups,
+  print_queue_items: printQueueItems,
 };
 
 /** Tables added after backup format v1 shipped: a backup without them restores them as empty. */
@@ -122,6 +127,7 @@ const LATER_TABLES: ReadonlySet<BackupTableName> = new Set([
   "drying_sessions",
   "drying_session_spools",
   "staple_groups",
+  "print_queue_items",
 ]);
 
 /** Hard limits for an uploaded backup (well above any real collection). */

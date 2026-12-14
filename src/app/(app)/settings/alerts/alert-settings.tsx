@@ -22,6 +22,7 @@ import {
   sendTestWeeklySummaryAction,
   setAlertRoutesAction,
   setMyPrintPushAction,
+  setMySalePushAction,
   setMyWeeklyPushAction,
   testDiscordWebhookAction,
 } from "./actions";
@@ -42,6 +43,8 @@ type Props = {
   printPushOn: boolean;
   /** The signed-in person's own choice: the weekly summary on their devices. */
   weeklyPushOn: boolean;
+  /** The signed-in person's own choice: sale alerts (a staple's price dropped, back in stock) on their devices. */
+  salePushOn: boolean;
   /** When the weekly summary goes out (server time), in words, and the next one. */
   weekly: { day: number; hour: number; text: string; next: string };
   isOwner: boolean;
@@ -79,7 +82,7 @@ const noop = () => () => {};
 export function AlertSettings(props: Props) {
   return (
     <div className="flex flex-col gap-6">
-      <PushPanel push={props.push} devices={props.devices} printPushOn={props.printPushOn} weeklyPushOn={props.weeklyPushOn} />
+      <PushPanel push={props.push} devices={props.devices} printPushOn={props.printPushOn} weeklyPushOn={props.weeklyPushOn} salePushOn={props.salePushOn} />
       <DiscordPanel isOwner={props.isOwner} askOwner={props.askOwner} discord={props.discord} />
       <RoutesPanel isOwner={props.isOwner} askOwner={props.askOwner} routes={props.routes} />
       <WeeklyPanel isOwner={props.isOwner} askOwner={props.askOwner} weekly={props.weekly} />
@@ -91,7 +94,7 @@ export function AlertSettings(props: Props) {
 // Push (each person's own devices)
 // ---------------------------------------------------------------------------
 
-function PushPanel({ push, devices, printPushOn, weeklyPushOn }: Pick<Props, "push" | "devices" | "printPushOn" | "weeklyPushOn">) {
+function PushPanel({ push, devices, printPushOn, weeklyPushOn, salePushOn }: Pick<Props, "push" | "devices" | "printPushOn" | "weeklyPushOn" | "salePushOn">) {
   const { toast } = useToast();
   const support = useSyncExternalStore<PushSupport>(noop, detectSupport, () => "unknown");
   const [endpoint, setEndpoint] = useState<string | null>(null);
@@ -226,6 +229,7 @@ function PushPanel({ push, devices, printPushOn, weeklyPushOn }: Pick<Props, "pu
         <>
           <PrintPushChoice on={printPushOn} />
           <WeeklyPushChoice on={weeklyPushOn} />
+          <SalePushChoice on={salePushOn} />
         </>
       ) : null}
     </section>
@@ -261,6 +265,40 @@ function PrintPushChoice({ on }: { on: boolean }) {
       <p className="muted text-xs leading-relaxed">
         For your devices only: which printer, how long it took, the grams per spool and the filament cost (tapping it opens the print), and
         an early warning while a print runs when its spool may not hold what is still to print (opens Printers).
+      </p>
+    </div>
+  );
+}
+
+/** Each person's own switch for sale alerts (saved at once; the owner's switches still apply). */
+function SalePushChoice({ on }: { on: boolean }) {
+  const { toast } = useToast();
+  const [value, setValue] = useState(on);
+  const [pending, startTransition] = useTransition();
+  return (
+    <div className="mt-3" data-testid="sale-push-choice">
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg">
+        <input
+          type="checkbox"
+          className="size-5 shrink-0 accent-[var(--hotend)]"
+          checked={value}
+          disabled={pending}
+          data-testid="sale-push-on"
+          onChange={(e) => {
+            const next = e.target.checked;
+            setValue(next);
+            startTransition(async () => {
+              const r = await setMySalePushAction({ on: next });
+              if (!r.ok) setValue(!next);
+              toast(r.message ?? (r.ok ? "Saved" : "Couldn't save"), { tone: r.ok ? "success" : "error" });
+            });
+          }}
+        />
+        Tell me when a staple goes on sale or is back in stock
+      </label>
+      <p className="muted text-xs leading-relaxed">
+        For your devices only: SPOOLROOM checks the store page of each staple with a store link once a day. Tapping it opens the
+        product.
       </p>
     </div>
   );
@@ -380,8 +418,8 @@ function RoutesPanel({ isOwner, askOwner, routes }: Pick<Props, "isOwner" | "ask
         What goes where
       </h3>
       <p className="muted mt-1 text-sm">
-        The badge on Shopping always shows every alert. Push and Discord follow these switches. Finished, failed and possibly running-out prints are
-        notifications only: no badge, nothing on the alerts list.
+        The badge on Shopping always shows every alert. Push and Discord follow these switches. Finished, failed and possibly running-out prints,
+        the weekly summary and sale alerts are notifications only: no badge, nothing on the alerts list.
       </p>
       {/* Scrolls sideways on its own when large text makes it wider than the phone. */}
       <div className="mt-3 overflow-x-auto">

@@ -103,6 +103,7 @@ SPOOLROOM runs a few gentle background jobs inside the app. You rarely need thes
 | `SPOOLROOM_IMAGES_AUTO` | on | `0` stops fetching official product pictures in the background. |
 | `SPOOLROOM_IMAGES_DIR` | next to the database | Where pictures are stored (`images/official` is a cache, `images/own` holds your photos). |
 | `SPOOLROOM_TRANSLATE_AUTO` | on | `0` stops translating print names (it also needs `ANTHROPIC_API_KEY` and the switch in Settings). |
+| `SPOOLROOM_SALE_AUTO` | on | `0` stops the daily store page check for sale alerts. **Check now** on a product page still works. |
 
 ## Development and testing only
 
@@ -113,10 +114,11 @@ production.
 | --- | --- |
 | `SPOOLROOM_CATALOG_FIXTURES` | Read catalogs from local files instead of the network. |
 | `SPOOLROOM_IMAGES_FIXTURES` | Answer picture fetches from a local `map.json`. |
+| `SPOOLROOM_SALE_FIXTURES` | Answer sale alert store page fetches from a local `map.json`. |
 | `SPOOLROOM_LABEL_PARSE_FAKE`, `SPOOLROOM_ORDER_PARSE_FAKE`, `SPOOLROOM_TRANSLATE_FAKE` | Answer Claude requests from canned JSON files. |
 | `SPOOLROOM_BAMBU_API_URL`, `SPOOLROOM_BAMBU_MQTT_URL` | Point printer sync at a fake Bambu Cloud (localhost only). |
 | `SPOOLROOM_E2E` | Marks the end-to-end test server. |
-| `SPOOLROOM_CATALOG_AUTO_DELAY_MS`, `SPOOLROOM_IMAGES_DELAY_MS`, `SPOOLROOM_IMAGES_INTERVAL_MS`, `SPOOLROOM_IMAGES_GAP_MS`, `SPOOLROOM_TRANSLATE_DELAY_MS`, `SPOOLROOM_TRANSLATE_INTERVAL_MS` | Timing of the background jobs. |
+| `SPOOLROOM_CATALOG_AUTO_DELAY_MS`, `SPOOLROOM_IMAGES_DELAY_MS`, `SPOOLROOM_IMAGES_INTERVAL_MS`, `SPOOLROOM_IMAGES_GAP_MS`, `SPOOLROOM_TRANSLATE_DELAY_MS`, `SPOOLROOM_TRANSLATE_INTERVAL_MS`, `SPOOLROOM_SALE_DELAY_MS`, `SPOOLROOM_SALE_INTERVAL_MS`, `SPOOLROOM_SALE_GAP_MS` | Timing of the background jobs. |
 
 ## Generating secrets by hand
 

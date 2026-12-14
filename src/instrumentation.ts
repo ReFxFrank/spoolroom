@@ -46,6 +46,16 @@ export async function register() {
       console.error(`[pictures] not started: ${e instanceof Error ? e.message : "unknown error"}`);
     }
 
+    // Sale alerts for staples: each watched staple's store page read once a day, one product per
+    // tick, through the pictures' guarded fetcher and queue. Never blocks startup or a request;
+    // SPOOLROOM_SALE_AUTO=0 turns it off (vitest, CI, the e2e server).
+    try {
+      const { startSaleWorker } = await import("./lib/sale-watch/worker");
+      startSaleWorker({ getDb });
+    } catch (e) {
+      console.error(`[sale-watch] not started: ${e instanceof Error ? e.message : "unknown error"}`);
+    }
+
     // English titles for print names in other scripts: a few a minute in the background, through the
     // label photo key and monthly cap. Never blocks startup or a request; SPOOLROOM_TRANSLATE_AUTO=0
     // turns it off (vitest, CI).

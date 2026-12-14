@@ -31,7 +31,7 @@ import path from "node:path";
 import { openDatabase } from "@/db/client";
 import { runMigrations } from "@/db/migrate";
 import { approvePairing, listTvs, revokeTv } from "@/lib/tv/pairing";
-import { SEED_P1S_RUNNING, SEED_P1S_SERIAL, SEED_P2S_FINISHED, SEED_P2S_SERIAL, SEED_SECRETS_KEY, seedTvDashboard, seedTvPicture } from "./dashboard-seed";
+import { SEED_P1S_RUNNING, SEED_P1S_SERIAL, SEED_P2S_FINISHED, SEED_P2S_SERIAL, SEED_SECRETS_KEY, seedRunoutPlan, seedTvDashboard, seedTvPicture } from "./dashboard-seed";
 
 const ROOT = process.cwd();
 const PORT = Number(process.env.TV_CONTRACT_PORT ?? 3600);
@@ -131,6 +131,8 @@ async function main(): Promise<void> {
     body: JSON.stringify({ bindDevices: [bind(SEED_P1S_SERIAL, "Garage P1S", "C12", "P1S"), bind(SEED_P2S_SERIAL, "Workshop P2S", "N7", "P2S")] }),
   });
   seedTvDashboard(db, { now: Date.now(), withP2S: true, upkeep: true, uid: fakeConst.FAKE_UID, token: String(login.accessToken) });
+  // The running print's plan says its spool falls short: the dashboard carries a run-out warning.
+  seedRunoutPlan(db, 2000);
   // A slot picture (own photo) in the images folder the server will read.
   process.env.SPOOLROOM_IMAGES_DIR = imagesRoot;
   await seedTvPicture(db, Date.now());
@@ -154,6 +156,7 @@ async function main(): Promise<void> {
     DATABASE_PATH: dbFile,
     SPOOLROOM_IMAGES_DIR: imagesRoot,
     SPOOLROOM_IMAGES_AUTO: "0",
+    SPOOLROOM_SALE_AUTO: "0",
     SETUP_TOKEN: randomBytes(32).toString("hex"),
     SESSION_SECRET: randomBytes(32).toString("hex"),
     SPOOLROOM_CATALOG_AUTO: "0",

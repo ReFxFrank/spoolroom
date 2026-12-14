@@ -72,6 +72,7 @@ const VALUE_SCHEMAS: { [K in AppSettingKey]: z.ZodType<AppSettingValues[K]> } = 
     // print_done / print_failed: added 2026-12-13 (print-done notifications); missing = push on, Discord off.
     // weekly: added 2026-12-13 (weekly summary); missing = push on, Discord off.
     // print_runout: added 2026-12-13 (run-out warning mid-print); missing = push on, Discord off.
+    // sale: added 2026-12-13 (sale alerts for staples); missing = push on, Discord off.
     push: z.object({
       stock: z.boolean(),
       sync: z.boolean(),
@@ -81,6 +82,7 @@ const VALUE_SCHEMAS: { [K in AppSettingKey]: z.ZodType<AppSettingValues[K]> } = 
       print_failed: z.boolean().default(true),
       print_runout: z.boolean().default(true),
       weekly: z.boolean().default(true),
+      sale: z.boolean().default(true),
     }),
     discord: z.object({
       stock: z.boolean(),
@@ -91,6 +93,7 @@ const VALUE_SCHEMAS: { [K in AppSettingKey]: z.ZodType<AppSettingValues[K]> } = 
       print_failed: z.boolean().default(false),
       print_runout: z.boolean().default(false),
       weekly: z.boolean().default(false),
+      sale: z.boolean().default(false),
     }),
   }),
   drying_open_days: z.object({

@@ -127,12 +127,24 @@ export function dashboardVariants(now = Date.now()) {
   anyBrand.accessoryLowStock = [];
   anyBrand.lowStock = [upkeep.lowStock[0], upkeep.lowStock.find((i) => i.anyBrand)];
 
+  // Run-out warning (2026-12-13): the P1S printing with a spool that may run out; the P2S without.
+  const runout = clone(cjk);
+  runout.printers[0].state = "printing";
+  runout.printers[0].runout = { spoolCode: "S-0042", slotLabel: "A1", atPercent: 70, text: "S-0042 may run out around 70 %" };
+  const runoutMany = clone(many);
+  runoutMany.printers[0].runout = { spoolCode: "S-0091", slotLabel: "B3", atPercent: 100, text: "S-0091 may run out near the end" };
+  // A warning on a printer that isn't printing is never drawn (the server never sends one).
+  const runoutIdle = clone(runout);
+  runoutIdle.printers[0].state = "idle";
+  for (const p of runoutIdle.printers.slice(1)) delete p.runout;
+
   // An older server: no maintenance or accessoryLowStock keys at all.
   const oldServer = clone(base);
+  for (const p of oldServer.printers) delete p.runout;
   delete oldServer.maintenance;
   delete oldServer.accessoryLowStock;
 
-  return { base, cjk, emojiOnly, single, many, upkeep, upkeepFew, maintenanceOnly, accessoriesOnly, upkeepNone, anyBrand, oldServer };
+  return { base, cjk, emojiOnly, single, many, upkeep, upkeepFew, maintenanceOnly, accessoriesOnly, upkeepNone, anyBrand, runout, runoutMany, runoutIdle, oldServer };
 }
 
 /** Fixture(name) as string: each variant's JSON as a BrightScript string literal. */

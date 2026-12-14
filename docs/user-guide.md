@@ -147,6 +147,46 @@ turn it off) and checks each printer:
 
 Printers you set up by hand work too, as long as their AMS slots are set up and the spools are in them.
 
+### Projects
+
+**Projects** (in **More**, next to Prints) add up what a whole job took, for example "Garage
+shelves". Make one on the Projects screen, then add prints to it:
+
+- on a print's page, pick the project in its **Project** card (or **New project…** to make one
+  there), or
+- on **Prints**, tap **Add to a project**, tick the prints and pick the project. A print belongs to
+  one project at a time; adding it elsewhere moves it.
+
+A project shows its prints, the **success rate** (finished out of the prints that ended; failed and
+cancelled count, running prints don't), grams, filament cost, time printed and the filament used by
+color. Prints whose spool has no price are counted as "N prints without a price" rather than
+guessed. **Mark done** moves a finished project to the bottom of the list; **Delete project** only
+ungroups its prints, which stay in Prints with their grams and cost. Projects aren't part of the
+JSON backup (neither is the print history they group).
+
+### Print queue
+
+**More › Print queue** is the list of models you plan to print next. Add a model with **Add to
+queue** on its row in **By model**, on **Will it fit?** or on one of its prints, or pick it in the
+queue's **Add a model** form. Adding a model that is already queued raises its count instead of
+adding it twice. Each item has how many times to print it and an optional note; move items up or
+down to set the order.
+
+- **Filament for the queue** adds up what every queued model needs: times to print × the grams of
+  its last finished print (the same rule as Will it fit?), plus a 5 % margin (at least 2 g) on each
+  filament. For each filament it shows what you have in stock (sealed, open and loaded spools), how
+  much of that is loaded in printers, and whether it is **Enough** or **Short by N g**. Spools of the
+  same filament type and color name from another brand count toward it, as in Will it fit?.
+- Models that never printed to the end show **Grams not known** and stay out of the totals.
+  Filament that wasn't tied to a spool in that print is listed under **Check by hand**.
+- **Add missing to Shopping list** adds one item per short filament: enough spools to cover the
+  shortfall, less any spools of it already on order. A filament that is already on the list is
+  left alone, and the screen says what was added and what was already there.
+- **Printed** marks one print as done. A print of a queued model that finishes on a synced printer
+  after you queued it counts by itself, and the item says so; turn that off per item under
+  **Change**. Items with nothing left move to **Printed**, where **Print again** puts one back.
+- Home shows the next few items under **Up next** while the queue isn't empty.
+
 ## Hotends, build plates and maintenance
 
 **Accessories** tracks hotends and build plates: what you have in stock, what is installed on which
@@ -178,6 +218,21 @@ are shown next to it. Until a filament has 2 weeks and 50 g of use behind it, it
 history yet" instead of guessing. A staple rule can also remind you **before** you run out: set
 "Days left under" (for example 14 days) and it goes on the shopping list, with an alert, as soon as
 fewer days are left at your pace.
+
+**Sale alerts.** Once a day SPOOLROOM reads the store page of each staple (and the product an
+any-brand staple suggests) and tells you when its price drops or it is back in stock, for example
+"Price drop: PLA Matte Charcoal" with "19.99 USD (was 24.99), you last paid 21.99". It needs the
+product's **store link** (a product page on the store, https). The product page's **Price watch**
+card shows the price, whether it is in stock, the lowest price seen, what you last paid and when it
+was checked; **Check now** reads the page right away (once every 10 minutes). Home's Staples card
+tags a staple **On sale** while the lower price holds. A first reading only sets the starting
+point; after that a drop of 5 % or 1.00 (whichever is smaller) counts. SPOOLROOM only reads prices a
+store publishes in a form made for programs (Shopify product data, or the schema.org product data
+many stores put in their pages, Bambu Lab's US store among them). If a page has neither, the card
+says **Can't watch this store** instead of guessing. A store that asks it to slow down is left
+alone for a day. Sale alerts go to phones by default and to Discord only if the owner turns that
+on; anyone can turn them off for their own devices with **Tell me when a staple goes on sale or is
+back in stock** (**Settings › Alerts**). Sample products are never watched.
 
 **Reorder** (from Shopping, Home, a purchase or a spool) groups what you need by store with links
 to the product pages, then **I placed the order** records the purchase with *ordered* spools, ready

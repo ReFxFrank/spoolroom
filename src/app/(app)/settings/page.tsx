@@ -24,6 +24,7 @@ import { vapidStatus } from "@/lib/alerts/push";
 import { printPushOnFor } from "@/lib/print-notify/service";
 import { nextSlot, scheduleText } from "@/lib/weekly-summary/schedule";
 import { weeklyPushOnFor } from "@/lib/weekly-summary/service";
+import { salePushOnFor } from "@/lib/sale-watch/service";
 import { isLabelPhotoConfigured } from "@/lib/label-photo/client";
 import { labelPhotoStatus } from "@/lib/label-photo/service";
 import { translationStatus } from "@/lib/translate/service";
@@ -173,13 +174,14 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
       <Section
         id="settings-alerts"
         title="Alerts"
-        description="When a staple runs out of sealed spools, a spare part runs low or printer sync has a problem, SPOOLROOM adds a badge on Shopping and can notify your phones and a Discord channel. It can also tell you when a print finishes or fails, and send a short summary once a week."
+        description="When a staple runs out of sealed spools, a spare part runs low or printer sync has a problem, SPOOLROOM adds a badge on Shopping and can notify your phones and a Discord channel. It can also tell you when a print finishes or fails, when a staple goes on sale, and send a short summary once a week."
       >
         <AlertSettings
           push={{ configured: vapid.ok, publicKey: vapid.ok ? vapid.config.publicKey : null, message: vapid.ok ? null : vapid.message }}
           devices={listPushDevices(db, memberId)}
           printPushOn={printPushOnFor(db, memberId)}
           weeklyPushOn={weeklyPushOnFor(db, memberId)}
+          salePushOn={salePushOnFor(db, memberId)}
           weekly={{
             ...settings.weekly_summary,
             text: scheduleText(settings.weekly_summary),

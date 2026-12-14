@@ -37,6 +37,9 @@ import { spools } from "@/db/schema/inventory";
 import { inArray } from "drizzle-orm";
 import { getPrintDetail, listPrintModels, listPrints, printsForSpool } from "@/lib/prints/service";
 import { listFitModels, loadFitScreen } from "@/lib/prints/fit-service";
+import { createProject, getProject, listProjectOptions, listProjects, projectOfPrint, setPrintsProject, setProjectStatus } from "@/lib/projects/service";
+import { printerSyncPrintJobs } from "@/db/schema/printer-sync";
+import { addToQueue, loadQueueScreen, loadUpNext } from "@/lib/print-queue/service";
 import { itemPictures } from "@/db/schema/pictures";
 import { createBrand } from "@/lib/inventory/brands";
 import { findSlotLocation } from "@/lib/inventory/locations";
@@ -158,13 +161,33 @@ const SCREENS: Record<string, (t: TestDb) => unknown> = {
     const screen = loadFitScreen(db, "rear dry pod ams 2 pro", { margin: true });
     if (screen.kind !== "ok") throw new Error(`will it fit: expected a reference print, got ${screen.kind}`);
   },
+  // src/app/(app)/queue/page.tsx (every item, its counted prints and the totals, plus the model list)
+  // and Home's "Up next" card
+  "print queue": ({ db }) => {
+    const screen = loadQueueScreen(db);
+    if (screen.totals.needs.length === 0) throw new Error("print queue: expected filament needs");
+    listFitModels(db);
+    loadUpNext(db);
+  },
   // src/app/api/ha/v1/state/route.ts (the Home Assistant feed)
   "home assistant": ({ db }) => buildHaState(db, NOW.getTime(), { env: { SPOOLROOM_PRINTER_SYNC: "0" } }),
-  // src/app/(app)/prints/[id]/page.tsx and the spool page Prints section
+  // src/app/(app)/prints/[id]/page.tsx and the spool page Prints section (plus its Project card)
   "print detail": ({ db }) => {
     const first = listPrints(db, { limit: 1 }).items[0];
     if (first) getPrintDetail(db, first.id);
     printsForSpool(db, first?.lines[0]?.spool?.id ?? 1);
+    if (first) projectOfPrint(db, first.id);
+    listProjectOptions(db);
+  },
+  // src/app/(app)/projects/page.tsx
+  projects: ({ db }) => listProjects(db),
+  // src/app/(app)/projects/[id]/page.tsx (the biggest project) and /prints filtered by it
+  "project detail": ({ db }) => {
+    const biggest = listProjects(db).projects.reduce((a, b) => (b.totals.prints > a.totals.prints ? b : a));
+    getProject(db, biggest.id);
+    listPrints(db, { project: biggest.id, all: true });
+    listPrints(db, { project: biggest.id });
+    listProjectOptions(db);
   },
 };
 
@@ -201,6 +224,9 @@ function seeded(spoolCount: number): TestDb {
     finishDrying(t.db, session.key, null, at + 6 * 3_600_000);
   }
   startDrying(t.db, { spoolIds: dryable.slice(-3), plannedHours: 8 }, null, NOW.getTime() - 3_600_000);
+  // Print queue: four models added two weeks ago (so the later prints count against them), each
+  // planned often enough to stay open.
+  for (const key of ["benchy", "bracket", "hook", "cable clip"]) addToQueue(t.db, { key, times: 99 }, null, NOW.getTime() - 14 * 86_400_000);
   // Any-brand staples with a days-left reminder (runs-out forecast): one rule per type + color of
   // the first products, so Home and Shopping walk every matching product's usage (one query).
   for (const product of t.db.select({ id: products.id }).from(products).orderBy(products.id).limit(6).all()) {
@@ -210,6 +236,14 @@ function seeded(spoolCount: number): TestDb {
       // Same type + color as an earlier one: that rule already counts it.
     }
   }
+  // Projects: four, one done; every third print in one of them, so the bigger seed has more prints per project.
+  const made = ["Garage shelves", "Desk organizer", "Gifts", "Old jig"].map((name, i) => createProject(t.db, { name }, null, NOW.getTime() - (10 - i) * 86_400_000));
+  setProjectStatus(t.db, made[3]!.id, "done", NOW.getTime());
+  const jobIds = t.db.select({ id: printerSyncPrintJobs.id }).from(printerSyncPrintJobs).orderBy(printerSyncPrintJobs.id).all().map((r) => r.id);
+  made.forEach((p, i) => {
+    const ids = jobIds.filter((id, k) => k % 3 === 0 && (k / 3) % made.length === i);
+    if (ids.length) setPrintsProject(t.db, ids, p.id, null, NOW.getTime());
+  });
   return t;
 }
 

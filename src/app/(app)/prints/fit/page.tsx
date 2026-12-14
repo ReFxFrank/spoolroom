@@ -10,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { AddToQueueButton } from "@/components/print-queue/add-to-queue-button";
 import { Pill, type PillTone } from "@/components/ui/status-pill";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
@@ -171,9 +172,12 @@ function FitResult({ screen }: { screen: FitScreen }) {
         {screen.name}
         <PrintEnglish english={screen.englishName} className="font-normal" />
       </h2>
-      <Link href="/prints/fit" className="link inline-flex min-h-11 items-center self-start text-sm lg:min-h-0">
-        Pick another model
-      </Link>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <Link href="/prints/fit" className="link inline-flex min-h-11 items-center text-sm lg:min-h-0">
+          Pick another model
+        </Link>
+        <AddToQueueButton modelKey={screen.key} name={screen.name} />
+      </div>
     </div>
   );
   if (screen.kind === "not_finished" || screen.kind === "waiting") {

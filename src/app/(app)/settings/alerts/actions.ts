@@ -4,7 +4,7 @@
  * Settings › Alerts (Phase 6).
  * - Push devices: every person (owner or member) subscribes, tests and removes their OWN devices
  *   (requireSession; rows are keyed by actorMemberId, so nobody can touch someone else's), and turns
- *   print pushes (print done, failed, may run out) and the weekly summary on or off for themselves.
+ *   print pushes (print done, failed, may run out), the weekly summary and sale alerts on or off for themselves.
  * - Discord webhook, the per-channel switches, the weekly summary's day and hour and its test: owner only (requireOwner, listed in
  *   EXPECTED_OWNER_ONLY). The webhook URL is never sent back to the browser or logged.
  */
@@ -33,6 +33,7 @@ import { setPrintPushFor } from "@/lib/print-notify/service";
 import { deliverWeeklySummary } from "@/lib/alerts/deliver";
 import { saveWeeklySchedule, setWeeklyPushFor, weeklySummaryNow } from "@/lib/weekly-summary/service";
 import { scheduleText } from "@/lib/weekly-summary/schedule";
+import { setSalePushFor } from "@/lib/sale-watch/service";
 
 function failure(e: unknown, scope = "alerts"): ActionState {
   if (isInventoryError(e)) return actionFail(e.message, e.fieldErrors);
@@ -90,6 +91,19 @@ export async function setMyWeeklyPushAction(input: { on?: unknown }): Promise<Ac
     setWeeklyPushFor(getDb(), actorMemberId(session.actor), input.on);
     refresh();
     return actionOk(input.on ? "You'll get the weekly summary." : "No more weekly summaries on your devices.");
+  } catch (e) {
+    return failure(e);
+  }
+}
+
+/** The caller's own choice: sale alerts (a staple's price dropped or it's back in stock) on their devices or not. */
+export async function setMySalePushAction(input: { on?: unknown }): Promise<ActionState> {
+  const session = await requireSession();
+  if (typeof input?.on !== "boolean") return actionFail("That switch didn't look right. Reload the page.");
+  try {
+    setSalePushFor(getDb(), actorMemberId(session.actor), input.on);
+    refresh();
+    return actionOk(input.on ? "You'll get a push when a staple goes on sale or is back in stock." : "No more sale alerts on your devices.");
   } catch (e) {
     return failure(e);
   }

@@ -109,3 +109,13 @@ export const TRANSLATE_FIXTURE_FILE = path.join(ROOT_DIR, "e2e", "fixtures", "tr
  * non-Latin name gets "Fake translation of <name>".
  */
 export const TRANSLATE_FAKE_DIR = path.join(SERVER_DATA_DIR, "translate");
+
+/** Committed fictional store pages for the sale alerts spec (map.json: URL -> file, or "status:<code>"). */
+export const SALE_FIXTURE_SRC = path.join(ROOT_DIR, "e2e", "fixtures", "sale-watch");
+
+/**
+ * The price watch's fixture folder (SPOOLROOM_SALE_FIXTURES), inside the throwaway data folder:
+ * e2e/start-server.mjs copies SALE_FIXTURE_SRC here at start, and the spec swaps a page to change
+ * the price (e2e/support/sale-watch.ts). Every store request is answered from here, never the network.
+ */
+export const SALE_FIXTURE_DIR = path.join(SERVER_DATA_DIR, "sale-watch");

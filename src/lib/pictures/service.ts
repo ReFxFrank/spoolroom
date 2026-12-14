@@ -22,7 +22,7 @@ import { InventoryError } from "@/lib/inventory/errors";
 import { checkFetchUrl, PictureUrlError } from "./address";
 import { copyPictureFiles, deletePictureFiles, fileKeyFor, hasPictureFiles, writePictureFiles } from "./files";
 import { isAllowedImageType, PICTURE_MAX_BYTES, PictureImageError, processPicture } from "./image";
-import { defaultFetcher, PictureFetchError, type FetchedBody, type PictureFetcher } from "./net";
+import { defaultFetcher, networkTurn, PictureFetchError, resetNetworkQueueForTests, type FetchedBody, type PictureFetcher } from "./net";
 import {
   imageFromShopifyProduct,
   looksLikeShopify,
@@ -56,31 +56,8 @@ export function defaultPictureDeps(): PictureDeps {
 }
 
 // ---------------------------------------------------------------------------
-// One network request at a time, spaced out
+// One network request at a time, spaced out (networkTurn in net.ts, shared with the price watch)
 // ---------------------------------------------------------------------------
-
-const net = globalThis as unknown as { __spoolroomPictureQueue?: { tail: Promise<unknown>; lastAt: number } };
-
-function queueState() {
-  net.__spoolroomPictureQueue ??= { tail: Promise.resolve(), lastAt: 0 };
-  return net.__spoolroomPictureQueue;
-}
-
-/** Runs `fn` after every earlier network turn, at least `gapMs` after the previous one. */
-async function networkTurn<T>(gapMs: number, fn: () => Promise<T>): Promise<T> {
-  const q = queueState();
-  const run = q.tail.then(async () => {
-    const wait = q.lastAt + gapMs - Date.now();
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    try {
-      return await fn();
-    } finally {
-      q.lastAt = Date.now();
-    }
-  });
-  q.tail = run.catch(() => undefined);
-  return run;
-}
 
 /** Short-lived page cache: one store page serves many catalog variants. */
 const pageCache = new Map<string, { at: number; res: FetchedBody }>();
@@ -98,7 +75,7 @@ async function fetchCached(deps: PictureDeps, url: string, accept: string, maxBy
 /** Test hook. */
 export function clearPictureCachesForTests(): void {
   pageCache.clear();
-  net.__spoolroomPictureQueue = undefined;
+  resetNetworkQueueForTests();
 }
 
 // ---------------------------------------------------------------------------

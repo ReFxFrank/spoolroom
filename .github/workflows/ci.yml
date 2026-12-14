@@ -22,6 +22,8 @@ env:
   SPOOLROOM_PRINTER_SYNC: "0"
   # No picture fetches in CI (vitest sets it too); the e2e server answers from e2e/fixtures/pictures.
   SPOOLROOM_IMAGES_AUTO: "0"
+  # No store price checks in CI (vitest sets it too); the e2e server answers from fixtures.
+  SPOOLROOM_SALE_AUTO: "0"
   # No name translation worker in CI (vitest sets it too); the e2e server uses the fake translator.
   SPOOLROOM_TRANSLATE_AUTO: "0"
 
@@ -171,6 +173,7 @@ jobs:
             -e WEBAUTHN_RP_NAME=SPOOLROOM \
             -e SPOOLROOM_CATALOG_AUTO=0 \
             -e SPOOLROOM_IMAGES_AUTO=0 \
+            -e SPOOLROOM_SALE_AUTO=0 \
             -e SPOOLROOM_TRANSLATE_AUTO=0 \
             spoolroom/app:ci
 

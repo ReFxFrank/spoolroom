@@ -22,3 +22,9 @@ export * from "./drying";
 export * from "./translations";
 // home-assistant.ts = read-only API tokens for the Home Assistant feed (GET /api/ha/v1/state).
 export * from "./home-assistant";
+// projects.ts = projects and the prints grouped in each.
+export * from "./projects";
+// sale-watch.ts = store prices of watched staples (a cache for sale alerts; kept out of the backup).
+export * from "./sale-watch";
+// print-queue.ts = models planned to print next (/queue).
+export * from "./print-queue";

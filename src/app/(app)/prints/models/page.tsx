@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { PageHeader } from "@/components/ui/page-header";
+import { AddToQueueButton } from "@/components/print-queue/add-to-queue-button";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
@@ -143,6 +144,7 @@ function ModelCard({ model: m, printer }: { model: PrintModelView; printer: stri
             Will it fit?<span className="sr-only"> {m.name}</span>
           </Link>
         ) : null}
+        {m.name !== UNTITLED_PRINT ? <AddToQueueButton modelKey={m.key} name={m.name} look="link" /> : null}
       </div>
     </li>
   );

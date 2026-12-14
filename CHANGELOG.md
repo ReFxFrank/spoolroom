@@ -6,6 +6,32 @@ All notable changes to SPOOLROOM are listed here, newest first. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- Run-out warning on the TV and in Home Assistant: a printing printer shows "S-0066 may run out
+  around 70 %" in amber under its progress line on the Roku channel (new Roku zip needed; older ones
+  ignore it), and Home Assistant gets `printers[].runout` and `summary.runoutWarningCount` with a
+  "may run out" sensor in the example YAML.
+- Projects: group prints into a project ("Garage shelves") from a print's page or by ticking several
+  on Prints. Each project shows its prints, success rate (finished out of the prints that ended),
+  grams, filament cost per currency ("N prints without a price" instead of a guess), time printed
+  and filament by color. Prints can be filtered by project. Deleting a project only ungroups its
+  prints.
+- Sale alerts for staples: once a day SPOOLROOM reads each staple's store page (one request per
+  product per day, a few seconds apart, an honest user agent) and sends a notification when the
+  price drops by 5 % or 1.00 or the filament is back in stock, with the old price and what you last
+  paid. The product page's Price watch card shows the price, stock, lowest seen and last paid, with
+  Check now; Home's Staples card tags it On sale. Only prices a store publishes as Shopify product
+  data or schema.org offers are read (Bambu Lab's US store included); other pages say "Can't watch
+  this store". Push on and Discord off by default, with a per-person switch.
+- Print queue: a list of models you plan to print next (**Add to queue** on Prints by model, Will
+  it fit? or a print's page, or the queue's own form), each with how many times and a note, in the
+  order you set. SPOOLROOM adds up the filament the queue needs from each model's last finished
+  print (+5 % margin), shows per filament what is in stock and loaded in printers and what is
+  missing, and **Add missing to Shopping list** files one item per short filament without
+  duplicating what is already on the list. A finished print of a queued model on a synced printer
+  counts by itself; Home shows the next few under "Up next".
+
 ## [0.5.0] - 2026-12-13
 
 ### Added

@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ROOT_DIR } from "./env.mjs";
 import { waitForApp } from "./support/app";
-import { addSpools, ensureLocation, ensurePurchase, ensurePrinter, ensureProduct, printHistory, PRODUCTS, willItFit } from "./support/seed";
+import { addSpools, ensureLocation, ensureProject, ensurePurchase, ensurePrinter, ensureProduct, printHistory, printQueueSeed, PRODUCTS, willItFit } from "./support/seed";
 
 // Phase 7 accessibility pass (WCAG 2.2 AA): axe on every main screen, signed in and signed out,
 // in light and dark mode, at phone (390 x 844) and desktop (1280 x 800) sizes. Fails on any
@@ -68,6 +68,7 @@ let productId = 0;
 let printerId = 0;
 let locationId = 0;
 let printJobId = 0;
+let projectId = 0;
 let reorderPurchaseId = 0;
 
 test.beforeAll(() => {
@@ -81,7 +82,9 @@ test.beforeAll(() => {
   ]);
   printerId = ensurePrinter("A11y P1S", "P1S");
   locationId = ensureLocation("A11y shelf");
-  printJobId = printHistory().jobs.pod1;
+  const history = printHistory();
+  printJobId = history.jobs.pod1;
+  projectId = ensureProject("A11y project", [history.jobs.pod1, history.jobs.cjk, history.jobs.running]);
 });
 
 test.describe("accessibility (axe, WCAG 2.2 AA)", () => {
@@ -107,6 +110,8 @@ test.describe("accessibility (axe, WCAG 2.2 AA)", () => {
     "/prints",
     "/prints/models",
     "/prints/fit",
+    "/projects",
+    "/queue",
     "/purchases",
     "/purchases/new",
     "/purchases/import",
@@ -142,6 +147,8 @@ test.describe("accessibility (axe, WCAG 2.2 AA)", () => {
       `/locations/printers/${printerId}`,
       `/locations/${locationId}/edit`,
       `/prints/${printJobId}`,
+      `/projects/${projectId}`,
+      `/prints?select=1&into=${projectId}`,
     ]) {
       const r = await auditEverywhere(page, route, { signedIn: true });
       if (Object.keys(r).length) found[route] = r;
@@ -154,6 +161,17 @@ test.describe("accessibility (axe, WCAG 2.2 AA)", () => {
     willItFit();
     const found: Record<string, Record<string, Finding[]>> = {};
     for (const route of ["/prints/fit?model=fit+bracket", "/prints/fit?model=fit+never+done", "/prints/fit?q=zzzz"]) {
+      const r = await auditEverywhere(page, route, { signedIn: true });
+      if (Object.keys(r).length) found[route] = r;
+    }
+    expect(found).toEqual({});
+  });
+
+  test("signed in: the print queue with items (totals, a model without grams) and Home with Up next", async ({ page }) => {
+    test.setTimeout(240_000);
+    printQueueSeed({ fill: true });
+    const found: Record<string, Record<string, Finding[]>> = {};
+    for (const route of ["/queue", "/"]) {
       const r = await auditEverywhere(page, route, { signedIn: true });
       if (Object.keys(r).length) found[route] = r;
     }

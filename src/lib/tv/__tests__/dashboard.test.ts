@@ -18,7 +18,7 @@ import { getPrinterSyncDomain, resetPrinterSyncDomainForTests } from "@/lib/prin
 import { resetSyncRuntime, setSyncPhase, syncRuntime, type SyncPhase } from "@/lib/printer-sync/status";
 import type { TransportSnapshot } from "@/lib/printer-sync/transport";
 import { openTestDb, type TestDb } from "../../../../test/db/test-db";
-import { SEED_DUE_SOON_JOB, SEED_OVERDUE_JOB, SEED_P2S_SERIAL, SEED_SYNC_ENV, seedTvDashboard, seedTvPicture, type DashboardSeed } from "../../../../test/tv/dashboard-seed";
+import { SEED_DUE_SOON_JOB, SEED_OVERDUE_JOB, SEED_P2S_SERIAL, SEED_SYNC_ENV, seedRunoutPlan, seedTvDashboard, seedTvPicture, type DashboardSeed } from "../../../../test/tv/dashboard-seed";
 import { BUSY_FRESH_MS, buildDashboard, IDLE_FRESH_MS, NO_ACCOUNT_ALERT, TV_MAINTENANCE_MAX, tvHex, tvSlotPictureKeys, type TvDashboard } from "../dashboard";
 import { tvDashboardSchema, tvSlotPictureSchema, tvSlotSchema } from "../dashboard-schema";
 import { reorderAlerts, setStockRule } from "@/lib/accessories/service";
@@ -66,6 +66,34 @@ describe("no Bambu account at all", () => {
 
   it("server env with sync off and nothing connected still answers the contract shape", () => {
     expect(dashboard({ SPOOLROOM_PRINTER_SYNC: "0" })).toMatchObject({ printers: [], alerts: [] });
+  });
+});
+
+describe("run-out warning", () => {
+  beforeEach(() => {
+    seedTvDashboard(t.db, { now: NOW, live: true });
+    setSyncPhase("connected");
+  });
+
+  it("is absent without a plan or while the spool covers the print", () => {
+    expect(dashboard().printers[0].runout).toBeUndefined();
+    seedRunoutPlan(t.db, 100);
+    expect(dashboard().printers[0].runout).toBeUndefined();
+  });
+
+  it("names the spool, its slot label and the point, the same text as the Printers card", () => {
+    seedRunoutPlan(t.db, 2000);
+    const p = dashboard().printers[0];
+    expect(p.state).toBe("printing");
+    expect(p.runout).toEqual({ spoolCode: expect.stringMatching(/^S-\d{4,}$/), slotLabel: "A1", atPercent: expect.any(Number), text: expect.stringMatching(/may run out (around \d+ %|near the end)$/) });
+    expect(Object.keys(p.runout!).sort()).toEqual(["atPercent", "slotLabel", "spoolCode", "text"]);
+  });
+
+  it("the schema refuses a warning on a printer that is not printing", () => {
+    seedRunoutPlan(t.db, 2000);
+    const p = dashboard().printers[0];
+    expect(tvDashboardSchema.safeParse({ generatedAt: NOW, refreshMs: 15000, printers: [{ ...p, state: "idle" }], lowStock: [], alerts: [] }).success).toBe(false);
+    expect(tvDashboardSchema.safeParse({ generatedAt: NOW, refreshMs: 15000, printers: [{ ...p, runout: { ...p.runout!, extra: 1 } }], lowStock: [], alerts: [] }).success).toBe(false);
   });
 });
 

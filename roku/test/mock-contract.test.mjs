@@ -120,6 +120,14 @@ function checkDashboard(d) {
       u.slots.forEach((s, k) => checkSlot(s, `${w}.amsUnits[${j}].slots[${k}]`));
     }
     if (p.externalSpool !== undefined) checkSlot(p.externalSpool, `${w}.externalSpool`);
+    if (p.runout !== undefined) {
+      // Optional (added 2026-12-13); only while a print runs; nothing but these four fields.
+      assert.deepEqual(Object.keys(p.runout).sort(), ["atPercent", "slotLabel", "spoolCode", "text"], `${w}.runout fields`);
+      assert.match(p.runout.spoolCode, /^S-\d{4,}$/, `${w}.runout.spoolCode`);
+      assert.ok(Number.isInteger(p.runout.atPercent) && p.runout.atPercent >= 1 && p.runout.atPercent <= 100, `${w}.runout.atPercent`);
+      assert.ok(p.runout.text.startsWith(p.runout.spoolCode) && p.runout.text.length <= 120, `${w}.runout.text`);
+      assert.ok(p.state === "printing" || p.state === "paused", `${w}: a run-out warning only while a print runs`);
+    }
     if (!p.online) assert.equal(p.state, "offline", `${w}: a printer that isn't online reads offline`);
     const slots = [...p.amsUnits.flatMap((u) => u.slots), ...(p.externalSpool ? [p.externalSpool] : [])];
     if (p.state !== "printing" && p.state !== "paused") assert.ok(!slots.some((s) => s.active), `${w}: no active slot unless printing or paused`);
@@ -277,6 +285,8 @@ describe("dashboard", () => {
     for (const p of d.printers) for (const u of p.amsUnits) assert.equal(u.slots.length, 4);
     const printing = d.printers.find((p) => p.state === "printing");
     assert.equal(printing.progressPct, 42);
+    assert.ok(printing.runout, "the printing printer carries a run-out warning");
+    assert.ok(d.printers.filter((p) => p !== printing).every((p) => p.runout === undefined), "no warning on the printer that isn't printing");
     const slots = d.printers.flatMap((p) => p.amsUnits.flatMap((u) => u.slots));
     assert.ok(slots.some((s) => s.state === "empty"), "an empty slot");
     assert.ok(slots.some((s) => s.state === "spool" && s.spool.hex === null && s.spool.brand !== "Bambu Lab"), "a third-party spool without hex");

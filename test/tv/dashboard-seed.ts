@@ -188,3 +188,21 @@ export async function seedTvPicture(db: Db, now: number): Promise<PictureRef> {
   if (!product) throw new Error("seed the dashboard first");
   return setOwnPictureUpload(db, { kind: "product", id: product.id }, await seedTvPictureBytes(), "image/jpeg", null, now);
 }
+
+/**
+ * Gives the seed's running P1S print a known plan (the slicer's grams per slot), so the run-out
+ * warning has something to judge. `grams` on AMS slot A1 (the seed's weighed Bambu spool, about 812 g
+ * left): 2000 g at 42 % needs more than that spool holds, so the warning applies; 100 g does not.
+ */
+export function seedRunoutPlan(db: Db, grams: number): void {
+  db.run(
+    sql`update printer_sync_print_jobs set plan_grams_json = ${JSON.stringify({
+      state: "known",
+      tries: 1,
+      source: "cloud",
+      slots: [{ unit: 0, tray: 0, grams }],
+      warned: [],
+      noted: [],
+    })} where serial = ${SEED_P1S_SERIAL} and status = 'running'`,
+  );
+}

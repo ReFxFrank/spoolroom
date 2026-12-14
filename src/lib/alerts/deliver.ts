@@ -16,6 +16,9 @@
  *   one-attempt rule; each person can turn it off for their own devices.
  * - And run-out warnings mid-print (src/lib/print-notify/runout*.ts): claimed per print slot before
  *   they are queued, same one-attempt rule; the per-person print push switch covers them too.
+ * - And sale alerts (src/lib/sale-watch): a watched staple dropped in price or came back in stock.
+ *   The reading is stored before the notice is queued, so each is sent at most once; route group
+ *   "sale"; each person can turn them off for their own devices (app setting sale_push_off).
  */
 import "server-only";
 import { eq } from "drizzle-orm";
@@ -31,7 +34,8 @@ import type { RunoutNotice } from "@/lib/print-notify/runout";
 import { getPrintPushOff } from "@/lib/print-notify/service";
 import type { WeeklySummaryNotice } from "@/lib/weekly-summary/message";
 import { getWeeklyPushOff } from "@/lib/weekly-summary/service";
-import { allowsPush } from "./push-choice";
+import { SALE_PUSH_OFF_KEY, type SaleNotice } from "@/lib/sale-watch/logic";
+import { allowsPush, getPushOff } from "./push-choice";
 import { getDiscordWebhookUrl, listAllPushSubscriptions, pendingDeliveries } from "./service";
 
 /** Alerts older than this when their turn comes are not sent any more. */
@@ -227,6 +231,49 @@ export async function deliverRunoutNotice(db: DbLike, notice: RunoutNotice, deps
 }
 
 // ---------------------------------------------------------------------------
+// Sale alerts
+// ---------------------------------------------------------------------------
+
+/**
+ * Sends one sale alert (a watched staple dropped in price or came back in stock): push to every
+ * device of the people who haven't turned sale pushes off for themselves, Discord when the owner
+ * switched it on (group sale). One attempt each. Never throws.
+ */
+export async function deliverSaleNotice(db: DbLike, notice: SaleNotice, deps: DeliveryDeps = {}): Promise<PrintNoticeOutcome> {
+  const now = deps.now ?? Date.now;
+  const env = deps.env ?? process.env;
+  const out: PrintNoticeOutcome = { push: "skipped", discord: "skipped" };
+  try {
+    const routes = getAlertRoutes(db);
+    if (routes.push.sale) {
+      const vapid = vapidStatus(env);
+      if (!vapid.ok) out.push = "push not configured";
+      else {
+        const off = getPushOff(db, SALE_PUSH_OFF_KEY);
+        const subs = listAllPushSubscriptions(db).filter((s) => allowsPush(off, s.memberId));
+        if (subs.length === 0) out.push = "no devices";
+        else {
+          const r = await sendPush(db, subs, { title: notice.title, body: notice.body, url: notice.href, tag: notice.tag }, { sender: deps.pushSender, vapid: vapid.config, now });
+          out.push = r.sent > 0 ? `sent (${r.detail})` : r.failed > 0 ? `failed (${r.detail})` : "no devices";
+        }
+      }
+    }
+    if (routes.discord.sale) {
+      const url = getDiscordWebhookUrl(db);
+      if (!url) out.discord = "Discord not set up";
+      else {
+        const r = await postToDiscord(url, discordMessage(notice, env.APP_URL ?? null), deps.fetch);
+        out.discord = r.ok ? "sent" : `failed (${r.error})`;
+      }
+    }
+  } catch (e) {
+    console.error(`[alerts] sale alert error: ${describeUnexpectedError(e)}`);
+  }
+  console.info(`[alerts] sale alert for product ${notice.productId}: push ${out.push}, Discord ${out.discord}`);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 // Weekly summary
 // ---------------------------------------------------------------------------
 
@@ -296,6 +343,8 @@ const globalForQueue = globalThis as unknown as {
     weekly: WeeklySummaryNotice[];
     /** Run-out warnings waiting for their turn (already claimed on their print slot). */
     runout: RunoutNotice[];
+    /** Sale alerts waiting for their turn (their readings already stored). */
+    sale: SaleNotice[];
   };
 };
 
@@ -303,11 +352,21 @@ const globalForQueue = globalThis as unknown as {
 const MAX_QUEUED_NOTICES = 50;
 
 function queue() {
-  const q = (globalForQueue.__spoolroomAlertDelivery ??= { running: null, again: false, deps: null, getDb: null, notices: [], weekly: [], runout: [] });
+  const q = (globalForQueue.__spoolroomAlertDelivery ??= { running: null, again: false, deps: null, getDb: null, notices: [], weekly: [], runout: [], sale: [] });
   q.notices ??= []; // a queue made by an older module instance (dev hot reload)
   q.weekly ??= [];
   q.runout ??= [];
+  q.sale ??= [];
   return q;
+}
+
+/** Queues sale alerts and a delivery run; returns at once (never throws). */
+export function queueSaleNotices(notices: readonly SaleNotice[]): void {
+  if (notices.length === 0) return;
+  const q = queue();
+  q.sale.push(...notices);
+  if (q.sale.length > MAX_QUEUED_NOTICES) q.sale.splice(0, q.sale.length - MAX_QUEUED_NOTICES);
+  scheduleAlertDelivery();
 }
 
 /** Queues print-done notifications and a delivery run; returns at once (never throws). */
@@ -360,7 +419,8 @@ export function scheduleAlertDelivery(): void {
         for (let notice = q.notices.shift(); notice; notice = q.notices.shift()) await deliverPrintNotice(db, notice, q.deps ?? {});
         for (let runout = q.runout.shift(); runout; runout = q.runout.shift()) await deliverRunoutNotice(db, runout, q.deps ?? {});
         for (let weekly = q.weekly.shift(); weekly; weekly = q.weekly.shift()) await deliverWeeklySummary(db, weekly, q.deps ?? {});
-      } while (q.again || q.notices.length > 0 || q.runout.length > 0 || q.weekly.length > 0);
+        for (let sale = q.sale.shift(); sale; sale = q.sale.shift()) await deliverSaleNotice(db, sale, q.deps ?? {});
+      } while (q.again || q.notices.length > 0 || q.runout.length > 0 || q.weekly.length > 0 || q.sale.length > 0);
     } catch (e) {
       console.error(`[alerts] delivery run failed: ${describeUnexpectedError(e)}`);
     } finally {

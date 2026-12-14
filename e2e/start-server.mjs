@@ -34,6 +34,8 @@ import {
   ORDER_FAKE_DIR,
   ORDER_IMPORT_FIXTURE_DIR,
   ROOT_DIR,
+  SALE_FIXTURE_DIR,
+  SALE_FIXTURE_SRC,
   SERVER_DATA_DIR,
   SERVER_SECRETS_FILE,
   TRANSLATE_FAKE_DIR,
@@ -137,6 +139,11 @@ for (const [name, english] of Object.entries(JSON.parse(fs.readFileSync(TRANSLAT
   fs.writeFileSync(path.join(TRANSLATE_FAKE_DIR, `${createHash("sha256").update(name, "utf8").digest("hex")}.json`), JSON.stringify({ english }));
 }
 
+// 4e. Sale alerts: the fictional store pages, copied so the spec can swap one (a price drop).
+if (!fs.existsSync(path.join(SALE_FIXTURE_SRC, "map.json"))) fail("sale alerts fixture e2e/fixtures/sale-watch/map.json is missing");
+fs.rmSync(SALE_FIXTURE_DIR, { recursive: true, force: true });
+fs.cpSync(SALE_FIXTURE_SRC, SALE_FIXTURE_DIR, { recursive: true });
+
 // 5. Per-run secrets, shared with the auth setup through a gitignored file (mode 0600).
 const runId = randomUUID();
 const setupToken = randomBytes(32).toString("hex");
@@ -192,6 +199,10 @@ Object.assign(env, {
   // own "Find picture" fetched; vitest covers the worker and the backfill.
   SPOOLROOM_IMAGES_FIXTURES: PICTURE_FIXTURE_DIR,
   SPOOLROOM_IMAGES_AUTO: "0",
+  // Sale alerts: store pages answered from SALE_FIXTURE_DIR (same production guard), the daily
+  // worker off: the spec uses "Check now"; vitest covers the worker's choices.
+  SPOOLROOM_SALE_FIXTURES: SALE_FIXTURE_DIR,
+  SPOOLROOM_SALE_AUTO: "0",
 });
 
 // 7. Printer sync against the fake Bambu Cloud (never the real one). A fresh secrets key per run:

@@ -23,6 +23,7 @@ export const ALERT_GROUP_LABEL: Readonly<Record<AlertGroup, string>> = {
   print_failed: "A print failed or was cancelled",
   print_runout: "A running print may run out of filament",
   weekly: "Weekly summary",
+  sale: "A staple's price dropped or it's back in stock",
 };
 
 /** An alert as the in-app list shows it. */

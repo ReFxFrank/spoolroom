@@ -11,6 +11,8 @@ sub Main()
     Scenario("two-printers", dash)
     dash.data = ParseJson(Fixture("single"))
     Scenario("one-printer", dash)
+    dash.data = ParseJson(Fixture("runoutMany"))
+    Scenario("runout-many-units", dash)
     dash.data = ParseJson(Fixture("many"))
     Scenario("many-units", dash)
     dash.detailed = true

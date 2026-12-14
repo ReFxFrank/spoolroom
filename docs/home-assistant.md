@@ -98,6 +98,7 @@ rest:
           - jobNameEnglish
           - remainingMin
           - finishesAt
+          - runout
           - slots
       - name: Workshop time left
         unique_id: spoolroom_workshop_time_left
@@ -114,7 +115,20 @@ rest:
         value_template: >
           {% set p = value_json.printers | selectattr('slug', 'eq', 'workshop') | first %}
           {{ p.printing if p else false }}
+      - name: Workshop may run out
+        unique_id: spoolroom_workshop_may_run_out
+        icon: mdi:alert-circle-outline
+        device_class: problem
+        value_template: >
+          {% set p = value_json.printers | selectattr('slug', 'eq', 'workshop') | first %}
+          {{ p.runout is not none if p else false }}
 ```
+
+"Workshop may run out" is on while a running print has a spool that may not hold what is still to
+print (SPOOLROOM's estimate, the same warning as the Printers screen). The `runout` attribute of the
+"Workshop progress" sensor says which spool and around what percent
+(`{{ state_attr('sensor.workshop_progress', 'runout').text }}`). `summary.runoutWarningCount` counts the
+printers with a warning. Like the rest of this page, the YAML has not been tried on a real Home Assistant.
 
 Restart Home Assistant (or reload the RESTful integration) after editing. If a sensor stays
 `unknown`, open **Settings › System › Logs** in Home Assistant: a `401` means the token is wrong or
@@ -261,6 +275,7 @@ one release. `apiVersion` is `1` for every `v1` answer.
     "printsRunning": 1,          // printers printing or paused
     "printerCount": 2,
     "printersOnline": 2,
+    "runoutWarningCount": 1,     // printers with a run-out warning right now (added 2026-12-13)
     "soonestRunOut": {           // the staple that runs out first at your pace; null if none has enough history
       "name": "Bambu Lab PLA Matte Charcoal",
       "daysLeft": 9.4,
@@ -284,6 +299,12 @@ one release. `apiVersion` is `1` for every `v1` answer.
       "finishesAt": "2026-12-13T15:19:00.000Z", // now + remainingMin, while printing or paused
       "layer": 50,
       "totalLayers": 120,
+      "runout": {                // null unless a running print has a spool that may not last (added 2026-12-13)
+        "spoolCode": "S-0042",
+        "slotLabel": "A1",
+        "atPercent": 70,         // 1..100; 100 = near the end
+        "text": "S-0042 may run out around 70 %"   // SPOOLROOM's estimate
+      },
       "amsUnits": [
         { "label": "AMS A", "model": "ams2_pro", "humidityPct": 18, "tempC": 24.1 }
       ],

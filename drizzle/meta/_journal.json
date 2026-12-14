@@ -148,6 +148,27 @@
       "when": 1797198778709,
       "tag": "0020_daffy_silvermane",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797208947248,
+      "tag": "0021_public_serpent_society",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1797210368618,
+      "tag": "0022_unknown_hercules",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1797211348590,
+      "tag": "0023_wakeful_mac_gargan",
+      "breakpoints": true
     }
   ]
 }

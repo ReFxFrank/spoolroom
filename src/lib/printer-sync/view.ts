@@ -173,6 +173,18 @@ export interface PrintCardView {
    * print whose spool may not hold what is still to print (runout-check.ts). Empty otherwise.
    */
   runout: string[];
+  /** The same warnings structured (the TV and Home Assistant draw their own text). */
+  runoutWarnings: RunoutWarningView[];
+}
+
+/** One run-out warning: the spool, its slot, the percent of the print where it may run out. */
+export interface RunoutWarningView {
+  spoolCode: string;
+  slotLabel: string;
+  /** 1..100; 100 = near the end. */
+  atPercent: number;
+  /** "S-0066 may run out around 70 %" */
+  text: string;
 }
 
 export type PictureSource = "live" | "saved" | "none";
@@ -454,16 +466,19 @@ function printCard(state: PrinterState | null, english: EnglishMap): PrintCardVi
     nameEnglish: englishFor(english, p.subtaskName),
     active: p.active,
     runout: [],
+    runoutWarnings: [],
   };
 }
 
-/** The running print's run-out lines (DB only; nothing unless a plan is known and a slot is at risk). */
-function runoutLines(db: DbLike, serial: string, percent: number | null): string[] {
+/** The running print's run-out warnings (DB only; nothing unless a plan is known and a slot is at risk). */
+function runoutWarnings(db: DbLike, serial: string, percent: number | null): RunoutWarningView[] {
   try {
     const job = runningJob(db, serial);
     if (!job || job.planGramsJson === null) return [];
     const check = checkRunout(db, job, { percent });
-    return (check?.lines ?? []).filter((l) => l.atRisk).map((l) => runoutCardText(l.spool.code, l.runoutPercent));
+    return (check?.lines ?? [])
+      .filter((l) => l.atRisk)
+      .map((l) => ({ spoolCode: l.spool.code, slotLabel: l.slotLabel, atPercent: l.runoutPercent, text: runoutCardText(l.spool.code, l.runoutPercent) }));
   } catch {
     return []; // a warning line must never break the Printers screen
   }
@@ -471,7 +486,8 @@ function runoutLines(db: DbLike, serial: string, percent: number | null): string
 
 function withRunout(db: DbLike, serial: string, print: PrintCardView | null): PrintCardView | null {
   if (!print?.active || print.gcodeState === "FINISH" || print.gcodeState === "FAILED") return print;
-  return { ...print, runout: runoutLines(db, serial, print.percent) };
+  const warnings = runoutWarnings(db, serial, print.percent);
+  return { ...print, runout: warnings.map((w) => w.text), runoutWarnings: warnings };
 }
 
 function sameSlot(a: SlotRef | null | undefined, unit: number, tray: number): boolean {

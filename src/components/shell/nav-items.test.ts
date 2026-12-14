@@ -28,6 +28,9 @@ describe("backFor (phone top bar back link)", () => {
     ["/prints", { href: "/more", label: "More" }],
     ["/prints/models", { href: "/prints", label: "Prints" }],
     ["/prints/7", { href: "/prints", label: "Prints" }],
+    ["/projects", { href: "/more", label: "More" }],
+    ["/projects/3", { href: "/projects", label: "Projects" }],
+    ["/queue", { href: "/more", label: "More" }],
     ["/catalog/new", { href: "/catalog", label: "Catalog" }],
     ["/catalog/12", { href: "/catalog", label: "Catalog" }],
     ["/catalog/12/edit", { href: "/catalog/12", label: "Product" }],
@@ -60,7 +63,7 @@ describe("navigation entries", () => {
   });
 
   it("lists Receive and Labels on the More screen and in the sidebar", () => {
-    expect(MORE_ITEMS.map((i) => i.href)).toEqual(["/receive", "/catalog", "/locations", "/labels", "/drying", "/printers", "/prints", "/accessories", "/maintenance", "/purchases", "/stats", "/settings"]);
+    expect(MORE_ITEMS.map((i) => i.href)).toEqual(["/receive", "/catalog", "/locations", "/labels", "/drying", "/printers", "/prints", "/projects", "/queue", "/accessories", "/maintenance", "/purchases", "/stats", "/settings"]);
     expect(NAV_GROUPS.map((g) => g.label)).toEqual(["Filament", "Printers", "Money"]);
   });
 });

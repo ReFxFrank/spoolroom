@@ -5,6 +5,7 @@ import {
   House,
   Layers3,
   Library,
+  ListOrdered,
   MapPin,
   Package,
   PackageCheck,
@@ -16,6 +17,7 @@ import {
   Wrench,
   Nut,
   Droplets,
+  FolderKanban,
   type LucideIcon,
 } from "lucide-react";
 
@@ -59,6 +61,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { href: "/printers", label: "Printers", icon: Layers3 },
       { href: "/prints", label: "Prints", icon: History },
+      { href: "/projects", label: "Projects", icon: FolderKanban },
+      { href: "/queue", label: "Print queue", icon: ListOrdered },
       { href: "/accessories", label: "Accessories", icon: Nut },
       { href: "/maintenance", label: "Maintenance", icon: Wrench },
     ],
@@ -105,6 +109,7 @@ const SETTINGS: BackLink = { href: "/settings", label: "Settings" };
 const ACCESSORIES: BackLink = { href: "/accessories", label: "Accessories" };
 const MAINTENANCE: BackLink = { href: "/maintenance", label: "Maintenance" };
 const PRINTS: BackLink = { href: "/prints", label: "Prints" };
+const PROJECTS: BackLink = { href: "/projects", label: "Projects" };
 
 function decodeSegment(segment: string): string {
   try {
@@ -126,6 +131,8 @@ function decodeSegment(segment: string): string {
  * - /printers -> More; /settings/printers, /settings/barcodes -> Settings
  * - /accessories, /maintenance -> More; their sub-screens -> Accessories / Maintenance
  * - /prints -> More; /prints/models, /prints/[id] -> Prints
+ * - /projects -> More; /projects/[id] -> Projects
+ * - /queue -> More
  */
 export function backFor(pathname: string | null): BackLink | null {
   if (pathname === null) return null;
@@ -169,6 +176,8 @@ export function backFor(pathname: string | null): BackLink | null {
       return depth === 1 ? MORE : MAINTENANCE;
     case "prints":
       return depth === 1 ? MORE : PRINTS;
+    case "projects":
+      return depth === 1 ? MORE : PROJECTS;
     default:
       if (MORE_ITEMS.some((item) => isActive(pathname, item.href))) return MORE;
       return null;
