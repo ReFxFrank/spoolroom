@@ -16,6 +16,7 @@ changing the code. Code comments that mention these rules point here.
 - [Time zone](#time-zone)
 - [Accessories and maintenance](#accessories-and-maintenance)
 - [TV pairing](#tv-pairing)
+- [Home Assistant tokens](#home-assistant-tokens)
 - [Accessibility](#accessibility)
 - [Security model](#security-model)
 
@@ -42,9 +43,10 @@ A spool's remaining grams come from a chain of events, newest figure first:
 - For an RFID spool whose newest figure is not a person's, SPOOLROOM **follows the AMS's own
   estimate** when it drifts more than 5 % of the spool's net weight (at least 10 g) from SPOOLROOM's
   figure, but never for a slot a running or not-yet-booked print uses.
-- After a weigh-in, if the AMS later disagrees by more than that tolerance, a badge offers
-  **Use AMS value** instead of changing anything on its own.
-- **Mark empty** sets the spool to 0 g and keeps what it had, so **Put back in use** can restore it.
+- After a weigh-in, if the AMS later disagrees by more than that tolerance, the spool's page and
+  **AMS cross-check** on Printers offer **Use AMS value** instead of changing anything on their own.
+- **Empty** sets the spool to 0 g and keeps what it had, so **Not empty** on the spool's page, or
+  **Put back in use** at its AMS slot, can restore it.
 
 ## Printer sync
 
@@ -104,14 +106,16 @@ Everything is computed from purchases, spools and events on each request; nothin
 - **Spend per month:** each purchase's total in the month it was ordered (else received, else
   created), per currency. A priced spool without a purchase counts its own price.
 - **Grams used:** each spool's events in time order. **A drop is use** in the month it happened,
-  whatever caused it (print, weigh-in, AMS reading, Mark empty). **A rise is a correction**: it takes
+  whatever caused it (print, weigh-in, AMS reading, marked empty). **A rise is a correction**: it takes
   grams back from that spool's most recent use first, and is never counted as use. A spool's starting
   weight is never use. So a print booked at 150 g followed by a weigh-in 30 g heavier counts 120 g.
 - **Cost per kg by brand:** what the brand's spools cost ÷ their net weight when new, for spools with
   a known cost.
 - **Most-used colors:** grams used per product, top 8.
-- Charts are plain HTML and CSS with a table view for every chart; filament colors only ever appear
-  as swatches.
+- **Used per month** stacks the same 8 colors and puts the rest under "Other colors".
+- Charts are plain HTML and CSS. The charts by month open as a table with **Show as table**; the
+  lists show each value next to its bar. Only grams by color are drawn in filament colors;
+  materials, brands and money are not.
 
 ## Staples, shopping and alerts
 
@@ -151,7 +155,10 @@ Everything is computed from purchases, spools and events on each request; nothin
   it. Your own edits to a product always win over a re-import. Sources and licenses:
   [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 - **Never invented:** a hex, code, barcode or care interval that a source doesn't show is left blank.
-- **Pictures:** your own photo, else the maker's store picture, else a drawing in the filament's color.
+- **Pictures:** your own photo always comes first. Without one, filament is shown as a spool in its
+  own color, as full as the spool is, in 3D where the device can; the maker's store picture shows
+  only on the spool's and the product's page (and in the TV's slots). Hotends and plates show the
+  store picture, else a drawing.
   Store pictures come from the product's store page (Shopify product data, structured data or
   `og:image`) through a guarded fetcher: HTTPS only, public addresses only (checked at connect time),
   manual redirects, timeouts and size caps. Images are re-encoded to WebP (256 px and 1200 px) and
@@ -209,8 +216,10 @@ not in the JSON backup. Details: [Home Assistant](home-assistant.md).
 ## Accessibility
 
 Every screen is checked with axe (WCAG 2.2 AA) on phone and desktop, light and dark, in the test
-suite. Targets are at least 44 px, inputs use 16 px text (no zoom on iPhone), charts have tables,
-and colors are never the only signal.
+suite. Targets are at least 44 px on phones, inputs use 16 px text there (no zoom on iPhone), charts
+by month have tables, and colors are never the only signal. 3D pictures are hidden from screen
+readers: the text next to them says the same. With reduced motion set on the device, nothing is
+animated.
 
 ## Security model
 

@@ -1,19 +1,15 @@
 /**
  * A small picture of a filament product for list rows and sheets (receive lines, scan sheets,
- * purchase lines, shopping items ...): the owner's own photo, else the official one, else the drawn
- * spool in the product's real color (ItemPicture). Decorative: the row already names the product
+ * purchase lines, shopping items ...): a photo someone took of it, else the spool in the product's real
+ * color (ItemPicture). Decorative: the row already names the product
  * and shows the swatch with the hex and color name, which the picture never replaces.
  * Server-safe (no hooks), also fine inside client components.
  */
 import { ItemPicture, type ItemPictureSize } from "@/components/pictures/item-picture";
-import { filamentDrawing } from "@/components/pictures/specs";
+import { filamentDrawing, type FilamentLike } from "@/components/pictures/specs";
 import type { PictureRef } from "@/lib/pictures/types";
 
-export interface ThumbProduct {
-  storeHex: string | null;
-  colorHexes: readonly string[] | null;
-  format?: "spool" | "refill" | "bulk" | null;
-}
+export type ThumbProduct = Omit<FilamentLike, "format"> & { format?: FilamentLike["format"] | null };
 
 export function ProductThumb({
   product,
@@ -29,7 +25,7 @@ export function ProductThumb({
   return (
     <ItemPicture
       picture={picture}
-      drawing={filamentDrawing({ storeHex: product.storeHex, colorHexes: product.colorHexes, format: product.format ?? "spool" })}
+      drawing={filamentDrawing({ ...product, format: product.format ?? "spool" })}
       alt=""
       size={size}
       className={className}

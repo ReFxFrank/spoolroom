@@ -58,7 +58,7 @@ export interface HomeSummary {
   staples: StapleItem[];
   /** Every any-brand staple (type + color across brands) with its stock, low ones first. */
   stapleGroups: StapleGroupItem[];
-  /** Last 6 spools added (not archived). */
+  /** Last 10 spools added (not archived). */
   recentSpools: SpoolListItem[];
   /** Purchases ordered this month (their totals) plus priced spools without a purchase added this month. */
   spendThisMonthCents: number;
@@ -111,7 +111,7 @@ export function homeSummary(db: DbLike, now: Date = new Date()): HomeSummary {
 
   const recentSpools = selectSpoolItems(db, ne(spools.status, "archived"))
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.seq - a.seq)
-    .slice(0, 6);
+    .slice(0, 10);
 
   return { counts, totalSpools, gramsByMaterial, lowStock, staples, stapleGroups: listStapleGroups(db, now.getTime()), recentSpools, spendThisMonthCents: spendBetween(db, monthBounds(now)) };
 }

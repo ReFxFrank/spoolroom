@@ -1,0 +1,145 @@
+/* Locations, accessories, maintenance. The shared classes are in ../globals.css, the rules in docs/design-system.md. */
+@layer components {
+  /* One or two spools keep their own width on the board instead of spreading across it. */
+  .places-shelf.shelf-spools {
+    grid-auto-columns: minmax(7.625rem, 9.5rem);
+    justify-content: start;
+  }
+
+  .places-board {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 3.5rem;
+    border-bottom: 0.5rem solid var(--raised);
+    background-color: var(--surface);
+    color: var(--fg-muted);
+    font-size: 0.8125rem;
+  }
+
+  .places-place-title {
+    overflow-wrap: anywhere;
+  }
+
+  .places-bay-more {
+    color: var(--hot);
+  }
+
+  .places-own {
+    width: 2rem;
+    height: 2rem;
+    margin-top: 0.25rem;
+    border-radius: 0.5rem;
+    object-fit: cover;
+    background-color: #ffffff;
+  }
+
+  /* The four buttons share one line, however long the names above them are. */
+  .printers-bays > li:has(> form) {
+    grid-template-rows: 1fr auto;
+  }
+
+  .printers-bays > li > form {
+    display: grid;
+    justify-items: center;
+  }
+
+  .places-thumb.item-picture {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+
+  .places-figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .places-figure-words {
+    color: var(--fg-2);
+    font-size: 1.0625rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+  }
+
+  /* A job: what it is and its clock on the left, the button on the right, the note under both. */
+  .places-job {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.75rem;
+    padding-block: 0.75rem;
+  }
+
+  .places-job-more {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1rem;
+    min-width: 0;
+  }
+
+  .places-turn {
+    transition: rotate var(--dur) var(--ease-out);
+  }
+
+  [aria-expanded="true"] > .places-turn {
+    rotate: 180deg;
+  }
+
+  .places-job-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  @media (min-width: 64rem) {
+    .places-job-link {
+      min-height: 2rem;
+    }
+  }
+
+  .places-bar {
+    height: 0.25rem;
+    margin-top: 0.5rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background-color: var(--sunken);
+  }
+
+  .places-bar > span {
+    display: block;
+    height: 100%;
+    background-color: var(--fg);
+    transform-origin: left;
+    transition: transform var(--dur-hero) var(--ease-out);
+  }
+
+  .places-bar > span[data-hot] {
+    background-color: var(--hot);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .places-bar > span {
+      transition: none;
+    }
+  }
+
+  .places-disclose > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.75rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+    list-style: none;
+    color: var(--fg-2);
+    font-size: 0.875rem;
+  }
+
+  .places-disclose > summary::-webkit-details-marker {
+    display: none;
+  }
+}

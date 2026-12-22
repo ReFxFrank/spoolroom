@@ -1,10 +1,11 @@
 // Display helpers for the print history screens (pure). Times are the server's local time (TZ is
-// The owner's zone, like the rest of SPOOLROOM's dates).
+// the household's zone, like the rest of SPOOLROOM's dates).
 import { formatGrams, formatKg, formatMoney } from "@/lib/format";
 import type { Money } from "@/lib/prints/cost";
 
 const timeFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
-const dayFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+const dayFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
+const oldDayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 const dateTimeFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** "9:05 AM". */
@@ -23,14 +24,15 @@ export function dayKey(at: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** "Today", "Yesterday" or "Thu, Dec 10, 2026". */
+/** "Today", "Yesterday", "Thu, Dec 10", or "Dec 10, 2025" in another year. */
 export function dayLabel(at: number, now: number): string {
   const key = dayKey(at);
   if (key === dayKey(now)) return "Today";
   const y = new Date(now);
   y.setDate(y.getDate() - 1);
   if (key === dayKey(y.getTime())) return "Yesterday";
-  return dayFormat.format(new Date(at));
+  const day = new Date(at);
+  return (day.getFullYear() === new Date(now).getFullYear() ? dayFormat : oldDayFormat).format(day);
 }
 
 /** Items grouped by local start day, keeping their order. */

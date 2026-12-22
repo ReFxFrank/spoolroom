@@ -1,5 +1,6 @@
 import { formatGrams } from "@/lib/format";
 import { percentRemaining } from "@/lib/inventory/weights";
+import { barBackground } from "@/components/swatch";
 import { cn } from "@/lib/utils";
 import { gaugeTone } from "./gauge-logic";
 
@@ -11,16 +12,17 @@ type RemainingGaugeProps = {
   /** Hide the "812 g · 81%" text (it's still the accessible value). */
   hideLabel?: boolean;
   /**
-   * Paint the bar in the filament's own hex (spool cards). Low (amber) and critical (red) still
-   * win, so low stock never depends on the filament color; the label and value carry it too.
+   * Paint the bar in the filament's own hex, or its several (cleanHexes in swatch.tsx). It keeps
+   * that color down to the last gram: an orange-red bar would read as orange filament. Low stock
+   * shows in the number.
    */
-  tint?: string | null;
+  tint?: string | readonly string[] | null;
   className?: string;
 };
 
 /**
- * Remaining filament as a bar plus "812 g · 81%". The fill is neutral (or, with `tint`, the
- * filament's hex on a neutral hairline), amber under 25 % and red under 10 %.
+ * Remaining filament as a bar plus "812 g · 81%". The fill is grey (or, with `tint`, the
+ * filament's hex with a neutral hairline). The number turns orange-red under 10 %.
  *
  *   <RemainingGauge remainingG={spool.remainingG} initialNetG={spool.initialNetG} />
  */
@@ -29,6 +31,7 @@ export function RemainingGauge({ remainingG, initialNetG, size = "md", hideLabel
   const net = typeof initialNetG === "number" && initialNetG > 0 ? initialNetG : null;
   const pct = known && net ? percentRemaining(remainingG, net) : null;
   const tone = pct === null ? "ok" : gaugeTone(pct);
+  const colors = !tint ? [] : typeof tint === "string" ? [tint] : tint;
   const text = known ? (pct === null ? formatGrams(remainingG) : `${formatGrams(remainingG)} · ${pct}%`) : "Unknown";
 
   return (
@@ -46,18 +49,17 @@ export function RemainingGauge({ remainingG, initialNetG, size = "md", hideLabel
       >
         <span
           className="gauge-fill"
-          data-tint={tint && tone === "ok" ? "" : undefined}
-          style={tint && tone === "ok" ? { width: `${pct ?? 0}%`, backgroundColor: tint } : { width: `${pct ?? 0}%` }}
+          data-tint={colors.length > 0 ? "" : undefined}
+          style={{ width: `${pct ?? 0}%`, background: colors.length > 0 ? barBackground(colors) : undefined }}
         />
       </div>
       {hideLabel ? null : (
         <span
           className={cn(
             // Shrinks (and wraps) only once the bar is down to its minimum: large text never overflows.
-            "min-w-0 tabular text-fg-2",
-            size === "lg" ? "text-sm font-medium" : "text-xs",
-            tone === "low" && "text-warning",
-            tone === "critical" && "text-danger",
+            "min-w-0 tabular",
+            size === "lg" ? "text-sm font-semibold" : "text-xs font-medium",
+            tone === "critical" ? "font-semibold text-danger" : tone === "low" ? "font-semibold text-fg" : "text-fg-2",
           )}
         >
           {text}

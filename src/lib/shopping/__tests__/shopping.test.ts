@@ -2,13 +2,15 @@
 // evaluator), manual items, ticking, removing, clearing on receive, and "Copy as text".
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { alerts } from "@/db/schema/alerts";
+import { saleWatches } from "@/db/schema/sale-watch";
 import { shoppingItems } from "@/db/schema/shopping";
 import { evaluateAlerts } from "@/lib/alerts/evaluate";
 import { setStockRule } from "@/lib/accessories/service";
 import { createProduct, setStaple } from "@/lib/inventory/products";
 import { changeSpoolStatus, createSpools } from "@/lib/inventory/spools";
 import { openTestDb, type TestDb } from "../../../../test/db/test-db";
-import { autoQuantity, shoppingListText } from "../logic";
+import { autoQuantity, itemLines, shoppingListText, toBuy } from "../logic";
+import { loadShoppingScreen } from "../screen";
 import {
   addManualItem,
   clearCheckedItems,
@@ -210,5 +212,48 @@ describe("copy as text", () => {
     expect(autoQuantity(1, 0)).toBe(1);
     expect(autoQuantity(3, 1)).toBe(2);
     expect(autoQuantity(1, 5)).toBe(1);
+  });
+});
+
+describe("what a row shows", () => {
+  it("fills the spool with what is on hand, and names the product under its color", () => {
+    const { product, spools } = staple(3, 2);
+    for (const s of spools) changeSpoolStatus(t.db, s.id, "open");
+    changeSpoolStatus(t.db, spools[0].id, "empty");
+    const [item] = loadShoppingScreen(t.db, null, T0).items;
+    expect(item.thumb).toMatchObject({ remainingG: 1000, initialNetG: 1000, format: "spool", storeHex: "#FFFFFF" });
+    expect(item.product).toEqual({ label: "Bambu Lab PLA Basic Jade White", line: "Bambu Lab PLA Basic" });
+    expect(itemLines(item)).toEqual({ name: "Jade White", sub: "Bambu Lab PLA Basic" });
+    changeSpoolStatus(t.db, spools[1].id, "empty");
+    expect(loadShoppingScreen(t.db, null, T0 + 1).items.find((i) => i.productId === product.id)?.thumb?.remainingG).toBe(0);
+  });
+
+  it("shows the store price only for the product's own page", () => {
+    const { product } = staple(1, 0);
+    const read = { host: "us.store.bambulab.com", status: "ok" as const, currency: "USD", available: true, readAt: T0, nextCheckAt: T0, createdAt: T0, updatedAt: T0 };
+    t.db.insert(saleWatches).values({ ...read, productId: product.id, pageUrl: product.storeUrl!, priceCents: 1899, saleFromCents: 2499 }).run();
+    const own = addManualItem(t.db, { productId: product.id, storeUrl: "https://shop.example.com/white" }, null, T0);
+    const { items } = loadShoppingScreen(t.db, null, T0);
+    expect(items.find((i) => i.source === "staple")?.price).toEqual({ cents: 1899, currency: "USD", wasCents: 2499 });
+    expect(items.find((i) => i.id === own.id)?.price).toBeNull();
+  });
+
+  it("draws a hotend from its spec when there is none left to photograph", () => {
+    setStockRule(t.db, { kind: "hotend", nozzleDiameterMm: 0.4, nozzleMaterial: "hardened_steel", minInStock: 1 }, T0);
+    const [item] = loadShoppingScreen(t.db, null, T0).items;
+    expect(item.part).toEqual({ picture: null, drawing: { kind: "hotend", diameterMm: 0.4, material: "hardened_steel", highFlow: false } });
+    expect(item.thumb).toBeNull();
+  });
+
+  it("keeps a title of its own and counts what is still to buy", () => {
+    const product = { label: "Bambu Lab PLA Basic Jade White", line: "Bambu Lab PLA Basic" };
+    const swatch = { colorName: "Jade White", hex: "#FFFFFF" };
+    expect(itemLines({ title: "White for the lamp", product, swatch, suggestion: null })).toEqual({ name: "White for the lamp", sub: product.label });
+    expect(itemLines({ title: "PLA Basic Jade White · any brand", product, swatch, suggestion: { groupId: 1, buyLabel: product.label, others: [] } })).toEqual({
+      name: "PLA Basic Jade White · any brand",
+      sub: null,
+    });
+    expect(itemLines({ title: "Glue sticks", product: null, swatch: null, suggestion: null })).toEqual({ name: "Glue sticks", sub: null });
+    expect(toBuy([{ quantity: 2, checked: false }, { quantity: 1, checked: false }, { quantity: 9, checked: true }])).toEqual({ pieces: 3, items: 2 });
   });
 });

@@ -84,8 +84,9 @@ async function phonePage(browser: Browser): Promise<Page> {
 
 async function snap(page: Page, testInfo: TestInfo, name: string, target?: Locator): Promise<void> {
   const file = WRITE_DOCS ? path.join(ROOT_DIR, "docs", "screenshots", `phase5-${name}.png`) : testInfo.outputPath(`phase5-${name}.png`);
-  const close = page.locator(".toast-region .toast-close");
-  while ((await close.count()) > 0) await close.first().click();
+  const close = page.locator(".toast-region .toast:not([data-leaving]) .toast-close");
+  // One may leave by itself just then.
+  while ((await close.count()) > 0) await close.first().click({ timeout: 1000 }).catch(() => {});
   if (target) await target.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 72));
   await page.waitForTimeout(400);
   await page.screenshot({ path: file, animations: "disabled" });
@@ -131,6 +132,11 @@ function printerSays(payload: unknown): Promise<number> {
 function slot(page: Page, unit: number, tray: number): Locator {
   return page.getByTestId(`printer-${P1S_SERIAL}`).getByTestId(`slot-${unit}-${tray}`);
 }
+/** The sheet a slot opens. */
+function slotSheet(page: Page): Locator {
+  return page.getByRole("dialog", { name: /^What.s in / });
+}
+
 
 function questions(page: Page, kind: "setup" | "claim" | "assign" | "review"): Locator {
   return page.locator(`[data-testid^="${kind}-"]`);
@@ -265,8 +271,8 @@ test("a full frame asks once to set up the printer; setting it up shows its AMS 
   await expect(slot(page, 0, 1)).toContainText("#8A8D8F");
   await expect(slot(page, 0, 1)).toContainText("Which spool is this?");
   // A tray SPOOLROOM doesn't know: the drawn spool in the color the AMS reports; empty slots get none.
-  await expect(slot(page, 0, 1).locator("[data-picture]")).toHaveAttribute("data-picture", "drawn");
-  await expect(slot(page, 0, 1).locator('[data-picture] [data-hex="#8A8D8F"]').first()).toBeAttached();
+  // One drawing per unit.
+  await expect(panel.getByTestId("ams-unit-0").locator('[data-drawing="ams"] [data-hex="#8A8D8F"]').first()).toBeAttached();
   await expect(slot(page, 0, 0).locator("[data-picture]")).toHaveCount(0);
   // The third-party slot asks "Which spool is in …?" (answered later in this story).
   await expect(questions(page, "assign")).toHaveCount(1);
@@ -316,7 +322,11 @@ test("an inserted RFID spool: claim prompt, one tap confirms, the spool shows in
   recordTiming(testInfo, "confirm tap -> spool shown in its slot", Date.now() - tapped);
   recordTiming(testInfo, "RFID tray read (broker message) -> claimed spool shown in its slot, incl. the tap", total);
   await expect(claim).toHaveCount(0);
-  await expect(slot(page, 0, 0).getByText("RFID")).toBeVisible();
+  // Where the link comes from is in the slot's sheet.
+  await slot(page, 0, 0).click();
+  await expect(slotSheet(page)).toContainText("RFID, linked to this spool");
+  await page.keyboard.press("Escape");
+  await expect(slotSheet(page)).toHaveCount(0);
 
   const spool = spoolUsageOne(story.lagoonCode);
   expect(spool).toMatchObject({ status: "loaded", bambuTrayUuid: RFID_LAGOON.uuid });
@@ -422,20 +432,21 @@ test("slot tiles show pictures: a known spool's own photo, the drawn spool other
   await expect(page.getByText("Photo saved.")).toBeVisible();
 
   await openPrinters(page);
-  // Known spool with a photo: the photo, lazy, decorative, with the swatch, name and hex still beside it.
-  const lagoonPicture = slot(page, 0, 2).locator("[data-picture]");
+  // Known spool with a photo: the photo, lazy, decorative, in the slot's sheet.
+  await slot(page, 0, 2).click();
+  const lagoonPicture = slotSheet(page).locator("[data-picture]").first();
   await expect(lagoonPicture).toHaveAttribute("data-picture", "own");
   const img = lagoonPicture.locator("img");
   await expect(img).toHaveAttribute("loading", "lazy");
   await expect(img).toHaveAttribute("alt", "");
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(slotSheet(page)).toHaveCount(0);
   await expect(slot(page, 0, 2)).toContainText("#2A6F97");
   await expect(slot(page, 0, 2)).toContainText("E2E Test Lagoon");
   await expect(slot(page, 0, 2).getByRole("img", { name: /E2E Test Lagoon, #2A6F97/ })).toBeVisible();
   // Third-party spool without a picture: the drawn spool in its product's hex.
-  const greyPicture = slot(page, 0, 1).locator("[data-picture]");
-  await expect(greyPicture).toHaveAttribute("data-picture", "drawn");
-  await expect(greyPicture.locator('[data-hex="#8A8D8F"]').first()).toBeAttached();
+  await expect(page.getByTestId(`printer-${P1S_SERIAL}`).getByTestId("ams-unit-0").locator('[data-drawing="ams"] [data-hex="#8A8D8F"]').first()).toBeAttached();
   await expect(slot(page, 0, 1)).toContainText("#8A8D8F");
   // An empty slot has no picture.
   await expect(slot(page, 0, 0)).toContainText("Empty");
@@ -604,7 +615,7 @@ test("run-out warning: a running print that needs more than the third-party spoo
   // One plan lookup 20 s after the start, then the card says it (live, no reload).
   const warning = page.getByTestId(`printer-${P1S_SERIAL}`).getByTestId("runout-warning");
   await expect(warning).toContainText(new RegExp(`${story.greyCode} may run out (around \\d+ %|near the end)`), { timeout: 45_000 });
-  await expect(warning).toContainText("SPOOLROOM's estimate");
+  await expect(warning).toContainText(/Needs about [\d,]+ g, about [\d,]+ g left \(SPOOLROOM's estimate\)/);
   const job = printJobs(P1S_SERIAL).find((j) => j.taskId === "900021")!;
   expect(job.planState).toBe("known");
   const calls = (await fakeBambu.state()).calls.filter((c) => c.path === "/v1/user-service/my/tasks").slice(callsBefore);
@@ -635,9 +646,12 @@ test("an RFID spool follows the AMS by itself; after a weigh-in a gap is a badge
   expect(followed.remainingSource).toBe("ams");
   expect(followed.events).toHaveLength(before.events.length + 1);
   expect(followed.events.at(-1)).toMatchObject({ kind: "ams_sync", remainingG: 800, byPrinter: true, note: "Followed the AMS reading (80%)" });
-  await expect(slot(page, 0, 2)).toContainText("800 g · 80%", { timeout: GATE_MS });
-  await expect(slot(page, 0, 2).getByTestId("remaining-source")).toContainText("AMS estimate");
-  await expect(slot(page, 0, 2).getByText(/AMS [−-]\d+ g: weigh it\?/)).toHaveCount(0);
+  await expect(slot(page, 0, 2)).toContainText("800 g", { timeout: GATE_MS });
+  await slot(page, 0, 2).click();
+  await expect(slotSheet(page).getByTestId("remaining-source")).toContainText("AMS estimate");
+  await page.keyboard.press("Escape");
+  await expect(slotSheet(page)).toHaveCount(0);
+  await expect(page.getByTestId(`printer-${P1S_SERIAL}`).getByText(/doesn't match the AMS/)).toHaveCount(0);
   await expect(page.getByTestId(`drift-${story.lagoonCode}`)).toHaveCount(0);
 
   // The history says it came from the printer.
@@ -663,7 +677,7 @@ test("an RFID spool follows the AMS by itself; after a weigh-in a gap is a badge
   await openPrinters(page);
   const weighed = spoolUsageOne(story.lagoonCode);
   await printerSays(delta({ ams: { ams: [{ id: "0", tray: [lagoonTray(2, 65, RFID_LAGOON.tagUidOtherSide)] }] } }));
-  await expect(slot(page, 0, 2).getByText(/AMS [−-]150 g: weigh it\?/)).toBeVisible({ timeout: GATE_MS });
+  await expect(page.getByTestId(`printer-${P1S_SERIAL}`).getByText(`${story.lagoonCode} doesn't match the AMS`)).toBeVisible({ timeout: GATE_MS });
   const drift = page.getByTestId(`drift-${story.lagoonCode}`);
   await expect(drift).toBeVisible();
   await expect(drift).toContainText("SPOOLROOM 950 g · AMS 800 g (65%)");
@@ -867,7 +881,10 @@ test("the P2S's first full frame (AMS 2 Pro) asks for setup and shows its unit a
   const panel = page.getByTestId(`printer-${P2S_SERIAL}`);
   await expect(panel.getByTestId("ams-unit-0")).toContainText("AMS 2 Pro");
   await expect(panel.getByTestId("slot-0-3")).toContainText("PETG");
-  await expect(panel.getByTestId("slot-0-0")).toContainText("RFID");
+  await panel.getByTestId("slot-0-0").click();
+  await expect(slotSheet(page)).toContainText("RFID");
+  await page.keyboard.press("Escape");
+  await expect(slotSheet(page)).toHaveCount(0);
   console.log(`[timing] P2S full frame -> slots shown after setup: ${Date.now() - sent} ms (incl. the setup tap)`);
   // Its RFID spools are asked about, never linked silently.
   await expect(questions(page, "claim").first()).toBeVisible();

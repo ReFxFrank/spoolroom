@@ -42,9 +42,9 @@ export function CatalogRefreshForm({ refreshing }: { refreshing: boolean }) {
 
   return (
     <form action={formAction} className="flex flex-col gap-3">
-      <label className="flex min-h-11 items-center gap-3 text-sm text-fg-2 lg:min-h-0">
-        <input type="checkbox" name="force" value="1" className="size-5 shrink-0 accent-[var(--hotend)] lg:size-4" />
-        Download again even if they were checked in the last 10 minutes
+      <label className="settings-check">
+        <span className="settings-note">Download again even if they were checked in the last 10 minutes</span>
+        <input type="checkbox" name="force" value="1" />
       </label>
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton variant="secondary" pendingLabel="Updating…">

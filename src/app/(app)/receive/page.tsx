@@ -26,7 +26,7 @@ export const metadata: Metadata = { title: "Receive a delivery" };
  */
 export default function ReceivePage() {
   return (
-    <>
+    <div className="flex flex-col gap-9">
       <PageHeader
         title="Receive a delivery"
         description="Scan each spool box, check the prices, then save them all at once."
@@ -40,7 +40,7 @@ export default function ReceivePage() {
       <Suspense fallback={<ReceiveSkeleton />}>
         <ReceiveData />
       </Suspense>
-    </>
+    </div>
   );
 }
 
@@ -79,14 +79,17 @@ async function ReceiveData() {
 
 function ReceiveSkeleton() {
   return (
-    <div role="status" aria-label="Loading" className="flex max-w-xl flex-col gap-4">
-      <Skeleton className="h-11 w-full" />
-      <div className="grid grid-cols-2 gap-3">
-        <Skeleton className="h-11 w-full" />
-        <Skeleton className="h-11 w-full" />
+    <div role="status" aria-label="Loading" className="receive">
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-5 w-24" />
+        <Skeleton className="h-56 w-full rounded-[1.75rem]" />
+        <Skeleton className="h-12 w-full" />
       </div>
-      <Skeleton className="h-14 w-full" />
-      <Skeleton className="h-24 w-full" />
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-5 w-24" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-12 w-full" />
+      </div>
     </div>
   );
 }

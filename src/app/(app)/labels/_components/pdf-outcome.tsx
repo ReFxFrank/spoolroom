@@ -68,7 +68,7 @@ export function PdfOutcomeNotice({
       : outcome.error;
   return (
     <p role="alert" className="notice-error">
-      <CircleAlert className="size-4 shrink-0 text-danger" aria-hidden="true" />
+      <CircleAlert className="size-4 shrink-0 text-hot" aria-hidden="true" />
       <span>{message}</span>
     </p>
   );

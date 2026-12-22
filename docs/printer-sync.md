@@ -16,7 +16,8 @@ and how to connect.
 ## What you get
 
 - **Live AMS slots** on the Printers screen, Home and the TV: the spool in each slot with its
-  picture, color, hex and grams, and the printer's job and progress.
+  picture, color, hex and grams, and the printer's job and progress. On Printers, tap a slot for the
+  rest: percent left, where the grams come from, what the AMS reports and whether there is an RFID tag.
 - **RFID spools claimed automatically.** A Bambu spool's tag is matched to your inventory; a new one
   asks once to be claimed or added.
 - **Third-party spools assigned once.** Tap the slot, pick the spool; the assignment stays until a
@@ -26,7 +27,8 @@ and how to connect.
 - **A run-out warning** while a print runs, when the spool in a slot may not hold what is still to
   print (see [Run-out warning](#run-out-warning)).
 - **An AMS cross-check:** where the AMS's own remaining estimate and SPOOLROOM's grams disagree, a
-  badge offers **Use AMS value**.
+  line under that printer's AMS says so and offers **Weigh it**. **AMS cross-check**, further down on
+  Printers, lists those spools with **Use AMS value** as well.
 - **The installed nozzle** as the printer reports it, compared with the hotend you recorded.
 - **Print hours** for maintenance jobs, hotends and plates.
 
@@ -70,7 +72,8 @@ after a restart SPOOLROOM may not know every slot until something changes. Turni
 for a full status** in **Settings › Printers** lets SPOOLROOM send one standard status request (the
 same `pushall` request the Bambu apps send):
 
-- once per printer after SPOOLROOM (re)connects, and when you tap **Refresh from printer**;
+- once per printer after SPOOLROOM (re)connects, and when you tap **Refresh** on the Printers screen
+  (**Refresh from printer** in Settings › Printers);
 - at most once every 5 minutes per printer (every 10 minutes for the P1 series).
 
 It is **off by default**. Nothing else is ever sent.
@@ -81,7 +84,8 @@ When a print ends, SPOOLROOM reads the print's filament use per AMS slot from Ba
 history and books it to the spool in that slot:
 
 - A finished print books the full amount. A failed or cancelled print is scaled by how far it got.
-- A slot without a known spool is listed on the print for you to assign, and booked when you do.
+- A slot without a known spool is listed under **Needs your answer** on Printers, and booked when you
+  tap **Pick the spool** and choose it.
 - **A weigh-in always wins.** Weighing a spool sets its grams; later prints subtract from there.
 - Each print is booked once, even after restarts or reconnects.
 
@@ -98,10 +102,11 @@ the same model on the same slots, if there is one; otherwise it stays quiet for 
 While the print runs, it compares what each slot still has to print with what the spool in that
 slot has left (SPOOLROOM's estimate, minus what this print has already used). When it may not be
 enough (with a small margin), you get one notification per print and slot, for example
-"Workshop: S-0042 may run out around 70 %", with the grams needed and left, and the printer's card on
-**Printers** shows the same line while it applies. If another loaded spool of the same filament sits
-in the same printer, the message names it as the one AMS backup may switch to (if you turned AMS
-backup on in the printer). Works the same for third-party spools you assigned to a slot by hand.
+"Workshop: S-0042 may run out around 70 %", with the grams needed and left, and
+**Printers** shows the same line under that printer's AMS, with **Swap**, while it applies. If
+another loaded spool of the same filament sits in the same printer, the message names it as the one
+AMS backup may switch to (if you turned AMS backup on in the printer). Works the same for third-party
+spools you assigned to a slot by hand.
 A slot without a spool assigned in SPOOLROOM gets no warning.
 
 ## Printers and models
@@ -121,19 +126,21 @@ token, serial number or account email**.
 
 ## Troubleshooting
 
-**"Not configured: printer sync needs SPOOLROOM_SECRETS_KEY".** Add the key to `.env` (64 hex
-characters, `openssl rand -hex 32`) and `docker compose up -d`.
+**"Needs setup" or "Printer sync can't start on this server".** `SPOOLROOM_SECRETS_KEY` is missing or
+malformed. Add the key to `.env` (64 hex characters, `openssl rand -hex 32`) and
+`docker compose up -d`.
 
 **The sign-in code doesn't arrive.** Check spam, wait a minute and request a new one. Codes expire
 quickly.
 
-**Slots stay empty after connecting.** Printers send their full state when something changes, such
-as a print starting or a spool being loaded. Turn on **Ask printers for a full status** to get it
-right away.
+**A printer says "Waiting", or its slots say "Not reported yet".** Printers send
+their full state when something changes, such as a print starting or a spool being loaded. Turn on
+**Ask printers for a full status** in **Settings › Printers**, then tap **Refresh** on Printers to get
+it right away.
 
-**"Reconnecting" or "Bambu Cloud is busy".** SPOOLROOM backs off on its own when Bambu's servers are
-slow or rate-limit it, and reconnects later. Nothing needs doing unless it lasts hours; then check
-`docker compose logs app`.
+**"Reconnecting" or "Bambu Cloud is blocking SPOOLROOM for now".** SPOOLROOM backs off
+on its own when Bambu's servers are slow or rate-limit it, and reconnects later. Nothing needs doing
+unless it lasts hours; then check `docker compose logs app`.
 
 **Grams look wrong.** Weigh the spool: a weigh-in resets its grams. On a print's page you can see
 how each line was booked and why.

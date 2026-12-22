@@ -6,7 +6,6 @@ import { Suspense } from "react";
 import { Input } from "@/components/forms/field";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { PageHeader } from "@/components/ui/page-header";
@@ -93,21 +92,19 @@ async function BarcodesData({ searchParams }: { searchParams: Promise<Record<str
 
   if (counts.total === 0) {
     return (
-      <Card>
-        <EmptyState
-          icon={Barcode}
-          title="No barcodes yet"
-          description="Scan a filament box SPOOLROOM doesn't know and pick its product. The code is remembered, so the next box of it adds in one tap."
-        />
-      </Card>
+      <EmptyState
+        icon={Barcode}
+        title="No barcodes yet"
+        description="Scan a filament box SPOOLROOM doesn't know and pick its product. The code is remembered, so the next box of it adds in one tap."
+      />
     );
   }
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <p className="text-sm text-fg-2">{describeBarcodeCounts(counts)}</p>
+    <div className="flex max-w-2xl flex-col gap-4">
+      <p className="settings-note">{describeBarcodeCounts(counts)}</p>
 
-      <form action="/settings/barcodes" method="get" role="search" className="flex gap-2">
+      <form action="/settings/barcodes" method="get" role="search" className="flex flex-wrap gap-2">
         {source ? <input type="hidden" name="source" value={source} /> : null}
         <label htmlFor="barcode-search" className="sr-only">
           Search barcodes
@@ -120,7 +117,7 @@ async function BarcodesData({ searchParams }: { searchParams: Promise<Record<str
           placeholder="Code, brand or color"
           autoComplete="off"
           enterKeyHint="search"
-          className="flex-1"
+          className="input-search flex-[1_1_12rem]"
         />
         <button type="submit" className={buttonVariants({ variant: "secondary" })}>
           <Search className="size-4" aria-hidden="true" />
@@ -142,7 +139,7 @@ async function BarcodesData({ searchParams }: { searchParams: Promise<Record<str
         ]}
       />
 
-      <Card aria-label="Saved barcodes">
+      <section aria-label="Saved barcodes">
         {rows.length === 0 ? (
           <EmptyState
             icon={Search}
@@ -157,6 +154,7 @@ async function BarcodesData({ searchParams }: { searchParams: Promise<Record<str
         ) : (
           <>
             <BarcodeList rows={rows} items={items} />
+            <p className="muted mt-3 text-xs">Deleting a code only forgets which product it adds. No spool is touched.</p>
             {all.length > rows.length ? (
               <p className="muted mt-3 text-sm">
                 Showing {rows.length} of {all.length}. Search to find the rest.
@@ -164,7 +162,7 @@ async function BarcodesData({ searchParams }: { searchParams: Promise<Record<str
             ) : null}
           </>
         )}
-      </Card>
+      </section>
     </div>
   );
 }

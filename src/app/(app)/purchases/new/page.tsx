@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
@@ -35,26 +34,24 @@ async function NewPurchase() {
   const settings = getSettings(db);
   const vendor = settings.sticky_defaults.vendor ?? settings.default_vendor;
   return (
-    <Card>
-      <PurchaseForm
-        action={createPurchaseAction}
-        defaults={{
-          vendor,
-          orderNumber: "",
-          orderedAt: formatDateInput(new Date()),
-          receivedAt: "",
-          subtotalCents: "",
-          shippingCents: "",
-          taxCents: "",
-          discountCents: "",
-          totalCents: "",
-          currency: settings.currency,
-          notes: "",
-        }}
-        vendorSuggestions={vendorSuggestions(db)}
-        submitLabel="Save purchase"
-        cancelHref="/purchases"
-      />
-    </Card>
+    <PurchaseForm
+      action={createPurchaseAction}
+      defaults={{
+        vendor,
+        orderNumber: "",
+        orderedAt: formatDateInput(new Date()),
+        receivedAt: "",
+        subtotalCents: "",
+        shippingCents: "",
+        taxCents: "",
+        discountCents: "",
+        totalCents: "",
+        currency: settings.currency,
+        notes: "",
+      }}
+      vendorSuggestions={vendorSuggestions(db)}
+      submitLabel="Save purchase"
+      cancelHref="/purchases"
+    />
   );
 }

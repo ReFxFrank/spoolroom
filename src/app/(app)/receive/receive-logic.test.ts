@@ -332,8 +332,8 @@ describe("save payload and errors", () => {
 
   it("builds caption and labels links", () => {
     const lines = setLineQuantity(applyProduct([], info(jade), ean).lines, applyProduct([], info(jade), ean).lines[0].key, 1);
-    expect(scanCaption([])).toBe("Receiving — 0 items");
-    expect(scanCaption(lines, "Added X")).toBe("Receiving — 1 item · Added X");
+    expect(scanCaption([])).toBe("Receiving 0 items");
+    expect(scanCaption(lines, "Added X")).toBe("Receiving 1 item · Added X");
     expect(labelsHref([12, 13, 14])).toBe("/labels?ids=12,13,14");
   });
 });

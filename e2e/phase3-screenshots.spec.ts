@@ -16,8 +16,9 @@ const WRITE_DOCS = process.env.E2E_SCREENSHOTS === "1";
 const C = E2E_CATALOG;
 
 async function dismissToasts(page: Page): Promise<void> {
-  const close = page.locator(".toast-region .toast-close");
-  while ((await close.count()) > 0) await close.first().click();
+  const close = page.locator(".toast-region .toast:not([data-leaving]) .toast-close");
+  // One may leave by itself just then.
+  while ((await close.count()) > 0) await close.first().click({ timeout: 1000 }).catch(() => {});
 }
 
 async function scrollToTop(target: Locator): Promise<void> {

@@ -1,12 +1,11 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { INITIAL_ACTION_STATE, type ActionState } from "@/components/forms/action-state";
 import { Input } from "@/components/forms/field";
 import { FormMessage } from "@/components/forms/form-message";
 import { SubmitButton } from "@/components/forms/submit-button";
-import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { useOfflineWrite } from "@/components/offline/offline-provider";
 import { formIdOf, outcomeState, type QueuedActionState } from "@/lib/offline/form-payloads";
@@ -17,7 +16,23 @@ import { undoTaskDoneAction } from "../actions";
  * - justDone: marked done in the last few minutes → "Done just now" with Undo instead of the button.
  * - notDue: the job is OK → a quieter "Done early" button (the job is recurring; it never goes away).
  */
-export function MarkDoneForm({ taskId, title, justDone, notDue }: { taskId: number; title: string; justDone?: boolean; notDue?: boolean }) {
+export function MarkDoneForm({
+  taskId,
+  title,
+  justDone,
+  notDue,
+  links,
+  children,
+}: {
+  taskId: number;
+  title: string;
+  justDone?: boolean;
+  notDue?: boolean;
+  /** Under the row, beside "Add a note". */
+  links: ReactNode;
+  /** The job itself: the left side of the row. */
+  children: ReactNode;
+}) {
   const save = useOfflineWrite();
   // Through the offline write queue (Phase 7): done in the garage with no signal still counts, at
   // the time it was tapped. Undo needs a connection (it stays a Server Action).
@@ -44,41 +59,39 @@ export function MarkDoneForm({ taskId, title, justDone, notDue }: { taskId: numb
     if (undoState.ok && undoState.message) toast(undoState.message, { tone: "success" });
   }, [undoState, toast]);
 
-  if (justDone) {
-    return (
-      <form action={undoAction} className="flex flex-col gap-2" data-testid={`done-${taskId}`}>
-        <input type="hidden" name="taskId" value={taskId} />
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex min-h-11 items-center gap-1.5 text-sm text-fg-2 lg:min-h-0">
+  // One form in both states, so the row's bar stays the same element and can run back to zero.
+  const error = justDone ? undoState : state;
+  return (
+    <form action={justDone ? undoAction : formAction} className="places-job" data-testid={justDone ? `done-${taskId}` : undefined}>
+      <input type="hidden" name="taskId" value={taskId} />
+      <div className="min-w-0">{children}</div>
+      <div>
+        {justDone ? (
+          <SubmitButton key="undo" size="sm" variant="ghost" pendingLabel="Undoing…" aria-label={`Undo mark done: ${title}`}>
+            Undo
+          </SubmitButton>
+        ) : (
+          <SubmitButton key="done" size="sm" variant={notDue ? "secondary" : "primary"} pendingLabel="Saving…" aria-label={`${notDue ? "Done early" : "Mark done"}: ${title}`}>
+            Done
+          </SubmitButton>
+        )}
+      </div>
+      <div className="places-job-more">
+        {justDone ? (
+          <span className="inline-flex items-center gap-1.5 text-sm text-fg-2">
             <Check className="size-4" aria-hidden="true" />
             Done just now
           </span>
-          <SubmitButton size="sm" variant="ghost" pendingLabel="Undoing…" aria-label={`Undo mark done: ${title}`}>
-            Undo
-          </SubmitButton>
-        </div>
-        {!undoState.ok ? <FormMessage state={undoState} /> : null}
-      </form>
-    );
-  }
-
-  return (
-    <form action={formAction} className="flex flex-col gap-2">
-      <input type="hidden" name="taskId" value={taskId} />
-      {withNote ? (
-        <Input name="note" maxLength={500} placeholder="Note (optional)" aria-label={`Note for ${title}`} autoFocus />
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        <SubmitButton size="sm" variant={notDue ? "secondary" : "primary"} pendingLabel="Saving…" aria-label={`${notDue ? "Done early" : "Mark done"}: ${title}`}>
-          {notDue ? "Done early" : "Mark done"}
-        </SubmitButton>
-        {!withNote ? (
-          <Button variant="ghost" size="sm" onClick={() => setNoteFor(state)}>
+        ) : withNote ? (
+          <Input name="note" maxLength={500} placeholder="Note (optional)" aria-label={`Note for ${title}`} autoFocus className="my-1" />
+        ) : (
+          <button type="button" className="link places-job-link text-sm" onClick={() => setNoteFor(state)}>
             Add a note
-          </Button>
-        ) : null}
+          </button>
+        )}
+        {links}
+        {!error.ok ? <FormMessage state={error} /> : null}
       </div>
-      {!state.ok ? <FormMessage state={state} /> : null}
     </form>
   );
 }

@@ -5,6 +5,7 @@
  */
 import { askOwnerText, isOwnerActor, type Actor } from "@/lib/auth/actor";
 import { foldText } from "@/lib/inventory/product-search";
+import type { PictureRef } from "@/lib/pictures/types";
 
 // ---------------------------------------------------------------------------
 // Time
@@ -183,24 +184,29 @@ export function phaseLabel(phase: string): string {
   }
 }
 
-/** Pill tone for a phase (pill tones from globals.css). */
-export function phaseTone(phase: string): "green" | "amber" | "zinc" | "muted" {
-  if (phase === "connected") return "green";
-  if (phase === "connecting" || phase === "waiting" || phase === "idle") return "amber";
-  if (phase === "off" || phase === "not_connected") return "muted";
-  return "zinc";
+/** Pill tone for a phase (src/components/ui/status-pill.tsx): orange-red only when someone has to act. */
+export function phaseTone(phase: string): "neutral" | "outline" | "quiet" | "hot" {
+  if (phase === "connected") return "neutral";
+  if (phase === "connecting" || phase === "waiting" || phase === "idle") return "outline";
+  if (phase === "off" || phase === "not_connected") return "quiet";
+  return "hot";
 }
 
 // ---------------------------------------------------------------------------
 // Slots
 // ---------------------------------------------------------------------------
 
-/** AMS humidity: level 1 (dry) .. 5 (wet), and/or a percentage. */
+const HUMIDITY = ["Wet", "Damp", "Moderate", "Dry", "Dry"] as const;
+
+/**
+ * The air in an AMS: "Dry, 16%". The word comes from the printer's own level, never from the
+ * percentage; with only one of them, that one. 5 is the driest: recorded reports have it at 4 to 16%.
+ */
 export function humidityText(level: number | null | undefined, pct: number | null | undefined): string | null {
-  if (pct !== null && pct !== undefined && Number.isFinite(pct) && pct >= 0) return `${Math.round(pct)}% humidity`;
-  if (level === null || level === undefined || !Number.isFinite(level) || level < 1) return null;
-  const words = ["", "dry", "dry", "moderate", "damp", "wet"];
-  return `Humidity ${Math.round(level)} of 5 (${words[Math.min(5, Math.round(level))]})`;
+  const percent = typeof pct === "number" && Number.isFinite(pct) && pct >= 0 ? `${Math.round(pct)}%` : null;
+  const step = typeof level === "number" && Number.isFinite(level) && level >= 1 ? Math.min(5, Math.round(level)) : null;
+  if (step === null) return percent && `${percent} humidity`;
+  return percent ? `${HUMIDITY[step - 1]}, ${percent}` : HUMIDITY[step - 1];
 }
 
 /** "PLA Basic" from the AMS sub brand, else the filament type, else null. */
@@ -249,6 +255,9 @@ export interface SpoolOption {
   locationLabel: string | null;
   /** Folded search text (code, product, color, hex, location). */
   searchText: string;
+  /** For its picture, where the list shows one: how it is sold, and a photo of it. */
+  format?: "spool" | "refill" | "bulk";
+  photo?: PictureRef | null;
 }
 
 export interface RankedSpoolOption {

@@ -6,7 +6,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Section } from "@/components/ui/section";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pill } from "@/components/ui/status-pill";
@@ -49,11 +49,11 @@ async function EditBrand({ params }: { params: PageProps<"/catalog/brands/[id]/e
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
             Edit brand
-            {archived ? <Pill tone="muted">Archived</Pill> : null}
+            {archived ? <Pill tone="quiet">Archived</Pill> : null}
           </span>
         }
       />
-      <div className="grid gap-4 lg:grid-cols-3 lg:items-start">
+      <div className="grid gap-9 lg:grid-cols-3 lg:items-start">
         <div className="min-w-0 lg:col-span-2">
           <BrandForm
             mode="edit"
@@ -68,10 +68,9 @@ async function EditBrand({ params }: { params: PageProps<"/catalog/brands/[id]/e
           />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4">
-          <Card>
-            <CardTitle>Products</CardTitle>
-            <p className="muted mt-1 text-sm">
+        <div className="flex min-w-0 flex-col gap-9">
+          <Section title="Products">
+            <p className="muted text-sm">
               {brand.productCount} product{brand.productCount === 1 ? "" : "s"}, {brand.spoolCount} spool
               {brand.spoolCount === 1 ? "" : "s"} on record.
             </p>
@@ -95,11 +94,10 @@ async function EditBrand({ params }: { params: PageProps<"/catalog/brands/[id]/e
                 </Link>
               ) : null}
             </div>
-          </Card>
+          </Section>
 
-          <Card>
-            <CardTitle>Manage</CardTitle>
-            <div className="mt-3 flex flex-col gap-3">
+          <Section title="Manage">
+            <div className="flex flex-col gap-3">
               {archived ? (
                 <InlineActionForm action={unarchiveBrandAction} fields={{ id: brand.id }}>
                   <SubmitButton variant="secondary" size="block" pendingLabel="Restoring…">
@@ -125,7 +123,7 @@ async function EditBrand({ params }: { params: PageProps<"/catalog/brands/[id]/e
                 <p className="field-hint">Brands with products can&apos;t be deleted. Archive it instead.</p>
               )}
             </div>
-          </Card>
+          </Section>
         </div>
       </div>
     </>

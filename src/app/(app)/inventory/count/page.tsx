@@ -12,13 +12,14 @@ import { listMaterials, productPickerItems } from "@/lib/inventory/products";
 import { getStickyDefaults } from "@/lib/inventory/settings";
 import { listSpools } from "@/lib/inventory/spools";
 import { productPictures } from "@/lib/pictures/service";
+import { ProductSpoolSkeleton } from "../_components/skeletons";
 import { RECENT_CHIP_LIMIT } from "./count-logic";
 import { CountScreen } from "./count-screen";
 
 export const metadata: Metadata = { title: "Count spools" };
 
 /**
- * Starting inventory mode: enter the spools the owner already owns, fast, one-handed.
+ * Starting inventory mode: enter the spools that are already there, fast, one-handed.
  * One screen: recent-product chips, product search, quantity, fill level, optional location, Add.
  */
 export default function CountPage(props: PageProps<"/inventory/count">) {
@@ -80,16 +81,18 @@ async function CountData({ searchParams }: { searchParams: PageProps<"/inventory
 
 function CountSkeleton() {
   return (
-    <div role="status" aria-label="Loading" className="flex max-w-xl flex-col gap-4">
-      <div className="flex gap-2">
-        {Array.from({ length: 3 }, (_, i) => (
-          <Skeleton key={i} className="h-11 w-32 rounded-full" />
+    <div role="status" aria-label="Loading" className="inventory-count-screen">
+      <ProductSpoolSkeleton />
+      <div className="flex flex-col gap-5">
+        <div className="flex gap-2">
+          {Array.from({ length: 3 }, (_, i) => (
+            <Skeleton key={i} className="h-9 w-24 rounded-full" />
+          ))}
+        </div>
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-12 w-full" />
         ))}
       </div>
-      <Skeleton className="h-11 w-full" />
-      <Skeleton className="h-11 w-full" />
-      <Skeleton className="h-11 w-full" />
-      <Skeleton className="h-12 w-full" />
     </div>
   );
 }

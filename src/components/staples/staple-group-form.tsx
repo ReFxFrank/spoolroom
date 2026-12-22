@@ -93,7 +93,7 @@ export function StapleGroupForm({ mode, minSealed = 1, minGrams = null, minDays 
           use, that limit waits.
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <SubmitButton variant={mode.kind === "edit" ? "secondary" : "primary"} size={mode.kind === "edit" ? "sm" : "block"}>
+          <SubmitButton variant={mode.kind === "choice" ? "primary" : "secondary"} size={mode.kind === "edit" ? "sm" : "block"}>
             {mode.kind === "edit" ? "Save" : "Keep any brand stocked"}
           </SubmitButton>
         </div>

@@ -26,28 +26,22 @@ export function TranslateSettings({
   const [state, formAction] = useActionState(setTranslateEnabledAction, INITIAL_ACTION_STATE);
   const on = state.values ? Boolean(state.values.enabled) : enabled;
   return (
-    <div className="surface-raised flex flex-col gap-3 p-3" data-testid="translate-settings">
-      <p className="text-sm font-medium text-fg">Print names in other languages</p>
+    <div className="flex flex-col gap-3" data-testid="translate-settings">
+      <p className="settings-sub">Print names in other languages</p>
       <p className="text-sm leading-relaxed text-fg-2" data-testid="translate-summary">
         Names in Chinese, Japanese, Korean, Russian and other non-Latin scripts get a short English title next to the original,
         on Prints, Printers and the TV. It uses the same key and monthly limit as label photos (a name costs a small fraction of a
         cent, once). {translated} translated{waiting > 0 ? `, ${waiting} waiting` : ""}.
       </p>
       {canEdit ? (
-        <form action={formAction} className="flex flex-wrap items-center gap-3" noValidate>
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg lg:min-h-0">
-            <input
-              type="checkbox"
-              name="enabled"
-              value="on"
-              defaultChecked={on}
-              key={`translate-${on}`}
-              className="size-5 shrink-0 accent-[var(--hotend)] lg:size-4"
-              data-testid="translate-enabled"
-            />
-            Translate print names to English
+        <form action={formAction} className="flex flex-col items-start gap-2" noValidate>
+          <label className="settings-check self-stretch">
+            <span className="row-title">Translate print names to English</span>
+            <input type="checkbox" name="enabled" value="on" defaultChecked={on} key={`translate-${on}`} data-testid="translate-enabled" />
           </label>
-          <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
+          <SubmitButton variant="secondary" pendingLabel="Saving…">
+            Save
+          </SubmitButton>
           <FormMessage state={state} />
         </form>
       ) : (

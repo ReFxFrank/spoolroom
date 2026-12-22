@@ -1,290 +1,263 @@
-// Spool list renderings: phone cards, the desktop table and the grouped-by-product list.
-import { ChevronDown } from "lucide-react";
-import type { CSSProperties } from "react";
-import { Swatch, normalizeHex, swatchBackground } from "@/components/swatch";
-import { RowLink, SortHeader, TBody, TCell, TH, THead, TRow, Table } from "@/components/ui/data-table";
+// The spools themselves: on boards (phones, the shelf view, grouped by product) and in the table.
+import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
+import { DryingProgress } from "@/components/drying/drying-progress";
+import type { DryingFlagContext } from "@/components/drying/drying-flag";
+import { GlideList } from "@/components/motion/glide-list";
+import { ItemPicture } from "@/components/pictures/item-picture";
+import { filamentDrawing } from "@/components/pictures/specs";
+import { Rack, SpoolStand } from "@/components/spools/stand";
+import { SwatchHex, cleanHexes, swatchBackground } from "@/components/swatch";
+import { RowLink, SortHeader, TCell, TH, THead, TRow, Table } from "@/components/ui/data-table";
 import { RemainingGauge } from "@/components/ui/gauge";
-import { STATUS_LABEL, StatusPill } from "@/components/ui/status-pill";
+import { Section } from "@/components/ui/section";
+import { STATUS_LABEL } from "@/components/ui/status-pill";
 import { SPOOL_STATUSES } from "@/db/schema/inventory";
+import { openTooLong, openTooLongText, type OpenTooLong } from "@/lib/drying/logic";
 import { formatDate, formatGrams } from "@/lib/format";
 import type { SpoolListItem } from "@/lib/inventory/queries";
-import type { SpoolSort } from "@/lib/inventory/schemas";
-import { cn } from "@/lib/utils";
-import { ItemPicture } from "@/components/pictures/item-picture";
-import { SpoolCardBody } from "@/components/spool-card";
-import { filamentDrawing } from "@/components/pictures/specs";
+import { isLowSpool, type SpoolSort } from "@/lib/inventory/schemas";
 import type { PictureRef } from "@/lib/pictures/types";
-import { DryingFlag, type DryingFlagContext } from "@/components/drying/drying-flag";
+import { hrefWith, remainingSortParam, type SearchParamsRecord } from "../_lib/filter-links";
+import { groupByProduct, materialSuffix, productTitle, swatchHex } from "../_lib/group";
+import { GroupCheckbox, HeaderCheckbox, RowCheckbox, SelectableStand } from "./selection";
+import { SpoolRow } from "./spool-desk";
 
 /** Cached pictures by product id (own or official); a product without one shows its drawing. */
 export type ProductPictureMap = ReadonlyMap<number, PictureRef>;
 
-function SpoolPicture({ spool, pictures, size }: { spool: SpoolListItem; pictures?: ProductPictureMap; size: "xs" | "sm" }) {
-  return (
-    <ItemPicture
-      picture={pictures?.get(spool.productId)}
-      drawing={filamentDrawing(spool)}
-      alt={`${productTitle(spool)} ${spool.colorName}`}
-      size={size}
-      // The row's own text names the product and color right beside it.
-      decorative
-    />
-  );
+interface ViewProps {
+  spools: readonly SpoolListItem[];
+  pictures?: ProductPictureMap;
+  /** Running sessions and thresholds, for the drying line of each spool. */
+  drying?: DryingFlagContext;
 }
-import { hrefWith, remainingSortParam, type SearchParamsRecord } from "../_lib/filter-links";
-import { groupByProduct, materialSuffix, productTitle, swatchHex } from "../_lib/group";
-import { GroupCheckbox, GroupCheckboxSpace, HeaderCheckbox, RowCheckbox, SelectableItem } from "./selection";
 
 export function spoolHref(code: string): string {
   return `/inventory/${encodeURIComponent(code)}`;
 }
 
-/** Checkbox label: "Select S-0026 Mandarin Orange". */
+/** "Basement P2S, slot 2": the number stays with its word. */
+export function placeText(place: string): string {
+  return place.replace(/slot (?=\d+$)/, "slot\u00a0");
+}
+
+/** Check box label: "Select S-0026 Mandarin Orange". */
 function selectLabel(spool: SpoolListItem): string {
   return `Select ${spool.code} ${spool.colorName}`;
 }
 
-/** Selected cards and rows: a hot-end outline and soft fill, the checkbox says the rest. */
-const SELECTED = "data-[selected=true]:border-hotend data-[selected=true]:bg-hotend-soft";
+/** "Open 34 days", or just "34 days" where the status stands above it. */
+function sinceText(flag: OpenTooLong, underStatus: boolean): string {
+  const days = `${flag.days} ${flag.days === 1 ? "day" : "days"}`;
+  if (flag.from === "dried") return `Dried ${days} ago`;
+  if (flag.from === "added") return `Added ${days} ago`;
+  return underStatus ? days : `Open ${days}`;
+}
 
-/** Product line for a spool row: "Bambu Lab PLA Basic" plus the material when the line doesn't name it. */
-function ProductLine({ spool, className, title }: { spool: SpoolListItem; className?: string; title?: boolean }) {
-  const suffix = materialSuffix(spool);
+/** What the picture can't show: a running drying session, else that it has been open for too long. */
+function SpoolNote({ spool, ctx, underStatus = false }: { spool: SpoolListItem; ctx: DryingFlagContext | undefined; underStatus?: boolean }) {
+  if (!ctx) return null;
+  const running = ctx.running.get(spool.id);
+  if (running) {
+    return (
+      <span className="inventory-note">
+        <DryingProgress startedAt={running.startedAt} plannedMinutes={running.plannedMinutes} serverNow={ctx.now} />
+      </span>
+    );
+  }
+  const flag = openTooLong(spool, ctx.openDays, ctx.now);
+  if (!flag) return null;
   return (
-    <span className={cn("truncate", className)} title={title ? `${productTitle(spool)}${suffix ? ` · ${suffix}` : ""}` : undefined}>
-      {productTitle(spool)}
-      {suffix ? <span className="text-fg-muted"> · {suffix}</span> : null}
+    <span className="inventory-note" data-hot="" title={openTooLongText(flag)}>
+      <span data-testid="open-too-long">{sinceText(flag, underStatus)}</span>
+      {flag.from === "dried" ? null : <span className="sr-only">, not dried</span>}
     </span>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Phone / tablet: cards
+// On boards
 // ---------------------------------------------------------------------------
 
-export function SpoolCardList({
-  spools,
-  pictures,
-  drying,
-}: {
-  spools: readonly SpoolListItem[];
-  pictures?: ProductPictureMap;
-  /** Running sessions and thresholds, for the drying line on each card. */
-  drying?: DryingFlagContext;
-}) {
+export function SpoolRack({ spools, pictures, drying, label = "Spools" }: ViewProps & { label?: string }) {
   return (
-    <ul className={"grid grid-cols-1 gap-2 md:grid-cols-2"} aria-label="Spools">
+    <Rack aria-label={label}>
       {spools.map((s) => (
-        // Off-screen cards skip layout and paint until scrolled near (500+ spools on a phone).
-        <li key={s.id} className="cv-auto-card">
-          <SpoolCard spool={s} pictures={pictures} drying={drying} />
+        <li key={s.id}>
+          <SelectableStand id={s.id} href={spoolHref(s.code)} label={selectLabel(s)}>
+            <SpoolStand
+              spool={s}
+              picture={pictures?.get(s.productId)}
+              turn="rack"
+              facts={
+                <>
+                  <span className="stand-grams">
+                    <span className="inventory-grams" data-hot={isLowSpool(s) || undefined}>
+                      {formatGrams(s.remainingG)}
+                    </span>{" "}
+                    <span className="stand-code">{s.code}</span>
+                  </span>
+                  <span>{s.placeLabel ? placeText(s.placeLabel) : "No place"}</span>
+                </>
+              }
+            >
+              {s.status === "ordered" || s.status === "archived" ? <span className="inventory-note">{STATUS_LABEL[s.status]}</span> : null}
+              <SpoolNote spool={s} ctx={drying} />
+            </SpoolStand>
+          </SelectableStand>
         </li>
       ))}
-    </ul>
+    </Rack>
   );
 }
 
-function SpoolCard({ spool, pictures, drying }: { spool: SpoolListItem; pictures?: ProductPictureMap; drying?: DryingFlagContext }) {
+/** One board per product, with what there is of it in the heading. */
+export function GroupedRacks({ spools, pictures, drying }: ViewProps) {
   return (
-    <SelectableItem
-      id={spool.id}
-      href={spoolHref(spool.code)}
-      label={selectLabel(spool)}
-      className={cn("surface h-full", SELECTED)}
-      linkClassName="flex min-h-11 rounded-[inherit] p-3 transition-colors active:bg-press"
-    >
-      <SpoolCardBody
-        spool={spool}
-        picture={pictures?.get(spool.productId)}
-        className="w-full"
-        flag={drying ? <DryingFlag spool={spool} ctx={drying} /> : null}
-      />
-    </SelectableItem>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Desktop (any window width): dense sortable table. Windows narrower than 1280 px hide Location and Added with CSS
-// instead of rendering a second card list (Phase 7 performance: one layout per device).
-// ---------------------------------------------------------------------------
-
-export function SpoolTable({
-  spools,
-  params,
-  sort,
-  pictures,
-  drying,
-}: {
-  spools: readonly SpoolListItem[];
-  params: SearchParamsRecord;
-  sort: SpoolSort;
-  pictures?: ProductPictureMap;
-  drying?: DryingFlagContext;
-}) {
-  const remainingActive = sort === "remaining_asc" || sort === "remaining_desc";
-  return (
-    <div>
-      <Table aria-label="Spools" className="table-fixed [&_td]:px-2 [&_th]:px-2 [&_td:first-child]:pl-3 [&_th:first-child]:pl-3 [&_td:last-child]:pr-3 [&_th:last-child]:pr-3">
-        <THead>
-          <TRow>
-            <TH className="w-10 !pr-0">
-              <HeaderCheckbox />
-            </TH>
-            <SortHeader className="w-48" label="Color" href={hrefWith(params, { sort: "color" })} active={sort === "color"} />
-            <TH>Product</TH>
-            <SortHeader className="w-20" label="Spool" href={hrefWith(params, { sort: "code" })} active={sort === "code"} />
-            <TH className="w-[6.5rem]">Status</TH>
-            <SortHeader
-              className="w-40"
-              label="Remaining"
-              href={hrefWith(params, { sort: remainingSortParam(sort) })}
-              active={remainingActive}
-              direction={sort === "remaining_desc" ? "desc" : "asc"}
-            />
-            <TH className="w-32 max-xl:hidden">Location</TH>
-            <SortHeader
-              className="w-[6.5rem] max-xl:hidden"
-              label="Added"
-              href={hrefWith(params, { sort: null })}
-              active={sort === "recent"}
-              direction="desc"
-              numeric
-            />
-          </TRow>
-        </THead>
-        <TBody>
-          {spools.map((s) => (
-            <TRow key={s.id} interactive>
-              <TCell className="!pr-0">
-                <RowCheckbox id={s.id} label={selectLabel(s)} />
-              </TCell>
-              <TCell>
-                <span className="flex min-w-0 items-center gap-2">
-                  <SpoolPicture spool={s} pictures={pictures} size="xs" />
-                  <Swatch name={s.colorName} hex={swatchHex(s)} size="sm" />
+    <div className="flex flex-col gap-9">
+      {groupByProduct(spools).map((g) => {
+        const p = g.sample;
+        const suffix = materialSuffix(p);
+        const name = `${productTitle(p)} ${p.colorName}`;
+        const statuses = SPOOL_STATUSES.filter((st) => g.statusCounts[st])
+          .map((st) => `${g.statusCounts[st]} ${STATUS_LABEL[st].toLowerCase()}`)
+          .join(", ");
+        return (
+          <Section
+            key={g.productId}
+            title={
+              <>
+                <span className="block">{p.colorName}</span>
+                <span className="caption block font-normal">
+                  {productTitle(p)}
+                  {suffix ? `, ${suffix}` : null}
                 </span>
-              </TCell>
-              <TCell>
-                <ProductLine spool={s} className="block text-fg-2" title />
-              </TCell>
-              <TCell>
-                <RowLink href={spoolHref(s.code)} className="mono text-fg">
-                  {s.code}
-                </RowLink>
-              </TCell>
-              <TCell>
-                <span className="flex flex-col items-start gap-1">
-                  <StatusPill status={s.status} />
-                  <DryingFlag spool={s} ctx={drying} />
-                </span>
-              </TCell>
-              <TCell className="whitespace-nowrap">
-                <RemainingGauge remainingG={s.remainingG} initialNetG={s.initialNetG} size="sm" />
-              </TCell>
-              <TCell className="max-xl:hidden">
-                <span className="block truncate text-fg-2" title={s.locationLabel ?? undefined}>{s.locationLabel ?? <span className="text-fg-muted">—</span>}</span>
-              </TCell>
-              <TCell numeric className="whitespace-nowrap text-fg-muted max-xl:hidden">
-                {formatDate(s.createdAt)}
-              </TCell>
-            </TRow>
-          ))}
-        </TBody>
-      </Table>
+              </>
+            }
+            action={
+              <div className="flex shrink-0 items-center gap-1">
+                <p className="caption text-right">
+                  <span className="block font-semibold text-fg">{formatGrams(g.remainingG)}</span>
+                  {statuses}
+                </p>
+                <GroupCheckbox ids={g.spools.map((s) => s.id)} label={`Select all ${g.spools.length} ${name}`} />
+              </div>
+            }
+          >
+            <SpoolRack spools={g.spools} pictures={pictures} drying={drying} label={name} />
+          </Section>
+        );
+      })}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Grouped by product
+// In a table: any window that isn't a phone. Columns that don't fit go (inventory.css).
 // ---------------------------------------------------------------------------
 
-export function GroupedSpoolList({ spools, pictures }: { spools: readonly SpoolListItem[]; pictures?: ProductPictureMap }) {
-  const groups = groupByProduct(spools);
+export function SpoolTable({ spools, params, sort, pictures, drying }: ViewProps & { params: SearchParamsRecord; sort: SpoolSort }) {
+  const byRemaining = sort === "remaining_asc" || sort === "remaining_desc";
   return (
-    <ul className="flex flex-col gap-2" aria-label="Spools grouped by product">
-      {groups.map((g) => {
-        const p = g.sample;
-        const suffix = materialSuffix(p);
-        return (
-          <li key={g.productId} className="surface relative">
-            <GroupCheckbox
-              ids={g.spools.map((s) => s.id)}
-              label={`Select all ${g.spools.length} ${productTitle(p)} ${p.colorName}`}
-            />
-            <details className="group">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-[inherit] p-3 [&::-webkit-details-marker]:hidden">
-                <GroupCheckboxSpace className="flex min-w-0 flex-1 flex-col gap-1.5 md:flex-row md:items-center md:gap-4">
-                  <span className="flex min-w-0 items-center gap-2.5 md:w-64 md:shrink-0">
-                    <SpoolPicture spool={p} pictures={pictures} size="sm" />
-                    <Swatch name={p.colorName} hex={swatchHex(p)} size="md" />
-                  </span>
-                  <span className="min-w-0 text-sm text-fg-2">
-                    <span className="truncate">{productTitle(p)}</span>
-                    {suffix ? <span className="text-fg-muted"> · {suffix}</span> : null}
-                    <span className="ml-1.5 font-semibold text-fg tabular">× {g.spools.length}</span>
-                  </span>
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted md:ml-auto">
-                    <span className="tabular">{formatGrams(g.remainingG)} left</span>
-                    <span>
-                      {SPOOL_STATUSES.filter((st) => g.statusCounts[st])
-                        .map((st) => `${g.statusCounts[st]} ${STATUS_LABEL[st].toLowerCase()}`)
-                        .join(" · ")}
-                    </span>
-                  </span>
-                </GroupCheckboxSpace>
-                <ChevronDown
-                  className="size-5 shrink-0 text-fg-muted transition-transform group-open:rotate-180"
-                  aria-hidden="true"
-                />
-              </summary>
-              <ul className="border-t border-line">
-                {g.spools.map((s) => (
-                  <li key={s.id} className="border-b border-line last:border-b-0">
-                    <SelectableItem
-                      id={s.id}
-                      href={spoolHref(s.code)}
-                      label={selectLabel(s)}
-                      alwaysOnDesktop
-                      className="data-[selected=true]:bg-hotend-soft"
-                      linkClassName="grid min-h-11 grid-cols-[auto_auto_1fr] items-center gap-x-3 gap-y-1.5 px-3 py-2.5 hover:bg-hover active:bg-press md:grid-cols-[5rem_6.5rem_minmax(0,16rem)_1fr]"
-                    >
-                      <span className="mono text-sm text-fg">{s.code}</span>
-                      <StatusPill status={s.status} className="justify-self-start" />
-                      <RemainingGauge
-                        remainingG={s.remainingG}
-                        initialNetG={s.initialNetG}
-                        size="sm"
-                        className="col-span-3 md:col-span-1"
-                      />
-                      <span className="col-span-3 truncate text-xs text-fg-muted md:col-span-1">
-                        {s.locationLabel ?? "No location"}
-                      </span>
-                    </SelectableItem>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          </li>
-        );
-      })}
-    </ul>
+    <Table aria-label="Spools" className="inventory-table">
+      <THead>
+        <TRow>
+          <TH data-col="pick">
+            <HeaderCheckbox />
+          </TH>
+          <SortHeader label="Color" href={hrefWith(params, { sort: "color" })} active={sort === "color"} />
+          <TH data-col="material">Material</TH>
+          <TH data-col="status">Status</TH>
+          <TH data-col="place">Place</TH>
+          <SortHeader className="inventory-col-left" label="Left" href={hrefWith(params, { sort: remainingSortParam(sort) })} active={byRemaining} direction={sort === "remaining_desc" ? "desc" : "asc"} />
+          <SortHeader className="inventory-col-code" label="Code" href={hrefWith(params, { sort: "code" })} active={sort === "code"} />
+          <SortHeader className="inventory-col-added" label="Added" href={hrefWith(params, { sort: null })} active={sort === "recent"} direction="desc" />
+        </TRow>
+      </THead>
+      <GlideList as="tbody">
+        {spools.map((s) => (
+          <SpoolRow key={s.id} id={s.id}>
+            <TCell>
+              <RowCheckbox id={s.id} label={selectLabel(s)} />
+            </TCell>
+            <TCell>
+              <span className="inventory-color">
+                <ItemPicture picture={pictures?.get(s.productId)} drawing={filamentDrawing(s)} alt="" size="sm" decorative />
+                <span className="min-w-0">
+                  <RowLink href={spoolHref(s.code)} className="inventory-name">
+                    {s.colorName}
+                  </RowLink>
+                  <SwatchHex name={s.colorName} hex={swatchHex(s)} />
+                </span>
+              </span>
+            </TCell>
+            <TCell data-col="material">
+              <Two sub={s.brandName}>{materialText(s)}</Two>
+            </TCell>
+            <TCell data-col="status">
+              {STATUS_LABEL[s.status]}
+              <SpoolNote spool={s} ctx={drying} underStatus />
+            </TCell>
+            <TCell data-col="place">
+              <span title={s.locationLabel ?? undefined}>{s.placeLabel ? placeText(s.placeLabel) : "—"}</span>
+            </TCell>
+            <TCell className="inventory-col-left">
+              <span className="inventory-grams font-semibold" data-hot={isLowSpool(s) || undefined}>
+                {formatGrams(s.remainingG)}
+              </span>
+              <RemainingGauge remainingG={s.remainingG} initialNetG={s.initialNetG} tint={cleanHexes(swatchHex(s))} hideLabel className="mt-1.5" />
+            </TCell>
+            <TCell className="inventory-col-code">{s.code}</TCell>
+            <TCell className="inventory-col-added">{formatDate(s.createdAt)}</TCell>
+          </SpoolRow>
+        ))}
+      </GlideList>
+    </Table>
+  );
+}
+
+/** "PLA Matte", or "Silk, PLA" when the line doesn't say the material. */
+export function materialText(p: { line: string | null; material: string }): string {
+  const suffix = materialSuffix(p);
+  const line = p.line?.trim() || p.material;
+  return suffix ? `${line}, ${suffix}` : line;
+}
+
+function Two({ children, sub }: { children: ReactNode; sub: ReactNode }) {
+  return (
+    <>
+      <span className="block">{children}</span>
+      <span className="inventory-sub">{sub}</span>
+    </>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Color family chip dot
+// The way between the two, and the dot of a color family
 // ---------------------------------------------------------------------------
 
+/** Links in a segmented control: the thumb is where the current one is. */
+export function SegmentLinks({ label, options, className }: { label: string; className?: string; options: readonly { key: string; label: ReactNode; href: string; current: boolean }[] }) {
+  return (
+    <div role="group" aria-label={label} className={`inventory-segments ${className ?? ""}`}>
+      {options.map((o) => (
+        <Link key={o.key} href={o.href} scroll={false} aria-current={o.current ? "true" : undefined} className="inventory-segment">
+          {o.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
 /**
- * Tiny disc for a color-family filter chip, painted with the hex of a real spool in that family
- * (never an invented color). Decorative: the chip's text names the family.
+ * The dot of a color family, in the hex of a real spool of that family (never an invented color).
+ * Decorative: the text next to it names the family.
  */
 export function FamilyDot({ hex }: { hex: string | readonly string[] | null }) {
-  const raw = hex == null ? [] : typeof hex === "string" ? [hex] : hex;
-  const hexes = raw.map(normalizeHex).filter((h): h is string => h !== null);
+  const hexes = cleanHexes(hex);
   const style: CSSProperties = hexes.length
     ? { background: swatchBackground(hexes) }
     : { background: "repeating-linear-gradient(45deg, var(--swatch-unknown-a) 0 3px, var(--swatch-unknown-b) 3px 6px)" };
-  return <span aria-hidden="true" className="swatch size-3.5 shrink-0" style={style} />;
+  return <span aria-hidden="true" className="swatch swatch-dot shrink-0" style={style} />;
 }

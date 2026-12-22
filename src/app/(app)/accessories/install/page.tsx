@@ -7,9 +7,9 @@ import { Suspense } from "react";
 import { ActionForm } from "../../locations/_components/action-form";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
+import { Section } from "@/components/ui/section";
 import { getDb } from "@/db/client";
 import { printers } from "@/db/schema/inventory";
 import { requireSession } from "@/lib/auth/session";
@@ -51,8 +51,8 @@ async function Install({ searchParams }: { searchParams: PageProps<"/accessories
   return (
     <>
       <PageHeader title={`${kind === "hotend" ? "Hotend" : "Build plate"} on ${printer.name}`} description={current ? `Now: ${current.title}${current.label ? ` (${current.label})` : ""}, ${formatHours(current.hours)} of printing.` : "Nothing set yet."} />
-      <div className="flex flex-col gap-4">
-        <Card>
+      <div className="flex flex-col gap-9">
+        <div>
           {candidates.length === 0 ? (
             <div className="flex flex-col gap-3">
               <p className="text-sm text-fg-2">
@@ -88,17 +88,15 @@ async function Install({ searchParams }: { searchParams: PageProps<"/accessories
               </p>
             </>
           )}
-        </Card>
+        </div>
         {current ? (
-          <Card>
-            <CardTitle>Take it off</CardTitle>
-            <p className="muted mt-1 mb-3 text-sm">Nothing on the printer for now; the {current.title} goes back to stock with its hours.</p>
+          <Section title="Take it off" description={`Nothing on the printer for now; the ${current.title} goes back to stock with its hours.`}>
             <ActionForm action={removeAccessoryAction} hidden={{ accessoryId: current.id }}>
-              <ConfirmButton submit variant="secondary" confirmLabel="Tap again to take it off">
+              <ConfirmButton submit variant="secondary" confirmLabel="Tap again to take it off" className="self-start">
                 Take it off {printer.name}
               </ConfirmButton>
             </ActionForm>
-          </Card>
+          </Section>
         ) : null}
       </div>
     </>

@@ -1,13 +1,13 @@
 "use client";
 
-import { Check, Copy, KeyRound, Pencil, Plus } from "lucide-react";
+import { Check, Copy, Pencil, Plus } from "lucide-react";
 import { useActionState, useState, useSyncExternalStore } from "react";
 import { INITIAL_ACTION_STATE, fieldError, fieldValue, type ActionState } from "@/components/forms/action-state";
 import { Field, Input } from "@/components/forms/field";
 import { FormMessage } from "@/components/forms/form-message";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Section } from "@/components/ui/section";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/format";
@@ -33,10 +33,9 @@ export function HaSettings({ tokens, stateUrl, max }: { tokens: HaTokenSummary[]
   const [round, setRound] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   return (
-    <div className="flex max-w-3xl flex-col gap-4 lg:gap-5" data-testid="ha-settings">
-      <Card aria-labelledby="ha-tokens">
-        <CardTitle id="ha-tokens">Tokens</CardTitle>
-        <p className="muted mt-1 text-sm leading-relaxed">
+    <div className="flex max-w-2xl flex-col gap-9" data-testid="ha-settings">
+      <Section title="Tokens">
+        <p className="settings-note">
           Home Assistant reads SPOOLROOM with a token: it can see your spools, printers and maintenance, and change nothing. Make
           one per Home Assistant, and revoke it here when you stop using it.
         </p>
@@ -58,7 +57,7 @@ export function HaSettings({ tokens, stateUrl, max }: { tokens: HaTokenSummary[]
             </p>
           )}
           {tokens.length > 0 ? (
-            <ul className="surface-raised divide-y divide-line" aria-label="Home Assistant tokens">
+            <ul className="rows rows-closed" aria-label="Home Assistant tokens">
               {tokens.map((t) => (
                 <TokenRow
                   key={t.id}
@@ -75,20 +74,20 @@ export function HaSettings({ tokens, stateUrl, max }: { tokens: HaTokenSummary[]
               No tokens yet.
             </p>
           )}
+          {tokens.length > 0 ? <p className="muted -mt-2 text-xs">Revoking a token stops what uses it at once.</p> : null}
         </div>
-      </Card>
+      </Section>
 
-      <Card aria-labelledby="ha-setup">
-        <CardTitle id="ha-setup">Set up Home Assistant</CardTitle>
-        <p className="muted mt-1 text-sm leading-relaxed">
-          Add a RESTful sensor to <span className="mono">configuration.yaml</span> and put the token in{" "}
-          <span className="mono">secrets.yaml</span> as <span className="mono">spoolroom_auth: &quot;Bearer spha_…&quot;</span>. The
-          SPOOLROOM guide <span className="mono">docs/home-assistant.md</span> has more sensors and every field.
+      <Section title="Set up Home Assistant">
+        <p className="settings-note">
+          Add a RESTful sensor to <span className="code">configuration.yaml</span> and put the token in{" "}
+          <span className="code">secrets.yaml</span> as <span className="code">spoolroom_auth: &quot;Bearer spha_…&quot;</span>. The
+          SPOOLROOM guide <span className="code">docs/home-assistant.md</span> has more sensors and every field.
         </p>
-        <pre className="surface-raised mono mt-3 overflow-x-auto p-3 text-xs leading-relaxed" data-testid="ha-example" tabIndex={0} aria-label="Home Assistant example">
+        <pre className="settings-example code mt-3" data-testid="ha-example" tabIndex={0} aria-label="Home Assistant example">
           {exampleYaml(stateUrl)}
         </pre>
-      </Card>
+      </Section>
     </div>
   );
 }
@@ -121,12 +120,12 @@ function MakeToken({ onMade }: { onMade: (made: FreshToken) => void }) {
     return result;
   }, INITIAL_TOKEN);
   return (
-    <form action={action} className="flex flex-col gap-3 sm:flex-row sm:items-end" data-testid="ha-make-form">
-      <Field label="Token name" hint="What uses it, like Home Assistant." error={fieldError(state, "name")} className="flex-1 sm:max-w-xs">
+    <form action={action} className="flex flex-col items-start gap-3" data-testid="ha-make-form">
+      <Field label="Token name" hint="What uses it, like Home Assistant." error={fieldError(state, "name")} className="w-full sm:max-w-xs">
         <Input name="name" defaultValue={fieldValue(state, "name") ?? "Home Assistant"} maxLength={60} autoComplete="off" required />
       </Field>
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pendingLabel="Making…">
+        <SubmitButton variant="secondary" pendingLabel="Making…">
           <Plus className="size-4" aria-hidden="true" />
           Make token
         </SubmitButton>
@@ -152,28 +151,26 @@ function FreshTokenPanel({ fresh, stateUrl }: { fresh: FreshToken; stateUrl: str
   }
 
   return (
-    <div className="surface-raised flex flex-col gap-3 p-3" role="status" data-testid="ha-fresh-token">
-      <p className="flex gap-2 text-sm text-fg">
-        <KeyRound className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span>
-          <span className="font-medium">{fresh.name}</span> is ready. Copy the token now: SPOOLROOM shows it only once. Anyone
-          with it can read your inventory, so keep it in Home Assistant&apos;s <span className="mono">secrets.yaml</span>.
-        </span>
+    <div className="flex flex-col gap-3" role="status" data-testid="ha-fresh-token">
+      <p className="settings-note">
+        <span className="font-semibold text-fg">{fresh.name}</span> is ready. Copy the token now: SPOOLROOM shows it only once. Anyone
+        with it can read your inventory, so keep it in Home Assistant&apos;s <span className="code">secrets.yaml</span>.
       </p>
-      <input
+      <textarea
         readOnly
+        rows={1}
         value={fresh.token}
         aria-label={`Token for ${fresh.name}`}
-        className="input mono w-full text-[1rem] lg:text-sm"
+        className="input textarea code settings-copy"
         onFocus={(e) => e.currentTarget.select()}
         data-testid="ha-token-value"
       />
       <p className="muted text-xs leading-relaxed">
-        Address: <span className="mono break-all" data-testid="ha-state-url">{stateUrl}</span>, with the header{" "}
-        <span className="mono">Authorization: Bearer</span> and the token.
+        Address: <span className="code break-all" data-testid="ha-state-url">{stateUrl}</span>, with the header{" "}
+        <span className="code">Authorization: Bearer</span> and the token.
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" onClick={() => void copy()}>
+        <Button onClick={() => void copy()}>
           {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
           {copied ? "Copied" : "Copy token"}
         </Button>
@@ -200,15 +197,15 @@ function TokenRow({ token, onRevoked }: { token: HaTokenSummary; onRevoked: (mes
   const error = (!renamed.ok && renamed.message && !renamed.fieldErrors ? renamed : null) ?? (!revoked.ok && revoked.message ? revoked : null);
 
   return (
-    <li className="flex flex-col gap-2 px-3 py-3" data-testid="ha-token-row">
+    <li className="flex flex-col gap-2" data-testid="ha-token-row">
       {editing ? (
-        <form action={renameAction} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <form action={renameAction} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-end">
           <input type="hidden" name="tokenId" value={token.id} />
           <Field label="Token name" error={fieldError(renamed, "name")} className="flex-1 sm:max-w-xs">
             <Input name="name" defaultValue={fieldValue(renamed, "name") ?? token.name} maxLength={60} autoComplete="off" required autoFocus />
           </Field>
           <div className="flex flex-wrap items-center gap-2">
-            <SubmitButton size="sm" pendingLabel="Saving…">
+            <SubmitButton variant="secondary" size="sm" pendingLabel="Saving…">
               Save
             </SubmitButton>
             <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
@@ -217,17 +214,17 @@ function TokenRow({ token, onRevoked }: { token: HaTokenSummary; onRevoked: (mes
           </div>
         </form>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-fg" data-testid="ha-token-name">
+        <div className="settings-item">
+          <div className="settings-item-text">
+            <p className="row-title" data-testid="ha-token-name">
               {token.name}
             </p>
-            <p className="muted flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <p className="row-sub settings-meta">
               <span>Made {formatDate(new Date(token.createdAt))}</span>
               <span data-testid="ha-token-last-used">{token.lastUsedAt ? `Last used ${when(token.lastUsedAt)}` : "Not used yet"}</span>
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="settings-item-actions">
             <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
               <Pencil className="size-4" aria-hidden="true" />
               Rename

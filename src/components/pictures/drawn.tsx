@@ -2,24 +2,37 @@
  * Drawn fallback pictures, generated in code (no image files): shown when an item has neither
  * The owner's own photo nor an official one (the owner, 2026-12-12).
  *
- * - Filament: a spool seen from the front-left, the filament in the product's real hex with soft
- *   light and shadow (several hexes: equal bands; no hex: neutral with a "?"). A refill has no
- *   flanges and shows its coil face.
+ * - Filament: the studio's spool (components/studio/sketch.tsx), in the product's colors (several
+ *   hexes: equal bands; no hex: a neutral hatch, as on the swatch) and as full as it is. A refill
+ *   that isn't in use has no flanges.
  * - Build plate: the plate with its surface (textured: dots, smooth: a plain sheen, SuperTack /
  *   cool: pale, CryoGrip: blue, engineering: dark matte, PEX, carbon fiber weave; other: "?").
  * - Hotend: heat sink, heater block and nozzle; hardened steel is drawn darker than stainless; the
  *   diameter is printed under it; high flow gets a longer nozzle and "HF".
  *
  * Neutral parts use the theme's CSS variables, so drawings work in light and dark mode. Plain
- * server-safe components (no hooks, no ids), so a list of 500 rows can render them cheaply.
+ * server-safe components (no hooks), so a list of 500 rows can render them cheaply.
  * Decorative by default: the caller passes a label (role="img") where the picture stands alone.
  */
 import type { NozzleMaterial } from "@/db/schema/accessories";
 import type { PlateSurface } from "@/db/schema/pictures";
-import { normalizeHex } from "@/components/swatch";
+import type { Finish } from "@/components/studio/scene";
+import { Sketch } from "@/components/studio/sketch";
+import { filamentScene } from "./specs";
+
+export type FilamentSpec = {
+  kind: "filament";
+  hexes: readonly string[];
+  format: "spool" | "refill" | "bulk";
+  /** How much is on it, 0 to 1; a full one without it. */
+  fill?: number;
+  finish?: Finish;
+  /** A refill in use: it sits on a spool. */
+  onSpool?: boolean;
+};
 
 export type DrawingSpec =
-  | { kind: "filament"; hexes: readonly string[]; format: "spool" | "refill" | "bulk" }
+  | FilamentSpec
   | { kind: "plate"; surface: PlateSurface }
   | { kind: "hotend"; diameterMm: number | null; material: NozzleMaterial | null; highFlow?: boolean };
 
@@ -28,74 +41,6 @@ const RAISED = "var(--raised)";
 const SUNKEN = "var(--sunken)";
 const FG = "var(--fg)";
 const MUTED = "var(--fg-muted)";
-
-const r1 = (n: number) => Math.round(n * 100) / 100;
-
-/**
- * The filament: a spool seen from the front-left, its flanges as upright ellipses and the wound
- * filament as a cylinder between them, in the product's real hex. Light from above: a soft
- * highlight band on top and a shadow band underneath (white / black at low opacity over the real
- * color, so the hex itself stays visible in the middle). Several hexes: equal bands along the
- * spool. A refill (no flanges) shows its coil face with the core hole instead.
- */
-function FilamentDrawing({ hexes, format, compact }: { hexes: readonly string[]; format: "spool" | "refill" | "bulk"; compact?: boolean }) {
-  const colors = hexes.map(normalizeHex).filter((h): h is string => h !== null);
-  const refill = format === "refill";
-  const known = colors.length > 0;
-  const paint = known ? colors : ["var(--swatch-unknown-b)"];
-  // Cylinder between x0 (front) and x1 (back), radius 19 around y 32; its back end is an
-  // elliptical arc (the end facing away), the front end sits behind the front flange / coil face.
-  const x0 = refill ? 17 : 18;
-  const x1 = refill ? 45 : 46;
-  const top = 13;
-  const bottom = 51;
-  const capRx = refill ? 7 : 6.5;
-  const bodyPath = `M${x0} ${top}H${x1}A${capRx} ${(bottom - top) / 2} 0 0 1 ${x1} ${bottom}H${x0}Z`;
-  const step = (x1 - x0) / paint.length;
-  return (
-    <>
-      {refill ? null : (
-        // Back flange: behind the filament, only its rim shows.
-        <ellipse cx={x1} cy={32} rx={8} ry={27} fill={SUNKEN} stroke={LINE} strokeWidth={1} data-part="flange-back" />
-      )}
-      {paint.map((c, i) => {
-        const a = r1(x0 + i * step);
-        const last = i === paint.length - 1;
-        const d = last ? `M${a} ${top}H${x1}A${capRx} ${(bottom - top) / 2} 0 0 1 ${x1} ${bottom}H${a}Z` : `M${a} ${top}H${r1(a + step)}V${bottom}H${a}Z`;
-        return <path key={i} d={d} fill={c} data-part="filament" data-hex={known ? c : "unknown"} />;
-      })}
-      {/* Light from above: highlight band, shadow band (neutral over the real color). */}
-      <rect x={x0} y={top + 2.5} width={x1 - x0} height={5} fill="rgba(255,255,255,0.3)" />
-      <rect x={x0} y={bottom - 8} width={x1 - x0} height={8} fill="rgba(0,0,0,0.2)" />
-      {compact
-        ? null
-        : [20.5, 26, 31.5, 37, 42.5].map((y) => <line key={y} x1={x0} y1={y} x2={x1 + 4} y2={y} stroke="rgba(0,0,0,0.12)" strokeWidth={0.6} />)}
-      <path d={bodyPath} fill="none" stroke={LINE} strokeWidth={0.8} />
-      {refill ? (
-        <>
-          {/* The coil's front face: filament rings around the empty core. */}
-          <ellipse cx={x0} cy={32} rx={capRx} ry={19} fill={paint[0]} stroke={LINE} strokeWidth={0.8} data-part="face" />
-          <ellipse cx={x0} cy={32} rx={capRx} ry={19} fill="rgba(255,255,255,0.14)" />
-          {compact ? null : <ellipse cx={x0} cy={32} rx={capRx * 0.72} ry={13.7} fill="none" stroke="rgba(0,0,0,0.16)" strokeWidth={0.6} />}
-          <ellipse cx={x0} cy={32} rx={capRx * 0.45} ry={8.5} fill={SUNKEN} stroke={LINE} strokeWidth={0.8} strokeDasharray="2 1.4" />
-        </>
-      ) : (
-        <>
-          {/* Front flange with its rim and hub. */}
-          <ellipse cx={x0} cy={32} rx={8} ry={27} fill={RAISED} stroke={LINE} strokeWidth={1.2} data-part="flange" />
-          {compact ? null : <ellipse cx={x0} cy={32} rx={6.4} ry={22.5} fill="none" stroke={LINE} strokeWidth={0.5} opacity={0.6} />}
-          <ellipse cx={x0} cy={32} rx={3.2} ry={9} fill={SUNKEN} stroke={LINE} strokeWidth={0.8} />
-          <ellipse cx={x0 - 0.4} cy={32} rx={1.2} ry={3.6} fill={LINE} />
-        </>
-      )}
-      {known ? null : (
-        <text x={r1((x0 + x1) / 2 + 3)} y={36.5} textAnchor="middle" fontSize={12} fontWeight={700} fill={FG} fontFamily="system-ui, sans-serif">
-          ?
-        </text>
-      )}
-    </>
-  );
-}
 
 const SURFACE_FILL: Record<PlateSurface, string> = {
   textured_pei: "#B8893F",
@@ -213,19 +158,12 @@ function HotendDrawing({ diameterMm, material, highFlow }: { diameterMm: number 
   );
 }
 
-/** The drawing as an inline SVG (64 x 64 view box, scaled to its box). */
-export function Drawing({
-  spec,
-  label,
-  className,
-  compact,
-}: {
-  spec: DrawingSpec;
-  label?: string;
-  className?: string;
-  /** Thumbnail sizes: drop hairline detail that can't be seen (lighter markup in long lists). */
-  compact?: boolean;
-}) {
+/** How large a spool stands in a picture box: nearly as high as the box. */
+export const PICTURE_ZOOM = 3.95;
+
+/** The drawing as an inline SVG, scaled to its box. */
+export function Drawing({ spec, label, className }: { spec: DrawingSpec; label?: string; className?: string }) {
+  if (spec.kind === "filament") return <Sketch scene={filamentScene(spec, { zoom: PICTURE_ZOOM })} label={label} className={className} />;
   return (
     <svg
       viewBox="0 0 64 64"
@@ -236,9 +174,7 @@ export function Drawing({
       data-drawing={spec.kind}
       xmlns="http://www.w3.org/2000/svg"
     >
-      {spec.kind === "filament" ? (
-        <FilamentDrawing hexes={spec.hexes} format={spec.format} compact={compact} />
-      ) : spec.kind === "plate" ? (
+      {spec.kind === "plate" ? (
         <PlateDrawing surface={spec.surface} />
       ) : (
         <HotendDrawing diameterMm={spec.diameterMm} material={spec.material} highFlow={spec.highFlow} />

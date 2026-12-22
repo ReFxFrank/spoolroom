@@ -17,6 +17,7 @@ import { MAX_RANGE_MONTHS, monthKey, monthLabel, parseStatsRange, resolveStatsRa
 import {
   buildStats,
   costPerKgByBrand,
+  gramsByColorMonth,
   gramsByMaterialMonth,
   MAX_MATERIALS,
   mostUsedColors,
@@ -349,5 +350,43 @@ describe("summary and buildStats", () => {
     expect(all.materials.totalG).toBe(100);
     expect(all.spend[0].totalCents).toBe(2000);
     expect(buildStats(t.db, "6m", NOW).materials.totalG).toBe(0);
+  });
+});
+
+describe("grams by color and month", () => {
+  it("keeps a product's months apart, adds up to the materials' total and folds the rest into Other", () => {
+    const range = resolveStatsRange("6m", NOW);
+    const white = bambuJadeWhite(t.db);
+    const { product: teal } = polymakerTeal(t.db);
+    const a = spool(white.id);
+    const b = spool(teal.id);
+    print(a.id, 300, at(2026, 4, 2));
+    print(a.id, 100, at(2026, 6, 2));
+    print(b.id, 50.5, at(2026, 6, 3));
+    print(b.id, 70, at(2025, 6, 3)); // before the range
+    const by = gramsByColorMonth(t.db, range);
+    expect(by.colors.map((c) => [c.productId, c.totalG])).toEqual([[white.id, 400], [teal.id, 50.5]]);
+    expect(by.colors[0].months.map((m) => m.grams)).toEqual([0, 0, 0, 300, 0, 100]);
+    expect(by.other).toBeNull();
+    expect(by.totals.at(-1)).toEqual({ month: "2026-06", grams: 150.5 });
+    expect(by.totalG).toBe(gramsByMaterialMonth(t.db, range).totalG);
+  });
+
+  it("never merges two products of one name and hex, and keeps at most TOP_COLORS", () => {
+    const range = resolveStatsRange("6m", NOW);
+    for (let i = 0; i < TOP_COLORS + 2; i++) {
+      const brand = createBrand(t.db, { name: `Brand ${i}` });
+      const p = createProduct(t.db, { brandId: brand.id, material: "PLA", colorName: "Black", storeHex: "#000000", netWeightG: 1000 });
+      print(spool(p.id).id, 100 - i, at(2026, 5, 1 + i));
+    }
+    const by = gramsByColorMonth(t.db, range);
+    expect(by.colors).toHaveLength(TOP_COLORS);
+    expect(new Set(by.colors.map((c) => c.brandName)).size).toBe(TOP_COLORS);
+    expect(by.other?.totalG).toBe(100 - TOP_COLORS + (100 - TOP_COLORS - 1));
+    expect(by.totalG).toBe(sum([...by.colors.map((c) => ({ grams: c.totalG })), { grams: by.other!.totalG }]));
+  });
+
+  it("is empty without use", () => {
+    expect(gramsByColorMonth(t.db, resolveStatsRange("6m", NOW))).toMatchObject({ colors: [], other: null, totalG: 0 });
   });
 });

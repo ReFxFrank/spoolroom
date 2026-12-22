@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "New brand" };
 export default function NewBrandPage() {
   return (
     <>
-      <PageHeader title="New brand" description="Only the name is required." />
+      <PageHeader title="New brand" />
       <Suspense fallback={<PageSkeleton />}>
         <NewBrand />
       </Suspense>

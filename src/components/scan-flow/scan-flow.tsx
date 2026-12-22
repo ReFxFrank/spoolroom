@@ -6,10 +6,10 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { confirmMappingAction, resolveScanAction } from "@/app/(app)/scan/actions";
 import { INITIAL_ACTION_STATE } from "@/components/forms/action-state";
 import { useRegisterScanResultHandler, useScan, type ScanControls, type ScanHit, type ScanSource } from "@/components/scanner/scan-provider";
-import { Swatch } from "@/components/swatch";
+import { codeGroups } from "@/components/scanner/lock";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
-import { pickerSwatchHex } from "@/lib/inventory/product-search";
+import { formatGrams } from "@/lib/format";
 import { classifyScan, type ScanClassification } from "@/lib/scan/payload";
 import { OfflineSpoolSheet } from "@/components/offline/offline-spool-sheet";
 import { findSnapshotSpool, getState as getOfflineState } from "@/lib/offline/engine";
@@ -31,6 +31,7 @@ import {
 } from "./flow-logic";
 import type { CatalogScanView, KnownScanView, ScanResolveState, ScanView } from "./flow-types";
 import type { LearnTarget } from "./learn-sheet";
+import { OpenedBox } from "./opened-box";
 import { SavedNotice, type SavedNoticeData } from "./saved-notice";
 
 // The learn sheet brings the catalog picker and label photos: loaded on first use instead of with
@@ -60,6 +61,9 @@ const NO_OVERLAY: ScanControls = {
   },
 };
 
+/** How long a closed sheet stays mounted: a little longer than its way out (see Sheet). */
+const LEAVE_MS = 360;
+
 const OFFLINE_MESSAGE = "Couldn't reach Spoolroom. Check the connection and try again.";
 
 /**
@@ -83,6 +87,8 @@ export function ScanFlow({ appOrigin }: { appOrigin: string }) {
   const router = useRouter();
   const { setCaption } = useScan();
   const [state, setState] = useState<FlowState>({ step: "idle" });
+  /** The sheet that just closed: unmounted at once it couldn't slide away or give the focus back. */
+  const [leaving, setLeaving] = useState<FlowState>({ step: "idle" });
   const [notice, setNotice] = useState<SavedNoticeData | null>(null);
   /** "Looking up …" for a typed or wedge code while no camera overlay shows the caption. */
   const [pending, setPending] = useState<string | null>(null);
@@ -90,6 +96,8 @@ export function ScanFlow({ appOrigin }: { appOrigin: string }) {
   const pathRef = useRef(pathname);
   const stateRef = useRef<FlowState>(state);
   const controlsRef = useRef<ScanControls>(NO_OVERLAY);
+  /** What had the focus before the first sheet: a sheet that followed another can't give it back. */
+  const openerRef = useRef<Element | null>(null);
   const requestRef = useRef(0);
   const keyRef = useRef(0);
 
@@ -98,9 +106,21 @@ export function ScanFlow({ appOrigin }: { appOrigin: string }) {
   });
 
   const show = useCallback((next: FlowState) => {
+    if (stateRef.current.step === "idle" && next.step !== "idle") openerRef.current = document.activeElement;
+    setLeaving(next.step === "idle" ? stateRef.current : { step: "idle" });
     stateRef.current = next;
     setState(next);
   }, []);
+
+  useEffect(() => {
+    if (leaving.step === "idle") return;
+    const timer = setTimeout(() => {
+      setLeaving({ step: "idle" });
+      const opener = openerRef.current;
+      if (document.activeElement === document.body && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    }, LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [leaving]);
 
   /**
    * A sheet was dismissed without saving: scan the next thing if the camera is still open. Keyed,
@@ -266,7 +286,8 @@ export function ScanFlow({ appOrigin }: { appOrigin: string }) {
 
       if (controls.isOpen) {
         controls.pause();
-        setCaption(lookingUpCaption(hit.text));
+        // The camera shows the digits themselves, unless they are too many.
+        setCaption(codeGroups(hit) ? "Looking up…" : lookingUpCaption(hit.text));
       } else {
         setPending(lookingUpCaption(hit.text));
       }
@@ -368,23 +389,26 @@ export function ScanFlow({ appOrigin }: { appOrigin: string }) {
     void confirmMappingAction(INITIAL_ACTION_STATE, fd).catch(() => undefined);
   }
 
+  const open = state.step !== "idle";
+  const drawn = open ? state : leaving;
+
   return (
     <>
-      {state.step === "known" ? (
+      {drawn.step === "known" ? (
         <ConfirmSheet
-          key={state.key}
-          open
-          view={state.view}
-          quantity={state.quantity}
+          key={drawn.key}
+          open={open}
+          view={drawn.view}
+          quantity={drawn.quantity}
           onQuantityChange={(quantity) => {
             const cur = stateRef.current;
             if (cur.step === "known") show({ ...cur, quantity });
           }}
-          onDismiss={() => dismiss(state.key)}
+          onDismiss={() => dismiss(drawn.key)}
           onLeave={leave}
-          onSaved={(result) => saved(state.key, result, state.view.product.label)}
+          onSaved={(result) => saved(drawn.key, result, drawn.view.product.label)}
           onSwitchPackaging={
-            state.view.packagingSwitch
+            drawn.view.packagingSwitch
               ? () => {
                   const cur = stateRef.current;
                   if (cur.step !== "known" || !cur.view.packagingSwitch) return;
@@ -395,7 +419,7 @@ export function ScanFlow({ appOrigin }: { appOrigin: string }) {
               : undefined
           }
           onNotThis={() => {
-            const view = state.view;
+            const view = drawn.view;
             // The saved barcode points at the wrong product (say a code learned as a spool turns up
             // on a refill box): pick the right one on the same brand; the learn sheet re-points it.
             show({
@@ -417,22 +441,22 @@ export function ScanFlow({ appOrigin }: { appOrigin: string }) {
         />
       ) : null}
 
-      {state.step === "catalog" ? (
+      {drawn.step === "catalog" ? (
         <CatalogConfirmSheet
-          key={state.key}
-          open
-          view={state.view}
-          quantity={state.quantity}
+          key={drawn.key}
+          open={open}
+          view={drawn.view}
+          quantity={drawn.quantity}
           onQuantityChange={(quantity) => {
             const cur = stateRef.current;
             if (cur.step === "catalog") show({ ...cur, quantity });
           }}
-          onDismiss={() => dismiss(state.key)}
+          onDismiss={() => dismiss(drawn.key)}
           onLeave={leave}
-          onSaved={(result, productLabel) => saved(state.key, result, productLabel)}
-          uncountedRepeats={state.uncountedRepeats ?? 0}
+          onSaved={(result, productLabel) => saved(drawn.key, result, productLabel)}
+          uncountedRepeats={drawn.uncountedRepeats ?? 0}
           onNotThis={() => {
-            const view = state.view;
+            const view = drawn.view;
             // The catalog match is wrong: learn the code by hand. The learned code is the owner's own
             // barcode, which wins over the catalog on every later scan.
             show({
@@ -453,58 +477,59 @@ export function ScanFlow({ appOrigin }: { appOrigin: string }) {
         />
       ) : null}
 
-      {state.step === "learn" ? (
+      {drawn.step === "learn" ? (
         <Suspense fallback={null}>
         <LearnSheet
-          key={state.key}
-          open
-          target={state.target}
-          onDismiss={() => dismiss(state.key)}
+          key={drawn.key}
+          open={open}
+          target={drawn.target}
+          onDismiss={() => dismiss(drawn.key)}
           onLearned={(view) => {
             // Only when this learn sheet is still the one showing (not dismissed mid-save).
             const current = stateRef.current;
-            if (current.step !== "learn" || current.key !== state.key) return;
+            if (current.step !== "learn" || current.key !== drawn.key) return;
             show({ step: "known", key: ++keyRef.current, view, quantity: view.defaults.quantity });
           }}
         />
         </Suspense>
       ) : null}
 
-      {state.step === "confirm_mapping" ? (
+      {drawn.step === "confirm_mapping" ? (
         <Sheet
-          key={state.key}
-          open
+          key={drawn.key}
+          open={open}
           onOpenChange={(o) => {
-            if (!o) dismiss(state.key);
+            if (!o) dismiss(drawn.key);
           }}
           title="Is this the right product?"
           description={
             <>
-              Barcode <span className="mono">{state.view.display}</span> came with the catalog and hasn&apos;t been checked yet.
+              Barcode <span className="mono">{drawn.view.display}</span> came with the catalog and hasn&apos;t been checked yet.
             </>
           }
           footer={
-            <div className="flex w-full gap-3">
-              <Button className="flex-1" onClick={() => confirmMapping(state.view, false)}>
-                No, it&apos;s something else
-              </Button>
-              <Button variant="primary" className="flex-1" onClick={() => confirmMapping(state.view, true)}>
+            <>
+              <Button onClick={() => confirmMapping(drawn.view, false)}>No, it&apos;s something else</Button>
+              <Button variant="primary" onClick={() => confirmMapping(drawn.view, true)}>
                 Yes
               </Button>
-            </div>
+            </>
           }
         >
-          <div className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line p-3">
-            <Swatch name={state.view.product.colorName} hex={pickerSwatchHex(state.view.product)} size="lg" />
-            <p className="ml-auto min-w-0 text-right text-sm font-medium text-fg">{state.view.product.label}</p>
-          </div>
+          <OpenedBox
+            product={drawn.view.product}
+            picture={drawn.view.product.picture}
+            title={[drawn.view.product.brandName, drawn.view.product.line ?? drawn.view.product.material].filter(Boolean).join(" ")}
+            detail={formatGrams(drawn.view.product.netWeightG)}
+            testId="scan-mapping-product"
+          />
         </Sheet>
       ) : null}
 
-      {state.step === "message" ? <MessageSheet key={state.key} state={state} onDismiss={() => dismiss(state.key)} /> : null}
+      {drawn.step === "message" ? <MessageSheet key={drawn.key} open={open} state={drawn} onDismiss={() => dismiss(drawn.key)} /> : null}
 
-      {state.step === "offline_spool" ? (
-        <OfflineSpoolSheet key={state.key} spool={state.spool} snapshotAt={state.snapshotAt} onDismiss={() => dismiss(state.key)} />
+      {drawn.step === "offline_spool" ? (
+        <OfflineSpoolSheet key={drawn.key} open={open} spool={drawn.spool} snapshotAt={drawn.snapshotAt} onDismiss={() => dismiss(drawn.key)} />
       ) : null}
 
       <SavedNotice notice={notice} pending={pending} onDismiss={() => setNotice(null)} />
@@ -513,9 +538,11 @@ export function ScanFlow({ appOrigin }: { appOrigin: string }) {
 }
 
 function MessageSheet({
+  open,
   state,
   onDismiss,
 }: {
+  open: boolean;
   state: Extract<FlowState, { step: "message" }>;
   onDismiss: () => void;
 }) {
@@ -523,17 +550,16 @@ function MessageSheet({
   const copyValue = state.copyValue;
   return (
     <Sheet
-      open
+      open={open}
       onOpenChange={(o) => {
         if (!o) onDismiss();
       }}
       title={state.title}
       description={state.body}
       footer={
-        <div className="flex w-full gap-3">
+        <>
           {copyValue ? (
             <Button
-              className="flex-1"
               onClick={() => {
                 void navigator.clipboard?.writeText(copyValue).then(
                   () => setCopied(true),
@@ -545,14 +571,14 @@ function MessageSheet({
               {copied ? "Copied" : "Copy"}
             </Button>
           ) : null}
-          <Button variant="primary" className="flex-1" onClick={onDismiss}>
+          <Button variant="primary" onClick={onDismiss}>
             OK
           </Button>
-        </div>
+        </>
       }
     >
-      {/* Plain text, never a link: a scanned URL is never opened for the owner. */}
-      {copyValue ? <p className="mono rounded-[var(--radius-control)] bg-sunken p-3 text-sm break-all text-fg">{copyValue}</p> : null}
+      {/* Plain text, never a link: a scanned address is only ever shown. */}
+      {copyValue ? <p className="mono text-lg font-semibold break-all text-fg">{copyValue}</p> : null}
     </Sheet>
   );
 }

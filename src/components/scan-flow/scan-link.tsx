@@ -30,7 +30,7 @@ export function ScanLink({ continuous, onClick, children, ...props }: ScanLinkPr
   );
 }
 
-/** The /scan page's big "Open scanner" button (and anywhere a real button fits better than a link). */
+/** The /scan page's big "Open the camera" button (and anywhere a real button fits better than a link). */
 export function OpenScannerButton({
   className,
   children,
@@ -49,5 +49,18 @@ export function OpenScannerButton({
     >
       {children}
     </button>
+  );
+}
+
+/** The camera's four corners on its closed door (`.scan-door`): what the button opens. */
+export function ScanFrame() {
+  return (
+    <span className="scan-door-frame" aria-hidden="true">
+      {[0, 1, 2, 3].map((i) => (
+        <svg key={i} viewBox="0 0 32 32">
+          <path d="M30 2H12A10 10 0 0 0 2 12v18" />
+        </svg>
+      ))}
+    </span>
   );
 }

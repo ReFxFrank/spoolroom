@@ -222,7 +222,7 @@ export function Combobox<T>({
                   onClick={() => select(item)}
                 >
                   <div className="min-w-0 flex-1">{renderItem ? renderItem(item, { active: isActive, selected }) : getLabel(item)}</div>
-                  {selected ? <Check className="size-4 shrink-0 text-hotend-text" aria-hidden="true" /> : null}
+                  {selected ? <Check className="size-4 shrink-0 text-fg" aria-hidden="true" /> : null}
                 </li>
               );
             })}

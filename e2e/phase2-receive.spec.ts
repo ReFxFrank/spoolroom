@@ -40,7 +40,7 @@ test(
     await scanItems.click();
     const overlay = scannerOverlay(page);
     await expect(overlay).toBeVisible();
-    await expect(overlay).toContainText(/Receiving — 1 item · Added PLA Basic Test White/, { timeout: 10_000 });
+    await expect(overlay).toContainText(/Receiving 1 item · Added PLA Basic Test White/, { timeout: 10_000 });
     // Continuous: the camera stays open after the read.
     await expect(overlay).toBeVisible();
     await overlay.getByRole("button", { name: "Close scanner" }).click();
@@ -57,7 +57,7 @@ test(
 
     // Second scan of the same box: +1 on the same line, no second line.
     await scanItems.click();
-    await expect(overlay).toContainText(/Receiving — 2 items · PLA Basic Test White ×2/, { timeout: 10_000 });
+    await expect(overlay).toContainText(/Receiving 2 items · PLA Basic Test White ×2/, { timeout: 10_000 });
     await overlay.getByRole("button", { name: "Close scanner" }).click();
     await expect(overlay).toBeHidden();
     await expect(lineList(page)).toHaveCount(1);
@@ -158,7 +158,7 @@ test(
     // The sidebar / tab-bar Scan entry, not the screen's own "Scan items".
     await page.getByRole("link", { name: /^Scan( S)?$/ }).filter({ visible: true }).first().click();
     const overlay = scannerOverlay(page);
-    await expect(overlay).toContainText(/Receiving — 1 item · Added PLA Basic Test White/, { timeout: 10_000 });
+    await expect(overlay).toContainText(/Receiving 1 item · Added PLA Basic Test White/, { timeout: 10_000 });
     await expect(page.getByRole("dialog", { name: "Add to inventory" })).toHaveCount(0);
     await overlay.getByRole("button", { name: "Close scanner" }).click();
     await expect(lineList(page)).toHaveCount(1);

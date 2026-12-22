@@ -54,8 +54,11 @@ test("add a hotend, install it, mark a maintenance job done", async ({ page }) =
   const suggest = printerCard.getByRole("button", { name: /Add SPOOLROOM.s suggested jobs/ });
   if (await suggest.isVisible()) {
     await suggest.click();
-    await expect(printerCard.getByText(WIPER)).toBeVisible();
+    await expect(suggest).toHaveCount(0);
   }
+  // Jobs that aren't due yet are folded.
+  await printerCard.getByRole("button", { name: /^All jobs/ }).click();
+  await expect(printerCard.getByText(WIPER)).toBeVisible();
   await expect(printerCard.getByText("SPOOLROOM suggestion, not Bambu Lab's official schedule", { exact: false })).toHaveCount(0);
 
   const job = printerCard.locator("li").filter({ hasText: WIPER });
@@ -157,6 +160,7 @@ test("suggested upkeep for an installed plate: add with other hours, dismiss, ne
   await expect(glue.getByRole("link", { name: /Bambu Lab wiki/ })).toHaveAttribute("href", /^https:\/\/wiki\.bambulab\.com\//);
   await glue.getByRole("spinbutton").or(glue.locator('input[name="intervalHours"]')).first().fill("15");
   await glue.getByRole("button", { name: "Add", exact: true }).click();
+  await group.getByRole("button", { name: /^All jobs/ }).click();
   await expect(group.getByText("Re-apply glue stick")).toBeVisible();
   await expect(group.getByTestId("suggestion-acc:reapply_glue")).toHaveCount(0);
   await expect(group.getByText("SPOOLROOM suggestion", { exact: true })).toHaveCount(0);

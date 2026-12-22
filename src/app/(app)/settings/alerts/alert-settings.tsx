@@ -1,7 +1,7 @@
 "use client";
 
 import { BellOff, BellRing, Send } from "lucide-react";
-import { useActionState, useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { useActionState, useEffect, useId, useState, useSyncExternalStore, useTransition } from "react";
 import { INITIAL_ACTION_STATE, fieldError, type ActionState } from "@/components/forms/action-state";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
@@ -81,7 +81,7 @@ const noop = () => () => {};
 
 export function AlertSettings(props: Props) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="settings-parts">
       <PushPanel push={props.push} devices={props.devices} printPushOn={props.printPushOn} weeklyPushOn={props.weeklyPushOn} salePushOn={props.salePushOn} />
       <DiscordPanel isOwner={props.isOwner} askOwner={props.askOwner} discord={props.discord} />
       <RoutesPanel isOwner={props.isOwner} askOwner={props.askOwner} routes={props.routes} />
@@ -161,7 +161,7 @@ function PushPanel({ push, devices, printPushOn, weeklyPushOn, salePushOn }: Pic
 
   return (
     <section aria-labelledby="alerts-push" data-testid="alerts-push">
-      <h3 id="alerts-push" className="section-title">
+      <h3 id="alerts-push" className="settings-sub">
         Notifications on your devices
       </h3>
       {!push.configured ? (
@@ -191,7 +191,7 @@ function PushPanel({ push, devices, printPushOn, weeklyPushOn, salePushOn }: Pic
                 </Button>
               </>
             ) : (
-              <Button variant="primary" disabled={pending || support !== "supported"} onClick={turnOn}>
+              <Button disabled={pending || support !== "supported"} onClick={turnOn}>
                 <BellRing className="size-4" aria-hidden="true" />
                 Turn on notifications on this device
               </Button>
@@ -200,15 +200,15 @@ function PushPanel({ push, devices, printPushOn, weeklyPushOn, salePushOn }: Pic
         </>
       )}
       {devices.length > 0 ? (
-        <ul className="surface-raised mt-3 divide-y divide-line" aria-label="Your devices">
+        <ul className="rows mt-3" aria-label="Your devices">
           {devices.map((d) => (
-            <li key={d.id} className="flex items-center justify-between gap-3 px-3 py-2">
-              <div className="min-w-0 text-sm">
-                <p className="font-medium text-fg">
+            <li key={d.id} className="settings-item">
+              <div className="settings-item-text">
+                <p className="row-title">
                   {d.label}
                   {d.endpoint === endpoint ? <span className="muted font-normal"> (this device)</span> : null}
                 </p>
-                <p className="muted text-xs">
+                <p className="row-sub">
                   Added {date(d.createdAt)} · last delivered {date(d.lastSuccessAt)}
                   {d.lastError ? ` · last error: ${d.lastError}` : ""}
                 </p>
@@ -226,11 +226,11 @@ function PushPanel({ push, devices, printPushOn, weeklyPushOn, salePushOn }: Pic
         </ul>
       ) : null}
       {push.configured ? (
-        <>
+        <div className={devices.length > 0 ? "rows" : "rows mt-3"}>
           <PrintPushChoice on={printPushOn} />
           <WeeklyPushChoice on={weeklyPushOn} />
           <SalePushChoice on={salePushOn} />
-        </>
+        </div>
       ) : null}
     </section>
   );
@@ -238,101 +238,90 @@ function PushPanel({ push, devices, printPushOn, weeklyPushOn, salePushOn }: Pic
 
 /** Each person's own switch for print pushes: done, failed, may run out (saved at once; the owner's switches below still apply). */
 function PrintPushChoice({ on }: { on: boolean }) {
-  const { toast } = useToast();
-  const [value, setValue] = useState(on);
-  const [pending, startTransition] = useTransition();
   return (
-    <div className="mt-4" data-testid="print-push-choice">
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg">
-        <input
-          type="checkbox"
-          className="size-5 shrink-0 accent-[var(--hotend)]"
-          checked={value}
-          disabled={pending}
-          data-testid="print-push-on"
-          onChange={(e) => {
-            const next = e.target.checked;
-            setValue(next);
-            startTransition(async () => {
-              const r = await setMyPrintPushAction({ on: next });
-              if (!r.ok) setValue(!next);
-              toast(r.message ?? (r.ok ? "Saved" : "Couldn't save"), { tone: r.ok ? "success" : "error" });
-            });
-          }}
-        />
-        Tell me when a print finishes, fails or may run out
-      </label>
-      <p className="muted text-xs leading-relaxed">
-        For your devices only: which printer, how long it took, the grams per spool and the filament cost (tapping it opens the print), and
-        an early warning while a print runs when its spool may not hold what is still to print (opens Printers).
-      </p>
-    </div>
+    <PushChoice
+      on={on}
+      save={setMyPrintPushAction}
+      testId="print-push"
+      title="Tell me when a print finishes, fails or may run out"
+      text="For your devices only: which printer, how long it took, the grams per spool and the filament cost (tapping it opens the print), and an early warning while a print runs when its spool may not hold what is still to print (opens Printers)."
+    />
   );
 }
 
 /** Each person's own switch for sale alerts (saved at once; the owner's switches still apply). */
 function SalePushChoice({ on }: { on: boolean }) {
-  const { toast } = useToast();
-  const [value, setValue] = useState(on);
-  const [pending, startTransition] = useTransition();
   return (
-    <div className="mt-3" data-testid="sale-push-choice">
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg">
-        <input
-          type="checkbox"
-          className="size-5 shrink-0 accent-[var(--hotend)]"
-          checked={value}
-          disabled={pending}
-          data-testid="sale-push-on"
-          onChange={(e) => {
-            const next = e.target.checked;
-            setValue(next);
-            startTransition(async () => {
-              const r = await setMySalePushAction({ on: next });
-              if (!r.ok) setValue(!next);
-              toast(r.message ?? (r.ok ? "Saved" : "Couldn't save"), { tone: r.ok ? "success" : "error" });
-            });
-          }}
-        />
-        Tell me when a staple goes on sale or is back in stock
-      </label>
-      <p className="muted text-xs leading-relaxed">
-        For your devices only: SPOOLROOM checks the store page of each staple with a store link once a day. Tapping it opens the
-        product.
-      </p>
-    </div>
+    <PushChoice
+      on={on}
+      save={setMySalePushAction}
+      testId="sale-push"
+      title="Tell me when a staple goes on sale or is back in stock"
+      text="For your devices only: SPOOLROOM checks the store page of each staple with a store link once a day. Tapping it opens the product."
+    />
   );
 }
 
 /** Each person's own switch for the weekly summary (saved at once; the owner's switches still apply). */
 function WeeklyPushChoice({ on }: { on: boolean }) {
+  return (
+    <PushChoice
+      on={on}
+      save={setMyWeeklyPushAction}
+      testId="weekly-push"
+      title="Send me the weekly summary"
+      text="For your devices only: once a week, what was printed, grams and money, what is running low and upkeep coming up."
+    />
+  );
+}
+
+function PushChoice({
+  on,
+  save,
+  testId,
+  title,
+  text,
+}: {
+  on: boolean;
+  save: (input: { on: boolean }) => Promise<ActionState>;
+  testId: string;
+  title: string;
+  text: string;
+}) {
   const { toast } = useToast();
   const [value, setValue] = useState(on);
   const [pending, startTransition] = useTransition();
+  const titleId = useId();
+  const textId = useId();
   return (
-    <div className="mt-3" data-testid="weekly-push-choice">
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg">
+    <div data-testid={`${testId}-choice`}>
+      <label className="settings-check">
+        <span>
+          <span id={titleId} className="row-title">
+            {title}
+          </span>
+          <span id={textId} className="row-sub">
+            {text}
+          </span>
+        </span>
         <input
           type="checkbox"
-          className="size-5 shrink-0 accent-[var(--hotend)]"
           checked={value}
           disabled={pending}
-          data-testid="weekly-push-on"
+          aria-labelledby={titleId}
+          aria-describedby={textId}
+          data-testid={`${testId}-on`}
           onChange={(e) => {
             const next = e.target.checked;
             setValue(next);
             startTransition(async () => {
-              const r = await setMyWeeklyPushAction({ on: next });
+              const r = await save({ on: next });
               if (!r.ok) setValue(!next);
               toast(r.message ?? (r.ok ? "Saved" : "Couldn't save"), { tone: r.ok ? "success" : "error" });
             });
           }}
         />
-        Send me the weekly summary
       </label>
-      <p className="muted text-xs leading-relaxed">
-        For your devices only: once a week, what was printed, grams and money, what is running low and upkeep coming up.
-      </p>
     </div>
   );
 }
@@ -356,8 +345,8 @@ function DiscordPanel({ isOwner, askOwner, discord }: Pick<Props, "isOwner" | "a
   const report = (r: ActionState) => toast(r.message ?? (r.ok ? "Done" : "That didn't work"), { tone: r.ok ? "success" : "error" });
 
   return (
-    <section aria-labelledby="alerts-discord" className="border-t border-line pt-5" data-testid="alerts-discord">
-      <h3 id="alerts-discord" className="section-title">
+    <section aria-labelledby="alerts-discord" data-testid="alerts-discord">
+      <h3 id="alerts-discord" className="settings-sub">
         Discord
       </h3>
       <p className="muted mt-1 text-sm" data-testid="discord-status">
@@ -413,46 +402,47 @@ function RoutesPanel({ isOwner, askOwner, routes }: Pick<Props, "isOwner" | "ask
   const dirty = JSON.stringify(value) !== JSON.stringify(routes);
 
   return (
-    <section aria-labelledby="alerts-routes" className="border-t border-line pt-5" data-testid="alerts-routes">
-      <h3 id="alerts-routes" className="section-title">
+    <section aria-labelledby="alerts-routes" data-testid="alerts-routes">
+      <h3 id="alerts-routes" className="settings-sub">
         What goes where
       </h3>
       <p className="muted mt-1 text-sm">
         The badge on Shopping always shows every alert. Push and Discord follow these switches. Finished, failed and possibly running-out prints,
         the weekly summary and sale alerts are notifications only: no badge, nothing on the alerts list.
       </p>
-      {/* Scrolls sideways on its own when large text makes it wider than the phone. */}
-      <div className="mt-3 overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs text-fg-muted">
-            <th scope="col" className="py-1 font-medium">
+      {/* Table roles are spelled out: the phone layout changes the display of the rows. */}
+      <table className="settings-matrix mt-3" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">
               Alert
             </th>
             {ALERT_CHANNELS.map((ch) => (
-              <th key={ch} scope="col" className="w-20 py-1 text-center font-medium">
+              <th key={ch} scope="col" role="columnheader">
                 {CHANNEL_LABEL[ch]}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody role="rowgroup">
           {ALERT_GROUPS.map((g) => (
-            <tr key={g}>
-              <th scope="row" className="py-1 pr-2 text-left font-normal text-fg-2">
+            <tr key={g} role="row">
+              <th scope="row" role="rowheader">
                 {ALERT_GROUP_LABEL[g]}
               </th>
               {ALERT_CHANNELS.map((ch) => (
-                <td key={ch} className="text-center">
-                  <label className="inline-grid size-11 cursor-pointer place-items-center rounded-md hover:bg-hover">
+                <td key={ch} role="cell">
+                  <label>
                     <input
                       type="checkbox"
-                      className="size-5 accent-[var(--hotend)]"
                       checked={value[ch][g]}
                       disabled={!isOwner || pending}
                       aria-label={`${CHANNEL_LABEL[ch]}: ${ALERT_GROUP_LABEL[g]}`}
                       onChange={(e) => setValue((v) => ({ ...v, [ch]: { ...v[ch], [g]: e.target.checked } }))}
                     />
+                    <span className="settings-matrix-channel" aria-hidden="true">
+                      {CHANNEL_LABEL[ch]}
+                    </span>
                   </label>
                 </td>
               ))}
@@ -460,7 +450,6 @@ function RoutesPanel({ isOwner, askOwner, routes }: Pick<Props, "isOwner" | "ask
           ))}
         </tbody>
       </table>
-      </div>
       {isOwner ? (
         <Button
           className="mt-3"
@@ -495,8 +484,8 @@ function WeeklyPanel({ isOwner, askOwner, weekly }: Pick<Props, "isOwner" | "ask
   const dirty = day !== weekly.day || hour !== weekly.hour;
 
   return (
-    <section aria-labelledby="alerts-weekly" className="border-t border-line pt-5" data-testid="alerts-weekly">
-      <h3 id="alerts-weekly" className="section-title">
+    <section aria-labelledby="alerts-weekly" data-testid="alerts-weekly">
+      <h3 id="alerts-weekly" className="settings-sub">
         Weekly summary
       </h3>
       <p className="muted mt-1 text-sm leading-relaxed" data-testid="weekly-schedule">
@@ -556,7 +545,7 @@ function WeeklyPanel({ isOwner, askOwner, weekly }: Pick<Props, "isOwner" | "ask
           </div>
           <p className="muted mt-1 text-xs">The test goes to your own devices only, never to Discord or anyone else.</p>
           {preview ? (
-            <div className="surface-raised mt-3 px-3 py-2 text-sm" data-testid="weekly-preview">
+            <div className="surface mt-3 px-3 py-2 text-sm" data-testid="weekly-preview">
               <p className="font-medium text-fg">{preview.title}</p>
               <p className="mt-1 whitespace-pre-line text-fg-2">{preview.body}</p>
             </div>

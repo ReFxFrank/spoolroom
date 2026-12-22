@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Card, CardTitle } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
+import { Section } from "@/components/ui/section";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
 import { formatDateInput } from "@/lib/format";
@@ -41,33 +41,30 @@ async function EditPurchase({ params }: { params: PageProps<"/purchases/[id]/edi
   return (
     <>
       <PageHeader title="Edit purchase" description={purchase.vendor} />
-      <div className="flex flex-col gap-4">
-        <Card>
-          <PurchaseForm
-            action={updatePurchaseAction}
-            defaults={{
-              id: purchase.id,
-              vendor: purchase.vendor,
-              orderNumber: purchase.orderNumber ?? "",
-              orderedAt: formatDateInput(purchase.orderedAt),
-              receivedAt: formatDateInput(purchase.receivedAt),
-              subtotalCents: centsToInput(purchase.subtotalCents),
-              shippingCents: purchase.shippingCents ? centsToInput(purchase.shippingCents) : "",
-              taxCents: purchase.taxCents ? centsToInput(purchase.taxCents) : "",
-              discountCents: purchase.discountCents ? centsToInput(purchase.discountCents) : "",
-              totalCents: centsToInput(purchase.totalCents),
-              currency: purchase.currency,
-              notes: purchase.notes ?? "",
-            }}
-            spoolsTotalCents={totals.spoolsTotalCents}
-            vendorSuggestions={vendorSuggestions(db)}
-            submitLabel="Save changes"
-            cancelHref={`/purchases/${purchase.id}`}
-          />
-        </Card>
+      <div className="flex flex-col gap-9">
+        <PurchaseForm
+          action={updatePurchaseAction}
+          defaults={{
+            id: purchase.id,
+            vendor: purchase.vendor,
+            orderNumber: purchase.orderNumber ?? "",
+            orderedAt: formatDateInput(purchase.orderedAt),
+            receivedAt: formatDateInput(purchase.receivedAt),
+            subtotalCents: centsToInput(purchase.subtotalCents),
+            shippingCents: purchase.shippingCents ? centsToInput(purchase.shippingCents) : "",
+            taxCents: purchase.taxCents ? centsToInput(purchase.taxCents) : "",
+            discountCents: purchase.discountCents ? centsToInput(purchase.discountCents) : "",
+            totalCents: centsToInput(purchase.totalCents),
+            currency: purchase.currency,
+            notes: purchase.notes ?? "",
+          }}
+          spoolsTotalCents={totals.spoolsTotalCents}
+          vendorSuggestions={vendorSuggestions(db)}
+          submitLabel="Save changes"
+          cancelHref={`/purchases/${purchase.id}`}
+        />
 
-        <Card aria-labelledby="delete-title">
-          <CardTitle id="delete-title">Delete purchase</CardTitle>
+        <Section title="Delete purchase">
           {spools.length > 0 ? (
             <p className="muted mt-1 text-sm">
               This order has {spools.length === 1 ? "1 spool" : `${spools.length} spools`}, so it stays for your spending
@@ -83,7 +80,7 @@ async function EditPurchase({ params }: { params: PageProps<"/purchases/[id]/edi
               </ActionForm>
             </>
           )}
-        </Card>
+        </Section>
       </div>
     </>
   );

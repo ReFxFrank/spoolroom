@@ -133,7 +133,7 @@ export function LiveRefresh({ scope = "ui", className }: { scope?: "ui" | "log";
     <span className={cn("inline-flex items-center gap-1.5 text-xs text-fg-muted", className)} data-live-mode={mode}>
       <span
         aria-hidden="true"
-        className={cn("size-2 rounded-full", mode === "live" ? "bg-success" : mode === "polling" ? "bg-warning" : "bg-fg-muted")}
+        className={cn("size-[0.4375rem] rounded-full", mode === "live" ? "bg-fg" : "shadow-[inset_0_0_0_1.5px_currentColor]")}
       />
       {label}
     </span>

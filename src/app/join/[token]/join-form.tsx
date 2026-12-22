@@ -91,7 +91,7 @@ export function JoinForm({ token, displayName, ownerName }: { token: string; dis
             checked={usePasskey}
             disabled={!supported}
             onChange={(e) => setWithPasskey(e.target.checked)}
-            className="size-5 shrink-0 accent-[var(--hotend)]"
+            className="size-5 shrink-0"
             data-testid="join-with-passkey"
           />
           <span className="inline-flex items-center gap-1.5">

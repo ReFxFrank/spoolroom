@@ -23,6 +23,8 @@ export interface LocationPathInfo {
   name: string;
   /** Full path, e.g. "Garage › Dry box 2". AMS slot names already include the printer. */
   label: string;
+  /** The same in few words, for tight places: "P1S, slot 2" (see slotPlace). */
+  place: string;
   type: LocationType;
   parentId: number | null;
   printerId: number | null;
@@ -37,6 +39,12 @@ export function locationPathMap(db: DbLike): Map<number, LocationPathInfo> {
   const rows = db.select().from(locations).all();
   const byId = new Map(rows.map((r) => [r.id, r]));
   const out = new Map<number, LocationPathInfo>();
+  // AMS units with several slots, per printer: with only one of them, its name says nothing.
+  const units = new Map<number, Set<number>>();
+  for (const row of rows) {
+    if (row.printerId === null || row.amsUnitId === null || !row.trayIndex || row.archivedAt) continue;
+    units.set(row.printerId, (units.get(row.printerId) ?? new Set()).add(row.amsUnitId));
+  }
   for (const row of rows) {
     const names: string[] = [row.name];
     const seen = new Set<number>([row.id]);
@@ -52,6 +60,7 @@ export function locationPathMap(db: DbLike): Map<number, LocationPathInfo> {
       id: row.id,
       name: row.name,
       label: names.join(LOCATION_SEPARATOR),
+      place: row.amsUnitId === null ? names.join(LOCATION_SEPARATOR) : slotPlace(row.name, (units.get(row.printerId ?? -1)?.size ?? 0) > 1),
       type: row.type,
       parentId: row.parentId,
       printerId: row.printerId,
@@ -62,6 +71,18 @@ export function locationPathMap(db: DbLike): Map<number, LocationPathInfo> {
     });
   }
   return out;
+}
+
+/**
+ * A printer slot in few words: "P1S · AMS 1 · Slot 2" is "P1S, slot 2", or "P1S, AMS 1, slot 2" on a
+ * printer with several AMS units. A holder without slots keeps its name: "P1S, external".
+ */
+export function slotPlace(name: string, severalUnits: boolean): string {
+  const parts = name.split(" · ");
+  const slot = /^Slot \d+$/.test(parts.at(-1) ?? "") ? parts.pop() : undefined;
+  if (slot === undefined) return parts.map((p, i) => (i > 0 && p === "External" ? "external" : p)).join(", ");
+  const unit = parts.length > 1 ? parts.pop() : undefined;
+  return [parts.join(" · "), ...(unit && severalUnits ? [unit] : []), slot.toLowerCase()].filter(Boolean).join(", ");
 }
 
 /** Ids of a location and all its descendants. */
@@ -116,6 +137,8 @@ export interface SpoolListItem {
   purchaseId: number | null;
   locationId: number | null;
   locationLabel: string | null;
+  /** The same in few words, for tight places. */
+  placeLabel: string | null;
   locationType: LocationType | null;
   /** Printer of the spool's location, when it sits in an AMS slot / printer holder. */
   printerId: number | null;
@@ -175,6 +198,7 @@ export function selectSpoolItems(
       purchaseId: s.purchaseId,
       locationId: s.locationId,
       locationLabel: loc?.label ?? null,
+      placeLabel: loc?.place ?? null,
       locationType: loc?.type ?? null,
       printerId: loc?.printerId ?? null,
       orderedAt: s.orderedAt,

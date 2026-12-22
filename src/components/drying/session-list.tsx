@@ -1,38 +1,17 @@
 /**
- * Drying sessions as lists (server-safe): a running session card and the history grouped by day.
+ * Drying sessions as lists (server-safe): a running session and the history.
  * Every spool shows its swatch with name and hex (the swatch rule), linked to its page.
  */
-import { Droplets, Thermometer, Timer, User } from "lucide-react";
 import Link from "next/link";
-import { spoolSwatchHex } from "@/components/spool-card";
+import { spoolSwatchHex } from "@/components/pictures/specs";
 import { Swatch } from "@/components/swatch";
 import { attributionName, type AttributionNames } from "@/lib/auth/household";
+import { formatDate, formatReady, formatTime } from "@/lib/format";
 import { formatDuration, formatPlanned } from "@/lib/drying/logic";
 import type { DryingSessionView, DryingSpoolRef } from "@/lib/drying/service";
 import { cn } from "@/lib/utils";
-import { DryingProgress } from "./drying-progress";
+import { DryingBar, DryingProgress } from "./drying-progress";
 import { SessionControls } from "./session-controls";
-
-const timeFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
-const dayFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-const dayKeyFormat = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
-
-export function formatTime(ms: number): string {
-  return timeFormat.format(new Date(ms));
-}
-
-/** Sessions grouped by the local day they ended (newest day first; order within kept). */
-export function groupByDay(sessions: readonly DryingSessionView[]): { key: string; label: string; sessions: DryingSessionView[] }[] {
-  const out: { key: string; label: string; sessions: DryingSessionView[] }[] = [];
-  for (const s of sessions) {
-    const at = s.endedAt ?? s.startedAt;
-    const key = dayKeyFormat.format(new Date(at));
-    const last = out[out.length - 1];
-    if (last && last.key === key) last.sessions.push(s);
-    else out.push({ key, label: dayFormat.format(new Date(at)), sessions: [s] });
-  }
-  return out;
-}
 
 function SpoolChips({ spools, exceptId }: { spools: readonly DryingSpoolRef[]; exceptId?: number }) {
   const shown = exceptId === undefined ? spools : spools.filter((s) => s.id !== exceptId);
@@ -40,12 +19,12 @@ function SpoolChips({ spools, exceptId }: { spools: readonly DryingSpoolRef[]; e
   return (
     <ul className="flex flex-col gap-1.5" aria-label="Spools">
       {shown.map((s) => (
-        <li key={s.id} className="flex min-w-0 items-center gap-2.5">
+        <li key={s.id} className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
           <Link href={`/inventory/${s.code}`} className="link mono shrink-0 text-sm">
             {s.code}
           </Link>
           <Swatch name={s.colorName} hex={spoolSwatchHex(s)} size="sm" layout="inline" wrap />
-          <span className="hidden truncate text-xs text-fg-muted sm:inline">
+          <span className="caption hidden truncate sm:inline">
             {s.brandName} {s.line ?? s.material}
           </span>
         </li>
@@ -55,23 +34,15 @@ function SpoolChips({ spools, exceptId }: { spools: readonly DryingSpoolRef[]; e
 }
 
 /** "65 °C · Sunlu S4 · by Alex": the details line. */
-function Details({ session, names, extra }: { session: DryingSessionView; names: AttributionNames; extra?: string }) {
-  const parts: { icon: typeof Thermometer; text: string }[] = [];
-  if (extra) parts.push({ icon: Timer, text: extra });
-  if (session.temperatureC !== null) parts.push({ icon: Thermometer, text: `${session.temperatureC} °C` });
-  if (session.method) parts.push({ icon: Droplets, text: session.method });
-  if (names.show) parts.push({ icon: User, text: `by ${attributionName(names, session.startedByMemberId)}` });
-  if (parts.length === 0) return null;
-  return (
-    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg-2">
-      {parts.map(({ icon: Icon, text }) => (
-        <span key={text} className="inline-flex min-w-0 items-center gap-1">
-          <Icon className="size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
-          <span className="truncate">{text}</span>
-        </span>
-      ))}
-    </p>
-  );
+function detailsText(session: DryingSessionView, names: AttributionNames, lead: readonly string[] = []): string {
+  return [
+    ...lead,
+    session.temperatureC !== null ? `${session.temperatureC} °C` : null,
+    session.method,
+    names.show ? `by ${attributionName(names, session.startedByMemberId)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** One running session: progress, details, spools, Done / Cancel. */
@@ -91,20 +62,25 @@ export function RunningSessionCard({
 }) {
   const label = session.spools.length === 1 ? session.spools[0].code : `${session.spools.length} spools`;
   const others = exceptSpoolId === undefined ? session.spools : session.spools.filter((s) => s.id !== exceptSpoolId);
+  const readyAt = session.plannedMinutes !== null ? session.startedAt + session.plannedMinutes * 60_000 : null;
+  const details = detailsText(session, names);
   return (
-    <div className={cn("surface-raised flex flex-col gap-3 p-3", className)} data-testid="running-session">
-      <div className="flex flex-col gap-0.5">
-        <p className="flex items-center gap-2 font-semibold text-fg">
-          <Droplets className="size-4 text-fg-muted" aria-hidden="true" />
+    <div className={cn("flex flex-col gap-4", className)} data-testid="running-session">
+      <div className="flex flex-col gap-2.5">
+        <p className="headline">
           <DryingProgress startedAt={session.startedAt} plannedMinutes={session.plannedMinutes} serverNow={now} />
         </p>
-        <p className="text-xs text-fg-muted">Started {formatTime(session.startedAt)}{session.plannedMinutes !== null ? ` · planned ${formatPlanned(session.plannedMinutes)}` : ""}</p>
+        <DryingBar startedAt={session.startedAt} plannedMinutes={session.plannedMinutes} serverNow={now} />
+        <p className="caption break-words">
+          {details ? <span className="block">{details}</span> : null}
+          Started {formatReady(session.startedAt, now)}
+          {readyAt !== null && readyAt > now ? ` · ready ${formatReady(readyAt, now)}` : ""}
+        </p>
       </div>
-      <Details session={session} names={names} />
-      {session.note ? <p className="text-sm whitespace-pre-line text-fg-2">{session.note}</p> : null}
+      {session.note ? <p className="text-sm whitespace-pre-line break-words text-fg-2">{session.note}</p> : null}
       {others.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          {exceptSpoolId !== undefined ? <p className="text-xs text-fg-muted">With</p> : null}
+          {exceptSpoolId !== undefined ? <p className="caption">With</p> : null}
           <SpoolChips spools={others} />
         </div>
       ) : null}
@@ -113,7 +89,7 @@ export function RunningSessionCard({
   );
 }
 
-/** History by day: each finished session with spools, temperature, duration, method and who. */
+/** History, newest first: each finished session with spools, temperature, duration, method and who. */
 export function DryingHistory({
   sessions,
   names,
@@ -128,29 +104,25 @@ export function DryingHistory({
 }) {
   if (sessions.length === 0) return emptyText ? <p className="muted text-sm">{emptyText}</p> : null;
   return (
-    <div className="flex flex-col gap-4" data-testid="drying-history">
-      {groupByDay(sessions).map((day) => (
-        <section key={day.key} aria-label={day.label} className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold tracking-wide text-fg-muted uppercase">{day.label}</h3>
-          <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
-            {day.sessions.map((s) => (
-              <li key={s.id} className="flex flex-col gap-2 p-3" data-testid="drying-history-item">
-                <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-                  <span className="font-medium text-fg">
-                    {s.quick
-                      ? `Marked dried at ${formatTime(s.endedAt ?? s.startedAt)}`
-                      : `Dried ${formatDuration((s.endedAt ?? s.startedAt) - s.startedAt)}, ${formatTime(s.startedAt)}–${formatTime(s.endedAt ?? s.startedAt)}`}
-                  </span>
-                  {!s.quick && s.plannedMinutes !== null ? <span className="text-xs text-fg-muted">planned {formatPlanned(s.plannedMinutes)}</span> : null}
-                </p>
-                <Details session={s} names={names} />
-                {s.note ? <p className="text-sm whitespace-pre-line text-fg-2">{s.note}</p> : null}
-                <SpoolChips spools={s.spools} exceptId={exceptSpoolId} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
+    <ul className="rows" data-testid="drying-history">
+      {sessions.map((s) => {
+        const end = s.endedAt ?? s.startedAt;
+        const day = formatDate(end);
+        const from = formatDate(s.startedAt) === day ? formatTime(s.startedAt) : `${formatDate(s.startedAt)}, ${formatTime(s.startedAt)}`;
+        const details = detailsText(s, names, s.quick ? [] : s.plannedMinutes !== null ? [`Planned ${formatPlanned(s.plannedMinutes)}`] : []);
+        return (
+          <li key={s.id} className="flex flex-col gap-2 py-3" data-testid="drying-history-item">
+            <div>
+              <p className="row-title">{s.quick ? "Marked dried" : `Dried ${formatDuration(end - s.startedAt)}`}</p>
+              <p className="row-sub">{s.quick ? `${day}, ${formatTime(end)}` : from === formatTime(s.startedAt) ? `${day}, ${from} to ${formatTime(end)}` : `${from} to ${day}, ${formatTime(end)}`}</p>
+              {details ? <p className="row-sub">{details}</p> : null}
+              {s.note ? <p className="row-sub whitespace-pre-line">{s.note}</p> : null}
+            </div>
+            {exceptSpoolId !== undefined && s.spools.some((x) => x.id !== exceptSpoolId) ? <p className="caption">With</p> : null}
+            <SpoolChips spools={s.spools} exceptId={exceptSpoolId} />
+          </li>
+        );
+      })}
+    </ul>
   );
 }

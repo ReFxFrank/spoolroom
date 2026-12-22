@@ -1,46 +1,91 @@
 "use client";
 
 import Link from "next/link";
-import { Copy, ExternalLink, Minus, Plus, ShoppingCart, X } from "lucide-react";
-import { useActionState, useOptimistic, useState, useTransition } from "react";
+import { Minus, Plus, X } from "lucide-react";
+import { useActionState, useState, useTransition, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { INITIAL_ACTION_STATE, fieldError, fieldValue, type ActionState } from "@/components/forms/action-state";
-import { ProductThumb } from "@/components/pictures/product-thumb";
-import { Swatch } from "@/components/swatch";
+import { Figure } from "@/components/motion/rolling-number";
+import { useOfflineWrite } from "@/components/offline/offline-provider";
+import { ItemPicture } from "@/components/pictures/item-picture";
+import { requestBadgeRefresh } from "@/components/shell/alert-badge-store";
+import { StudioView } from "@/components/studio/studio-view";
+import { SwatchHex } from "@/components/swatch";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
+import { PageHeader } from "@/components/ui/page-header";
 import { ProductPicker } from "@/components/ui/product-picker";
-import { Pill } from "@/components/ui/status-pill";
+import { Rows } from "@/components/ui/rows";
+import { Section } from "@/components/ui/section";
 import { QuantityStepper } from "@/components/ui/stepper";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useToast } from "@/components/ui/toast";
-import { requestBadgeRefresh } from "@/components/shell/alert-badge-store";
+import { formatMoney } from "@/lib/format";
 import type { ProductPickerItem } from "@/lib/inventory/product-search";
-import { shoppingListText, type ShoppingListItem } from "@/lib/shopping/logic";
-import { cn } from "@/lib/utils";
-import { useOfflineWrite } from "@/components/offline/offline-provider";
+import { itemLines, shoppingListText, toBuy, type ShoppingListItem } from "@/lib/shopping/logic";
 import {
   addShoppingItemAction,
   clearCheckedShoppingAction,
   removeShoppingItemAction,
   setShoppingQuantityAction,
 } from "./actions";
+import { StockSpoolView } from "./stock-spool";
 
 const SOURCE_LABEL = { staple: "Staple", accessory: "Spare part", manual: null } as const;
+/** A ticked row stays where it is until its spool has wound full, then glides to the end. */
+const SETTLE_MS = 900;
 
-export function ShoppingView({ items, products }: { items: readonly ShoppingListItem[]; products: readonly ProductPickerItem[] }) {
+type Ticks = Readonly<Record<number, boolean>>;
+
+function without(ticks: Ticks, id: number): Ticks {
+  return Object.fromEntries(Object.entries(ticks).filter(([key]) => Number(key) !== id));
+}
+
+/** `children`: the alerts, under the list. */
+export function ShoppingView({ items: saved, products, children }: { items: readonly ShoppingListItem[]; products: readonly ProductPickerItem[]; children?: ReactNode }) {
   const { toast } = useToast();
+  const save = useOfflineWrite();
   const [copyFallback, setCopyFallback] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const checkedCount = items.filter((i) => i.checked).length;
+  const [clearing, startClearing] = useTransition();
+
+  // A tick shows at once and stays until the server says the same, also while it waits to sync. Not
+  // while one is being saved: the answer to the tap before would show for a moment.
+  const [ticks, setTicks] = useState<Ticks>({});
+  const [saving, setSaving] = useState<Readonly<Record<number, number>>>({});
+  const [held, setHeld] = useState<Ticks>({});
+  const agreed = saved.find((i) => ticks[i.id] === i.checked && !saving[i.id]);
+  if (agreed) setTicks(without(ticks, agreed.id));
+
+  const items = saved
+    .map((i) => ({ ...i, checked: ticks[i.id] ?? i.checked }))
+    .sort((a, b) => Number(held[a.id] ?? a.checked) - Number(held[b.id] ?? b.checked) || a.createdAt - b.createdAt || a.id - b.id);
+  const open = toBuy(items);
+  const checkedCount = items.length - open.items;
+  const canReorder = items.some((i) => i.productId !== null && !i.checked);
+
+  async function tick(item: ShoppingListItem, next: boolean): Promise<ActionState> {
+    setTicks((t) => ({ ...t, [item.id]: next }));
+    setHeld((h) => ({ ...h, [item.id]: item.checked }));
+    setTimeout(() => {
+      // The browser forgets the focus of an element that moves in the page.
+      const focused = document.activeElement;
+      flushSync(() => setHeld((h) => without(h, item.id)));
+      if (focused instanceof HTMLElement && focused.isConnected && focused !== document.activeElement) focused.focus({ preventScroll: true });
+    }, SETTLE_MS);
+    setSaving((s) => ({ ...s, [item.id]: (s[item.id] ?? 0) + 1 }));
+    const r = await save("shopping.check", { id: item.id, checked: next }, `${next ? "Tick off" : "Untick"} ${item.title}`);
+    setSaving((s) => ({ ...s, [item.id]: (s[item.id] ?? 1) - 1 }));
+    if (!r.ok) setTicks((t) => without(t, item.id));
+    // Online a tick is quiet (the list shows it); offline the toast says it waits.
+    return r.ok ? { ok: true, message: r.queued ? r.message : undefined } : { ok: false, message: r.message };
+  }
 
   async function copy() {
     const text = shoppingListText(items);
     try {
       await navigator.clipboard.writeText(text);
-      const n = items.filter((i) => !i.checked).length || items.length;
+      const n = open.items || items.length;
       toast(n === 0 ? "Copied (the list is empty)" : `Copied ${n} item${n === 1 ? "" : "s"}`);
       setCopyFallback(null);
     } catch {
@@ -51,77 +96,92 @@ export function ShoppingView({ items, products }: { items: readonly ShoppingList
 
   return (
     <>
-      <Card aria-labelledby="shopping-list-title">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle id="shopping-list-title">To buy</CardTitle>
-          <div className="flex flex-wrap gap-2">
-            {checkedCount > 0 ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={pending}
-                onClick={() =>
-                  startTransition(async () => {
-                    const r = await clearCheckedShoppingAction();
-                    toast(r.message ?? "Done", { tone: r.ok ? "success" : "error" });
-                    requestBadgeRefresh();
-                  })
-                }
-              >
-                Clear ticked ({checkedCount})
-              </Button>
-            ) : null}
-            {items.some((i) => i.productId !== null && !i.checked) ? (
-              <Link href="/reorder?shopping=1" className={buttonVariants({ variant: "primary", size: "sm" })} data-testid="shopping-reorder">
-                <ShoppingCart className="size-4" aria-hidden="true" />
-                Reorder
-              </Link>
-            ) : null}
-            <Button variant="secondary" size="sm" onClick={copy} disabled={items.length === 0}>
-              <Copy className="size-4" aria-hidden="true" />
-              Copy as text
-            </Button>
-          </div>
-        </div>
-
-        {copyFallback !== null ? (
-          <div className="mt-3">
-            <label htmlFor="shopping-copy-text" className="label">
-              Copy this text
-            </label>
-            <textarea
-              id="shopping-copy-text"
-              readOnly
-              value={copyFallback}
-              rows={Math.min(10, copyFallback.split("\n").length + 1)}
-              className="input mt-1 font-mono text-sm"
-              onFocus={(e) => e.currentTarget.select()}
-              autoFocus
-            />
-          </div>
-        ) : null}
-
-        {items.length === 0 ? (
-          <EmptyState
-            icon={ShoppingCart}
-            title="Your shopping list is empty"
-            description="Staple products land here automatically when their last sealed spool is opened, each with a store link."
+      <PageHeader
+        title="Shopping list"
+        className="shopping-head"
+        actions={
+          <Button size="sm" onClick={copy} disabled={items.length === 0}>
+            Copy as text
+          </Button>
+        }
+      />
+      {copyFallback !== null ? (
+        <div className="mb-6 max-w-2xl">
+          <label htmlFor="shopping-copy-text" className="label">
+            Copy this text
+          </label>
+          <textarea
+            id="shopping-copy-text"
+            readOnly
+            value={copyFallback}
+            rows={Math.min(10, copyFallback.split("\n").length + 1)}
+            className="input textarea"
+            onFocus={(e) => e.currentTarget.select()}
+            autoFocus
           />
-        ) : (
-          <ul className="mt-2 flex flex-col divide-y divide-line" data-testid="shopping-items">
-            {items.map((item) => (
-              <ShoppingRow key={item.id} item={item} />
-            ))}
-          </ul>
-        )}
-      </Card>
+        </div>
+      ) : null}
 
-      <AddItemCard products={products} />
+      <div className="shopping" data-empty={items.length === 0 || undefined}>
+        {items.length > 0 ? (
+          <>
+            <p className="shopping-figure">
+              <Figure value={String(open.pieces)} unit="to buy" size="min(6rem, 24vw)" />
+              <span className="shopping-figure-side">
+                {open.items} {open.items === 1 ? "item" : "items"}
+              </span>
+            </p>
+            <Rows glide closed className="shopping-list" data-testid="shopping-items">
+              {items.map((item) => (
+                <ShoppingRow key={item.id} item={item} onTick={(next) => tick(item, next)} />
+              ))}
+            </Rows>
+          </>
+        ) : (
+          <div className="shopping-empty">
+            <StudioView scene={{ kind: "spool", hexes: [], fill: 0, zoom: 3.4 }} className="h-44 w-full" />
+            <h2 className="headline">Nothing to buy</h2>
+            <p>Staples and spare hotends or plates land here by themselves when they run low. Anything else you add by hand.</p>
+            <Link href="/staples/new" className={buttonVariants()} data-testid="shopping-any-brand">
+              Keep any brand stocked
+            </Link>
+          </div>
+        )}
+
+        <div className="shopping-side">
+          {canReorder || checkedCount > 0 ? (
+            <div className="shopping-dock">
+              {canReorder ? (
+                <Link href="/reorder?shopping=1" className={buttonVariants({ variant: "primary", className: "flex-1" })} data-testid="shopping-reorder">
+                  Reorder
+                </Link>
+              ) : null}
+              {checkedCount > 0 ? (
+                <Button
+                  className="flex-1"
+                  disabled={clearing}
+                  onClick={() =>
+                    startClearing(async () => {
+                      const r = await clearCheckedShoppingAction();
+                      toast(r.message ?? "Done", { tone: r.ok ? "success" : "error" });
+                      requestBadgeRefresh();
+                    })
+                  }
+                >
+                  Clear ticked ({checkedCount})
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          <AddItem products={products} rule={items.length > 0} />
+        </div>
+        {children}
+      </div>
     </>
   );
 }
 
-function ShoppingRow({ item }: { item: ShoppingListItem }) {
+function ShoppingRow({ item, onTick }: { item: ShoppingListItem; onTick: (next: boolean) => Promise<ActionState> }) {
   const { toast } = useToast();
   const [pending, startTransition] = useTransition();
   const run = (fn: () => Promise<ActionState>) =>
@@ -131,69 +191,97 @@ function ShoppingRow({ item }: { item: ShoppingListItem }) {
       else if (r.message) toast(r.message);
       requestBadgeRefresh();
     });
-  // The tick shows at once; the server answer (and refresh) confirms or reverts it. A tick saved
-  // offline (Phase 7 queue) stays ticked here until it syncs.
-  const [queuedChecked, setQueuedChecked] = useState<boolean | null>(null);
-  const [checked, setOptimisticChecked] = useOptimistic(queuedChecked ?? item.checked);
-  const save = useOfflineWrite();
   const source = SOURCE_LABEL[item.source];
+  const { name, sub } = itemLines(item);
 
   return (
-    <li className="flex items-start gap-2 py-2.5" data-testid={`shopping-item-${item.id}`} data-checked={checked ? "1" : "0"}>
-      <label className="-ml-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-hover">
-        <input
-          type="checkbox"
-          className="size-5 cursor-pointer accent-[var(--hotend)]"
-          checked={checked}
-          disabled={pending}
-          aria-label={`Ticked off: ${item.title}`}
-          onChange={(e) => {
-            const next = e.target.checked;
-            run(() => {
-              setOptimisticChecked(next);
-              return save("shopping.check", { id: item.id, checked: next }, `${next ? "Tick off" : "Untick"} ${item.title}`).then((r) => {
-                if (r.ok && r.queued) setQueuedChecked(next);
-                else if (r.ok) setQueuedChecked(null);
-                // Online the tick is quiet (the list shows it); offline the toast says it waits.
-                return r.ok ? { ok: true, message: r.queued ? r.message : undefined } : { ok: false, message: r.message };
-              });
-            });
-          }}
-        />
+    <li className="shopping-item" data-testid={`shopping-item-${item.id}`} data-checked={item.checked ? "1" : "0"}>
+      <label className="shopping-tick">
+        <input type="checkbox" checked={item.checked} aria-label={`Ticked off: ${item.title}`} onChange={(e) => {
+            // Started outside the transition: the tick has to show at once.
+            const saving = onTick(e.target.checked);
+            run(() => saving);
+          }} />
       </label>
 
-      {item.thumb ? <ProductThumb product={item.thumb} picture={item.thumb.picture} className="mt-1.5" /> : null}
+      {item.thumb ? (
+        <StockSpoolView spool={item.thumb} picture={item.thumb.picture} full={item.checked} className="shopping-spool" />
+      ) : item.part ? (
+        <span className="shopping-spool shopping-part">
+          <ItemPicture picture={item.part.picture} drawing={item.part.drawing} alt="" size="md" decorative />
+        </span>
+      ) : null}
 
-      <div className="min-w-0 flex-1 pt-2.5">
-        <p className={cn("text-sm font-medium break-words text-fg", checked && "text-fg-muted line-through")}>{item.title}</p>
-        {item.swatch ? (
-          <div className="mt-1">
-            <Swatch name={item.swatch.colorName} hex={item.swatch.hex} size="sm" layout="inline" />
-          </div>
+      <div className="shopping-text">
+        <div className="shopping-top">
+          <p className="shopping-name">
+            {/* Read out and found under the product's whole name; the brand stands on its own line. */}
+            {name === item.title ? (
+              name
+            ) : (
+              <>
+                <span className="sr-only">{item.title}</span>
+                <span aria-hidden="true">{name}</span>
+              </>
+            )}
+          </p>
+          <button
+            type="button"
+            className="shopping-x"
+            aria-label={`Remove: ${item.title}`}
+            title={item.source === "manual" ? "Remove" : "Remove until it's restocked"}
+            disabled={pending}
+            onClick={() => run(() => removeShoppingItemAction({ id: item.id }))}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+        {item.swatch ? <SwatchHex name={item.swatch.colorName} hex={item.swatch.hex} /> : null}
+        {sub ? <p aria-hidden={name !== item.title || undefined}>{sub}</p> : null}
+        {source || item.detail ? (
+          <p>
+            {source ? <span>{source}</span> : null}
+            {source && item.detail ? " · " : null}
+            {item.detail ? <span>{item.detail}</span> : null}
+          </p>
         ) : null}
-        <p className="muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          {source ? <Pill tone="amber">{source}</Pill> : null}
-          {item.detail ? <span className="tabular">{item.detail}</span> : null}
-          {item.note ? <span>{item.note}</span> : null}
-        </p>
+        {item.note ? <p>{item.note}</p> : null}
         {item.suggestion ? <SuggestionLines suggestion={item.suggestion} /> : null}
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-md border border-line" role="group" aria-label={`Quantity of ${item.title}`}>
+        <div className="shopping-foot">
+          <div className="min-w-0">
+            {item.price ? (
+              <p className="shopping-price">
+                {formatMoney(item.price.cents, item.price.currency)}
+                {item.price.wasCents !== null ? (
+                  <span>
+                    was <s>{formatMoney(item.price.wasCents, item.price.currency)}</s>
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
+            {item.storeUrl ? (
+              <a href={item.storeUrl} target="_blank" rel="noopener noreferrer" className="link shopping-store">
+                Store
+                <span className="sr-only"> for {item.title} (opens in a new tab)</span>
+              </a>
+            ) : null}
+          </div>
+          <div className="stepper shopping-qty" role="group" aria-label={`Quantity of ${item.title}`}>
             <button
               type="button"
-              className="grid size-11 place-items-center text-fg-2 hover:bg-hover disabled:opacity-40 lg:size-9"
+              className="stepper-button"
               aria-label="One less"
               disabled={pending || item.quantity <= 1}
               onClick={() => run(() => setShoppingQuantityAction({ id: item.id, quantity: item.quantity - 1 }))}
             >
               <Minus className="size-4" aria-hidden="true" />
             </button>
-            <span className="min-w-8 text-center text-sm font-medium tabular" data-testid="shopping-qty">
+            <span className="shopping-count" data-testid="shopping-qty">
               {item.quantity}
             </span>
             <button
               type="button"
-              className="grid size-11 place-items-center text-fg-2 hover:bg-hover disabled:opacity-40 lg:size-9"
+              className="stepper-button"
               aria-label="One more"
               disabled={pending || item.quantity >= 999}
               onClick={() => run(() => setShoppingQuantityAction({ id: item.id, quantity: item.quantity + 1 }))}
@@ -201,31 +289,8 @@ function ShoppingRow({ item }: { item: ShoppingListItem }) {
               <Plus className="size-4" aria-hidden="true" />
             </button>
           </div>
-          {item.storeUrl ? (
-            <a
-              href={item.storeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ variant: "secondary", size: "sm" })}
-            >
-              Store
-              <ExternalLink className="size-3.5" aria-hidden="true" />
-              <span className="sr-only"> for {item.title} (opens in a new tab)</span>
-            </a>
-          ) : null}
         </div>
       </div>
-
-      <button
-        type="button"
-        className="-mr-2 grid size-11 shrink-0 place-items-center rounded-md text-fg-muted hover:bg-hover hover:text-fg"
-        aria-label={`Remove: ${item.title}`}
-        title={item.source === "manual" ? "Remove" : "Remove until it's restocked"}
-        disabled={pending}
-        onClick={() => run(() => removeShoppingItemAction({ id: item.id }))}
-      >
-        <X className="size-4" aria-hidden="true" />
-      </button>
     </li>
   );
 }
@@ -233,11 +298,11 @@ function ShoppingRow({ item }: { item: ShoppingListItem }) {
 /** Any-brand staple: which product to buy (bought last), what else fits, and the rule's page. */
 function SuggestionLines({ suggestion }: { suggestion: NonNullable<ShoppingListItem["suggestion"]> }) {
   return (
-    <div className="mt-1 flex flex-col gap-0.5 text-xs text-fg-2" data-testid="shopping-suggestion">
+    <div data-testid="shopping-suggestion">
       <p>
         {suggestion.buyLabel ? (
           <>
-            Buy: <span className="font-medium text-fg">{suggestion.buyLabel}</span> (bought last)
+            Buy: <span className="font-semibold text-fg">{suggestion.buyLabel}</span> (bought last)
           </>
         ) : (
           "No product of this type and color in the catalog yet."
@@ -261,14 +326,15 @@ function SuggestionLines({ suggestion }: { suggestion: NonNullable<ShoppingListI
           ))}
         </p>
       ) : null}
-      <Link href={`/staples/${suggestion.groupId}`} className="link inline-flex min-h-11 items-center self-start lg:min-h-0">
+      <Link href={`/staples/${suggestion.groupId}`} className="link shopping-store">
         Edit any-brand rule
       </Link>
     </div>
   );
 }
 
-function AddItemCard({ products }: { products: readonly ProductPickerItem[] }) {
+/** `rule`: also offer the any-brand staple (an empty list does that by itself). */
+function AddItem({ products, rule }: { products: readonly ProductPickerItem[]; rule: boolean }) {
   const { toast } = useToast();
   const [formKey, setFormKey] = useState(0);
   const [state, formAction] = useActionState(async (prev: ActionState, formData: FormData) => {
@@ -280,34 +346,41 @@ function AddItemCard({ products }: { products: readonly ProductPickerItem[] }) {
     }
     return result;
   }, INITIAL_ACTION_STATE);
+  const moreTrouble = Boolean(fieldError(state, "storeUrl") || fieldError(state, "note"));
 
   return (
-    <Card aria-labelledby="shopping-add-title">
-      <CardTitle id="shopping-add-title">Add an item</CardTitle>
-      <p className="muted mt-1 text-sm">Anything you need: filament, a spare part, glue sticks. Pick a product to use its store link.</p>
-      <form key={formKey} action={formAction} className="mt-4 flex flex-col gap-4">
+    <Section title="Add an item" className="shopping-add">
+      <form key={formKey} action={formAction} className="mt-1 flex flex-col gap-4">
         <Field label="What to buy" error={fieldError(state, "title")} hint="Leave blank when you pick a product below.">
           <Input name="title" defaultValue={fieldValue(state, "title")} maxLength={200} autoComplete="off" />
         </Field>
         <Field label="Product" optional error={fieldError(state, "productId")}>
           <ProductPicker items={products} name="productId" defaultValue={fieldValue(state, "productId")} footer={null} placeholder="Search your products" />
         </Field>
-        <div className="flex flex-wrap gap-4">
-          <Field label="How many?" error={fieldError(state, "quantity")}>
-            <QuantityStepper name="quantity" defaultValue={Number(fieldValue(state, "quantity")) || 1} min={1} max={999} />
-          </Field>
-        </div>
-        <Field label="Store link" optional error={fieldError(state, "storeUrl")} hint="For a product, its own store link is used when this is blank.">
-          <Input name="storeUrl" type="url" inputMode="url" placeholder="https://" defaultValue={fieldValue(state, "storeUrl")} autoComplete="off" />
+        <Field label="How many?" error={fieldError(state, "quantity")}>
+          <QuantityStepper name="quantity" defaultValue={Number(fieldValue(state, "quantity")) || 1} min={1} max={999} />
         </Field>
-        <Field label="Note" optional error={fieldError(state, "note")}>
-          <Input name="note" defaultValue={fieldValue(state, "note")} maxLength={500} autoComplete="off" />
-        </Field>
+        <details open={moreTrouble || undefined}>
+          <summary className="link shopping-more">More</summary>
+          <div className="mt-3 flex flex-col gap-4">
+            <Field label="Store link" optional error={fieldError(state, "storeUrl")} hint="For a product, its own store link is used when this is blank.">
+              <Input name="storeUrl" type="url" inputMode="url" placeholder="https://" defaultValue={fieldValue(state, "storeUrl")} autoComplete="off" />
+            </Field>
+            <Field label="Note" optional error={fieldError(state, "note")}>
+              <Input name="note" defaultValue={fieldValue(state, "note")} maxLength={500} autoComplete="off" />
+            </Field>
+          </div>
+        </details>
         {!state.ok ? <FormMessage state={state} /> : null}
-        <SubmitButton pendingLabel="Adding…" size="block">
+        <SubmitButton variant="secondary" pendingLabel="Adding…" size="block">
           Add to list
         </SubmitButton>
       </form>
-    </Card>
+      {rule ? (
+        <Link href="/staples/new" className="link shopping-more mt-2" data-testid="shopping-any-brand">
+          Keep any brand stocked
+        </Link>
+      ) : null}
+    </Section>
   );
 }

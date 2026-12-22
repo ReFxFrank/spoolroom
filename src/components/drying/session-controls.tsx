@@ -33,13 +33,13 @@ export function SessionControls({ sessionKey, label, compact = false }: { sessio
 
   return (
     <div className="flex flex-col gap-2">
-      <div className={compact ? "flex flex-wrap gap-2" : "grid grid-cols-2 gap-2"}>
+      <div className={compact ? "flex flex-wrap gap-2" : "flex flex-wrap gap-2 *:grow *:px-4"}>
         <Button variant="primary" size={compact ? "sm" : "default"} disabled={pending} onClick={() => run("drying.finish")}>
           <Check className="size-4" aria-hidden="true" />
           {pending ? "Saving…" : "Done drying"}
         </Button>
         <ConfirmButton
-          variant="ghost"
+          variant="secondary"
           size={compact ? "sm" : "default"}
           disabled={pending}
           confirmLabel="Tap again to cancel it"
@@ -73,7 +73,7 @@ export function StartDryingButton({
   return (
     <>
       <Button variant={variant} size={size} className={className} onClick={() => setOpen(true)} disabled={spools.length === 0}>
-        <Droplets className="size-4" aria-hidden="true" />
+        <Droplets className="size-[1.125rem]" aria-hidden="true" />
         {label}
       </Button>
       <StartDryingSheet open={open} onClose={() => setOpen(false)} spools={spools} methods={methods} />

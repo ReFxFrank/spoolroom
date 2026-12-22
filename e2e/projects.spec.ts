@@ -42,7 +42,10 @@ test("projects: make one, add prints, totals, filter, done and delete", async ({
 
   // Make a project (the form sits in "New project" once any project exists).
   const newForm = page.getByTestId("project-new-form");
-  if (!(await newForm.isVisible())) await page.getByText("New project", { exact: true }).click();
+  const newButton = page.getByRole("button", { name: "New project", exact: true });
+  // The list loads after the heading: wait for whichever of the two this household gets.
+  await expect(newForm.or(newButton)).toBeVisible();
+  if (await newButton.isVisible()) await newButton.click();
   await waitForHydrated(newForm.getByRole("button", { name: "Make project" }));
   await newForm.getByLabel("Name").fill(shelves);
   await newForm.getByLabel("Note").fill("Left wall, four brackets per shelf");

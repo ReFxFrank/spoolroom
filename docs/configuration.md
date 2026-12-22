@@ -13,7 +13,7 @@ docker compose up -d
 > `.gitignore`; never commit it, paste it into a chat or attach it to an issue.
 
 Most day-to-day settings are not in `.env` but in the app: **Settings** (general defaults,
-labels, catalogs, drying, people, alerts, label photo spending cap, backups).
+3D spools on this device, labels, catalogs, drying, people, alerts, label photo spending cap, backups).
 
 - [Required](#required)
 - [Optional features](#optional-features)
@@ -38,7 +38,8 @@ tokens stored in the database); leaving it in is harmless.
 
 ## Optional features
 
-Each of these is off, with a "Not configured" note in Settings, until its key is set.
+Each of these is off until its key is set, and Settings says so ("Not configured", "Not set up" or
+"Needs setup").
 
 ### Claude: label photos, order import, print name translation
 
@@ -52,8 +53,8 @@ These three features only work when all of this is in place:
 2. the server can reach `api.anthropic.com` over HTTPS;
 3. the switches in **Settings › Label photos** are on, and this month's spend is under your cap.
 
-If any of these is missing, the features show "Not configured" or are turned off, and the rest of
-SPOOLROOM works as usual. Nothing else depends on them.
+If any of these is missing, label photos and order import say why they can't be used, print names stay
+as they are, and the rest of SPOOLROOM works as usual. Nothing else depends on them.
 
 The key stays on the server: it is never logged and never sent to the browser. Photos and order
 text are sent to Anthropic's API for reading and are **not stored** by SPOOLROOM. Spend is limited

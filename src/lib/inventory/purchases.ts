@@ -1,6 +1,6 @@
 // Purchases (orders / receipts) and receiving against an order.
 import "server-only";
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { purchases, spools, type Purchase } from "@/db/schema/inventory";
 import { definedOnly, parseInput, type DbLike } from "./db";
 import { InventoryError, isUniqueViolation } from "./errors";
@@ -61,6 +61,17 @@ export function listPurchases(db: DbLike): PurchaseListItem[] {
     const sum = t?.sum ?? null;
     return { ...p, spoolCount: t?.n ?? 0, spoolsTotalCents: sum, computedTotalCents: computeTotalCents(p, sum) };
   });
+}
+
+/** Every spool that is on a purchase, grouped by purchase and in code order: one query for the list screen. */
+export function listPurchaseSpools(db: DbLike): Map<number, SpoolListItem[]> {
+  const byPurchase = new Map<number, SpoolListItem[]>();
+  for (const s of selectSpoolItems(db, isNotNull(spools.purchaseId)).sort((a, b) => a.seq - b.seq)) {
+    const list = byPurchase.get(s.purchaseId!);
+    if (list) list.push(s);
+    else byPurchase.set(s.purchaseId!, [s]);
+  }
+  return byPurchase;
 }
 
 export interface PurchaseTotals {

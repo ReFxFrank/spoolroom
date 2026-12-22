@@ -4,10 +4,10 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { getDb } from "@/db/client";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section as PageSection } from "@/components/ui/section";
 import { KeyValueList, type KeyValueItem } from "@/components/ui/key-value";
 import { PageHeader } from "@/components/ui/page-header";
-import { Pill } from "@/components/ui/status-pill";
+import { Pill, type PillTone } from "@/components/ui/status-pill";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { LiveRefresh } from "@/components/printer-sync/live-refresh";
 import {
@@ -29,6 +29,7 @@ import { getOwnerDisplayName } from "@/lib/inventory/settings";
 import { secretsKeyMessage, secretsKeyProblem } from "@/lib/printer-sync/crypto";
 import { getPrinterSyncStatus, getSyncLog, type PrinterSyncPrinterStatus, type PrinterSyncStatus, type SyncLogEntry } from "@/lib/printer-sync/status";
 import { syncClock } from "@/lib/printer-sync/view";
+import { HashLanding } from "../hash-landing";
 import { ConnectPanel } from "./connect-panel";
 import { StatusRequestSwitch } from "./status-request-switch";
 import { LOG_KIND_LABEL } from "./sync-log-labels";
@@ -75,17 +76,20 @@ async function PrinterSettingsData({ searchParams }: { searchParams: SearchParam
   const accountLog = getSyncLog(db, { serial: null, limit: 60 });
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4 lg:gap-5">
+    <div className="flex max-w-2xl flex-col gap-12">
+      <HashLanding />
       <SyncBanners banners={banners} reconnectHref={isOwner ? RECONNECT_HREF : undefined} />
 
       <Section
         id="printers-account"
         title="Bambu account"
         description="SPOOLROOM reads what your Bambu printers report through Bambu Cloud: which spool is in each AMS slot and how much each print used."
-        aside={<PhaseChip status={status} />}
       >
+        <p className="headline mb-3 data-hot:text-hot" data-testid="sync-phase" data-hot={phaseTone(status.phase) === "hot" || undefined}>
+          {RECONNECT_PHASES.has(status.phase) ? "Sign in again" : phaseLabel(status.phase)}
+        </p>
         {status.message && status.phase !== "connected" ? (
-          <p className="muted mb-4 text-sm leading-relaxed" data-testid="sync-phase-message">
+          <p className="settings-note mb-4" data-testid="sync-phase-message">
             {status.message}
           </p>
         ) : null}
@@ -148,7 +152,7 @@ async function PrinterSettingsData({ searchParams }: { searchParams: SearchParam
       >
         <ConnectionFacts status={status} now={now} />
         {status.printers.length > 0 ? (
-          <div className="mt-5 flex flex-col gap-5">
+          <div className="settings-parts mt-6">
             {status.printers.map((p) => (
               <PrinterDiagnostics
                 key={p.serial}
@@ -165,7 +169,7 @@ async function PrinterSettingsData({ searchParams }: { searchParams: SearchParam
         <LogDetails title="Account and connection history" entries={accountLog} now={now} />
       </Section>
 
-      <Link href="/printers" className="link inline-flex min-h-11 items-center gap-0.5 self-start text-sm lg:min-h-0">
+      <Link href="/printers" className="link inline-flex min-h-11 items-center gap-0.5 self-start text-sm lg:min-h-6">
         Open the Printers screen (AMS slots)
         <ChevronRight className="size-4" aria-hidden="true" />
       </Link>
@@ -204,15 +208,6 @@ function MemberAccountSummary({
   );
 }
 
-function PhaseChip({ status }: { status: PrinterSyncStatus }) {
-  return (
-    <Pill tone={phaseTone(status.phase)} className="shrink-0">
-      <span className="pill-dot" aria-hidden="true" />
-      <span data-testid="sync-phase">{phaseLabel(status.phase)}</span>
-    </Pill>
-  );
-}
-
 function When({ at, now, empty = "Never" }: { at: number | null; now: number; empty?: string }) {
   if (at === null) return <span className="text-fg-muted">{empty}</span>;
   return (
@@ -248,8 +243,8 @@ function ConnectionFacts({ status, now }: { status: PrinterSyncStatus; now: numb
   return <KeyValueList items={items} columns={2} />;
 }
 
-function onlineTone(online: boolean | null): "green" | "zinc" | "muted" {
-  return online === true ? "green" : online === false ? "zinc" : "muted";
+function onlineTone(online: boolean | null): PillTone {
+  return online === true ? "neutral" : online === false ? "outline" : "quiet";
 }
 
 function PrinterDiagnostics({
@@ -293,14 +288,14 @@ function PrinterDiagnostics({
   ];
 
   return (
-    <section className="surface-raised flex flex-col gap-3 p-3" aria-labelledby={`diag-${p.serial}`} data-testid={`sync-printer-${p.serial}`}>
+    <section className="flex flex-col gap-3" aria-labelledby={`diag-${p.serial}`} data-testid={`sync-printer-${p.serial}`}>
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 id={`diag-${p.serial}`} className="text-sm font-semibold text-fg">
+          <h3 id={`diag-${p.serial}`} className="settings-sub">
             {p.name}
           </h3>
-          <p className="muted text-xs">
-            {p.productName ?? "Bambu printer"} · <span className="mono">{p.serial}</span>
+          <p className="row-sub">
+            {p.productName ?? "Bambu printer"} · <span className="code text-xs break-all">{p.serial}</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -308,7 +303,7 @@ function PrinterDiagnostics({
             <span className="pill-dot" aria-hidden="true" />
             {p.online === true ? "Online" : p.online === false ? "Offline" : "Online state unknown"}
           </Pill>
-          <Pill tone={p.hasFullFrame ? "green" : "muted"}>{p.hasFullFrame ? "Full picture" : "Waiting for full status"}</Pill>
+          <Pill tone={p.hasFullFrame ? "neutral" : "outline"}>{p.hasFullFrame ? "Full picture" : "Waiting for full status"}</Pill>
         </div>
       </header>
       <KeyValueList items={items} columns={2} />
@@ -341,15 +336,15 @@ function PrinterDiagnostics({
 function LogDetails({ title, entries, now }: { title: string; entries: SyncLogEntry[]; now: number }) {
   return (
     <details className="group mt-2">
-      <summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm lg:min-h-0">
+      <summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm lg:min-h-6">
         {title} ({entries.length === 60 ? "latest 60" : entries.length})
       </summary>
       {entries.length === 0 ? (
         <p className="muted mt-2 text-sm">Nothing yet.</p>
       ) : (
-        <ol className="mt-2 flex flex-col divide-y divide-line text-sm">
+        <ol className="rows rows-closed mt-2 text-sm">
           {entries.map((e) => (
-            <li key={e.id} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-3">
+            <li key={e.id} className="settings-log">
               <time dateTime={isoTime(e.at)} className="shrink-0 text-xs text-fg-muted tabular sm:w-36 sm:text-sm">
                 {formatClock(e.at, now)}
               </time>
@@ -367,23 +362,16 @@ function Section({
   id,
   title,
   description,
-  aside,
   children,
 }: {
   id: string;
   title: string;
   description?: ReactNode;
-  aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <Card aria-labelledby={id}>
-      <CardHeader className="mb-0 items-start">
-        <CardTitle id={id}>{title}</CardTitle>
-        {aside}
-      </CardHeader>
-      {description ? <p className="muted mt-1 text-sm leading-relaxed">{description}</p> : null}
-      <div className="mt-4">{children}</div>
-    </Card>
+    <PageSection id={id} title={title} description={description} className="settings-section">
+      {children}
+    </PageSection>
   );
 }

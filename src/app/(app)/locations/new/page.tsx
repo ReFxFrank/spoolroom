@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
@@ -32,13 +31,6 @@ async function NewLocation({ searchParams }: { searchParams: PageProps<"/locatio
   const requested = typeof sp.parent === "string" ? Number(sp.parent) : NaN;
   const defaultParentId = options.some((o) => o.id === requested) ? requested : null;
   return (
-    <Card>
-      <LocationForm
-        action={createLocationAction}
-        parentOptions={options}
-        defaultParentId={defaultParentId}
-        submitLabel="Add location"
-      />
-    </Card>
+    <LocationForm action={createLocationAction} parentOptions={options} defaultParentId={defaultParentId} submitLabel="Add location" />
   );
 }

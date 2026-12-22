@@ -1,102 +1,87 @@
-import { Archive, Box, Layers, MapPin, Pencil, Disc3 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
-import type { LocationType } from "@/db/schema/inventory";
-import { Swatch } from "@/components/swatch";
-import { Pill } from "@/components/ui/status-pill";
+import { SpoolStand, Shelf } from "@/components/spools/stand";
+import { formatGrams, formatKg } from "@/lib/format";
 import type { LocationNode } from "@/lib/inventory/locations";
-import type { SlotSpool } from "./types";
+import type { SpoolListItem } from "@/lib/inventory/spools";
+import type { PictureRef } from "@/lib/pictures/types";
 import { LOCATION_TYPE_LABEL } from "./location-types";
 
-const MAX_SWATCHES = 8;
+const MAX_SPOOLS = 12;
 
-const TYPE_ICON: Readonly<Record<LocationType, LucideIcon>> = {
-  shelf: Layers,
-  dry_box: Box,
-  ams_slot: Disc3,
-  external_holder: Disc3,
-  other: MapPin,
-};
-
-type LocationTreeProps = {
+type Props = {
   nodes: LocationNode[];
   /** Non-archived spools directly in each location, keyed by location id. */
-  spoolsByLocation: ReadonlyMap<number, SlotSpool[]>;
+  spoolsByLocation: ReadonlyMap<number, SpoolListItem[]>;
+  pictures: ReadonlyMap<number, PictureRef>;
+  depth?: number;
 };
 
-/** Shelves, dry boxes and other places as a nested list, with the swatches of what's in each. */
-export function LocationTree({ nodes, spoolsByLocation }: LocationTreeProps) {
-  return (
-    <ul className="divide-y divide-line">
-      {nodes.map((node) => (
-        <LocationRow key={node.id} node={node} spoolsByLocation={spoolsByLocation} />
-      ))}
-    </ul>
-  );
+/** Every place as a shelf with its spools standing on it; places inside follow it, set in. */
+export function LocationTree({ nodes, spoolsByLocation, pictures, depth = 0 }: Props) {
+  return nodes.map((node) => <Place key={node.id} node={node} spoolsByLocation={spoolsByLocation} pictures={pictures} depth={depth} />);
 }
 
-function LocationRow({ node, spoolsByLocation }: { node: LocationNode; spoolsByLocation: ReadonlyMap<number, SlotSpool[]> }) {
-  const Icon = node.archivedAt ? Archive : TYPE_ICON[node.type];
+function Place({ node, spoolsByLocation, pictures, depth }: Omit<Props, "nodes" | "depth"> & { node: LocationNode; depth: number }) {
   const here = spoolsByLocation.get(node.id) ?? [];
-  const shown = here.slice(0, MAX_SWATCHES);
-  const hidden = here.length - shown.length;
   const inside = node.totalSpoolCount - node.spoolCount;
-
+  const grams = here.reduce((sum, s) => sum + s.remainingG, 0);
+  const Heading = depth === 0 ? "h2" : "h3";
+  const indent = depth ? { paddingLeft: `${Math.min(depth, 3)}rem` } : undefined;
   return (
-    <li>
-      <div className="flex items-start gap-3 py-3">
-        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[0.5rem] bg-sunken text-fg-2">
-          <Icon className="size-[1.0625rem]" aria-hidden="true" strokeWidth={1.9} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <Link
-              href={`/inventory?location=${node.id}`}
-              className="text-base font-medium text-fg hover:underline lg:text-sm"
-              aria-label={`${node.label}: show spools`}
-            >
-              {node.name}
+    <>
+      <section aria-labelledby={`place-${node.id}`} className="min-w-0">
+        <div style={indent}>
+          <div className="section-head flex-wrap">
+            <Heading id={`place-${node.id}`} className="section-title places-place-title min-w-0">
+              <Link href={`/inventory?location=${node.id}`} aria-label={`${node.label}: show spools`}>
+                {node.name}
+              </Link>
+            </Heading>
+            <Link href={`/locations/${node.id}/edit`} className="more-link" aria-label={`Edit ${node.label}`}>
+              Edit
             </Link>
-            <span className="muted text-xs">{LOCATION_TYPE_LABEL[node.type]}</span>
-            {node.archivedAt ? <Pill tone="muted">Archived</Pill> : null}
           </div>
-          <p className="muted mt-0.5 text-sm">
-            {countLabel(node.spoolCount)}
+          <p className="caption -mt-1.5 mb-2">
+            {LOCATION_TYPE_LABEL[node.type]}
+            {" · "}
+            <span className="whitespace-nowrap">{countLabel(node.spoolCount)}</span>
+            {grams > 0 ? <span className="whitespace-nowrap">, {grams >= 1000 ? formatKg(grams) : formatGrams(grams)}</span> : null}
             {inside > 0 ? ` here, ${inside} more inside` : ""}
+            {node.archivedAt ? " · Archived" : ""}
           </p>
-          {shown.length > 0 ? (
-            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2" aria-label={`Spools in ${node.name}`}>
-              {shown.map((s) => (
-                <li key={s.id} className="min-w-0">
-                  <Link href={`/inventory/${s.code}`} className="flex min-h-11 items-center rounded-md lg:min-h-0" title={s.productLabel}>
-                    <Swatch name={s.colorName} hex={s.swatchHex} size="sm" layout="stacked" className="max-w-44" />
-                  </Link>
-                </li>
-              ))}
-              {hidden > 0 ? (
-                <li className="flex items-center">
-                  <Link href={`/inventory?location=${node.id}`} className="link inline-flex min-h-11 items-center text-sm lg:min-h-0">
-                    +{hidden} more
-                  </Link>
-                </li>
-              ) : null}
-            </ul>
-          ) : null}
         </div>
-        <Link
-          href={`/locations/${node.id}/edit`}
-          className="btn btn-ghost -mr-2 w-11 shrink-0 px-0 lg:w-9"
-          aria-label={`Edit ${node.label}`}
-        >
-          <Pencil className="size-4" aria-hidden="true" />
-        </Link>
-      </div>
-      {node.children.length > 0 ? (
-        <div className="mb-2 ml-4 border-l border-line pl-3">
-          <LocationTree nodes={node.children} spoolsByLocation={spoolsByLocation} />
-        </div>
-      ) : null}
-    </li>
+        {here.length > 0 ? (
+          <Shelf aria-label={`Spools in ${node.name}`} className="places-shelf">
+            {here.slice(0, MAX_SPOOLS).map((s) => (
+              <li key={s.id} className="min-w-0">
+                <Link href={`/inventory/${s.code}`} className="stand-cell" title={s.productLabel}>
+                  <SpoolStand
+                    spool={s}
+                    picture={pictures.get(s.productId)}
+                    turn="row"
+                    facts={
+                      <span className="stand-grams">
+                        {formatGrams(s.remainingG)} <span className="stand-code">{s.code}</span>
+                      </span>
+                    }
+                  />
+                </Link>
+              </li>
+            ))}
+          </Shelf>
+        ) : inside === 0 ? (
+          <p className="places-board -mx-gutter">Nothing here</p>
+        ) : null}
+        {here.length > MAX_SPOOLS ? (
+          <div className="flex justify-end">
+            <Link href={`/inventory?location=${node.id}`} className="more-link">
+              All {here.length}
+            </Link>
+          </div>
+        ) : null}
+      </section>
+      <LocationTree nodes={node.children} spoolsByLocation={spoolsByLocation} pictures={pictures} depth={depth + 1} />
+    </>
   );
 }
 

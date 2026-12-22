@@ -335,7 +335,7 @@ one release. `apiVersion` is `1` for every `v1` answer.
       ]
     }
   ],
-  "lowStock": [                  // staples below their rule (Home's "Low stock")
+  "lowStock": [                  // staples below their rule (marked "Low" under Staples on Home)
     {
       "kind": "product",         // product | any_brand
       "name": "Bambu Lab PLA Matte Charcoal", // any_brand: "PLA Matte Charcoal · any brand"

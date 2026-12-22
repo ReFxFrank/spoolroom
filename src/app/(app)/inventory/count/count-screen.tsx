@@ -5,19 +5,22 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import { Field, Select } from "@/components/forms/field";
 import { ProductPicker } from "@/components/forms/product-picker";
+import { GlideList } from "@/components/motion/glide-list";
+import { useOfflineState, useOfflineWrite } from "@/components/offline/offline-provider";
 import { ProductThumb } from "@/components/pictures/product-thumb";
-import { Swatch } from "@/components/swatch";
-import type { PictureRef } from "@/lib/pictures/types";
-import { buttonVariants } from "@/components/ui/button";
+import { SwatchHex } from "@/components/swatch";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Row } from "@/components/ui/rows";
 import { SegmentedControl } from "@/components/ui/segmented";
-import { StatusPill } from "@/components/ui/status-pill";
+import { STATUS_LABEL } from "@/components/ui/status-pill";
 import { QuantityStepper } from "@/components/ui/stepper";
 import { useToast } from "@/components/ui/toast";
 import { pickerSwatchHex, type ProductPickerItem } from "@/lib/inventory/product-search";
-import { FILL_LABEL, FILL_LEVELS, type FillLevel } from "@/lib/inventory/weights";
-import { cn } from "@/lib/utils";
-import { useOfflineState, useOfflineWrite } from "@/components/offline/offline-provider";
+import { FILL_FRACTION, FILL_LABEL, FILL_LEVELS, type FillLevel } from "@/lib/inventory/weights";
 import { discardEntry, isQueued } from "@/lib/offline/engine";
+import type { PictureRef } from "@/lib/pictures/types";
+import { cn } from "@/lib/utils";
+import { ProductSpool } from "../_components/product-spool";
 import { undoCountedSpools } from "./actions";
 import {
   canUndo,
@@ -225,30 +228,32 @@ export function CountScreen({
   const addLabel = quantity > 1 ? `Add ${quantity} spools` : "Add spool";
 
   return (
-    // grid-cols-[minmax(0,1fr)] on phones: an implicit auto column would grow to the min-content
-    // width of the nowrap Recent chip row and push the whole page wider than the screen.
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
-      <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-4" aria-label="Count a spool" noValidate>
+    <div className="inventory-count-screen">
+      <ProductSpool item={selected} fill={FILL_FRACTION[fill]} />
+
+      <form onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-5" aria-label="Count a spool" noValidate>
         {recent.length > 0 ? (
           <div className="min-w-0">
             <p className="label" id="count-recent-label">
               Recent
             </p>
-            <div ref={recentRowRef} role="group" aria-labelledby="count-recent-label" className="chip-row -mx-0.5">
+            <div ref={recentRowRef} role="group" aria-labelledby="count-recent-label" className="inventory-recents">
               {recent.map((item) => {
                 const isSelected = item.id === productId;
                 return (
                   <button
                     key={item.id}
                     type="button"
-                    className={cn("chip max-w-[18rem] gap-2 pl-2.5", isSelected && "border-fg text-fg")}
+                    className="inventory-recent"
                     aria-pressed={isSelected}
                     onClick={() => pick(item.id)}
                   >
-                    {isSelected ? <Check className="size-3.5 shrink-0" aria-hidden="true" /> : null}
-                    <span className="shrink-0">{item.line?.trim() || item.material}</span>
-                    <Swatch name={item.colorName} hex={pickerSwatchHex(item)} size="xs" layout="inline" />
-                    <span className="sr-only">, {item.brandName}</span>
+                    <span className="inventory-recent-name">{item.colorName}</span>
+                    <SwatchHex name={item.colorName} hex={pickerSwatchHex(item)} />
+                    <span className="block truncate">
+                      <span className="sr-only">{item.brandName} </span>
+                      {item.line?.trim() || item.material}
+                    </span>
                   </button>
                 );
               })}
@@ -267,13 +272,14 @@ export function CountScreen({
               if (item) setError(null);
             }}
             onAddNew={openQuickAdd}
+            hideSummary
             placeholder="Search brand, line, color or code"
           />
         </Field>
         {items.length === 0 ? (
-          <p className="muted -mt-2 text-sm">
+          <p className="caption -mt-3">
             No products yet.{" "}
-            <button type="button" className="link min-h-11 lg:min-h-0" onClick={openQuickAdd}>
+            <button type="button" className="link min-h-11 lg:min-h-6" onClick={openQuickAdd}>
               Add your first product
             </button>{" "}
             with just brand, material, color and weight.
@@ -281,7 +287,7 @@ export function CountScreen({
         ) : (
           <button
             type="button"
-            className="link -mt-2 inline-flex min-h-11 items-center gap-1 self-start text-sm lg:min-h-0"
+            className="link -mt-3 inline-flex min-h-11 items-center gap-1 self-start text-sm lg:min-h-8"
             onClick={openQuickAdd}
           >
             <Plus className="size-4" aria-hidden="true" />
@@ -289,7 +295,7 @@ export function CountScreen({
           </button>
         )}
 
-        <div className="grid gap-4 min-[400px]:grid-cols-[auto_minmax(0,1fr)] min-[400px]:gap-3">
+        <div className="inventory-pair">
           <Field label="How many" error={error?.field === "quantity" ? error.message : undefined}>
             <QuantityStepper name="quantity" value={quantity} onChange={setQuantity} min={1} max={100} />
           </Field>
@@ -356,94 +362,75 @@ export function CountScreen({
         </div>
       </form>
 
-      <section aria-labelledby="count-session-title" className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-3">
+      <section aria-labelledby="count-session-title" className="inventory-session">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <h2 id="count-session-title" className="section-title">
             This session
           </h2>
-          <p className="muted text-sm tabular" aria-live="polite">
+          <p className="caption" aria-live="polite">
             {total === 0 ? "Nothing added yet" : `${total} ${total === 1 ? "spool" : "spools"} added`}
           </p>
         </div>
 
         {entries.length === 0 ? (
-          <p className="surface muted p-4 text-sm leading-relaxed">
-            Spools you add show here, newest first. Undo the last one if you picked the wrong product.
-          </p>
+          <p className="caption mt-2">Spools you add show here, newest first. Undo the last one if you picked the wrong product.</p>
         ) : (
-          <ol className="surface divide-y divide-line overflow-hidden">
-            {entries.map((entry) => {
-              const undoable = entry === newest && canUndo(entry, now);
-              return (
-                <li key={entry.key} className="flex items-center gap-3 px-4 py-3">
-                  <ProductThumb product={entry} picture={pictures[entry.productId]} />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      {entry.codes.length > 0 ? (
-                        <Link
-                          href={`/inventory/${entry.codes[0]}`}
-                          className="mono text-xs text-fg-2 underline-offset-2 hover:underline"
-                        >
-                          {codeRange(entry.codes)}
-                        </Link>
-                      ) : (
-                        <span className="text-xs text-fg-muted">{offline.ready && entry.queuedKey && !queuedKeys.has(entry.queuedKey) ? "Synced" : "Waiting to sync"}</span>
-                      )}
-                      <span className="truncate text-sm font-medium text-fg">
-                        {entry.brandName} {entry.shortLabel}
-                      </span>
-                    </div>
-                    <Swatch
-                      name={entry.colorName}
-                      hex={pickerSwatchHex({ storeHex: entry.storeHex, colorHexes: entry.colorHexes })}
-                      size="xs"
-                      layout="inline"
-                    />
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted">
-                      <StatusPill status={entry.status} />
-                      {(entry.queuedQuantity ?? entry.codes.length) > 1 ? (
-                        <span className="tabular">× {entry.queuedQuantity ?? entry.codes.length}</span>
-                      ) : null}
-                      {entry.fill !== "full" ? <span>{FILL_LABEL[entry.fill]} full</span> : null}
-                      {entry.locationLabel ? <span className="truncate">{entry.locationLabel}</span> : null}
-                    </div>
-                  </div>
-                  {undoable ? (
-                    <button
-                      type="button"
-                      className={buttonVariants({ variant: "ghost", size: "sm" })}
-                      onClick={() => handleUndo(entry)}
-                      disabled={undoing}
-                    >
-                      <Undo2 className="size-4" aria-hidden="true" />
-                      {undoing ? "Undoing…" : "Undo"}
-                      <span className="sr-only"> {entry.codes.length > 0 ? codeRange(entry.codes) : entry.shortLabel}</span>
-                    </button>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ol>
+          <>
+            <GlideList as="ol" className="rows rows-closed mt-2">
+              {entries.map((entry) => {
+                const undoable = entry === newest && canUndo(entry, now);
+                const count = entry.queuedQuantity ?? entry.codes.length;
+                const facts = [
+                  STATUS_LABEL[entry.status],
+                  count > 1 ? `× ${count}` : null,
+                  entry.fill === "full" ? null : `${FILL_LABEL[entry.fill]} full`,
+                  entry.locationLabel,
+                ].filter(Boolean);
+                return (
+                  <Row
+                    key={entry.key}
+                    leading={<ProductThumb product={entry} picture={pictures[entry.productId]} />}
+                    title={`${entry.brandName} ${entry.shortLabel}`.trim()}
+                    sub={
+                      <>
+                        <SwatchHex name={entry.colorName} hex={pickerSwatchHex({ storeHex: entry.storeHex, colorHexes: entry.colorHexes })} />
+                        <span className="block">
+                          {entry.codes.length > 0 ? (
+                            <Link href={`/inventory/${entry.codes[0]}`} className="link inline-flex min-h-11 items-center lg:min-h-6">
+                              {codeRange(entry.codes)}
+                            </Link>
+                          ) : (
+                            <span>{offline.ready && entry.queuedKey && !queuedKeys.has(entry.queuedKey) ? "Synced" : "Waiting to sync"}</span>
+                          )}
+                          , {facts.join(", ")}
+                        </span>
+                      </>
+                    }
+                    action={
+                      undoable ? (
+                        <Button variant="ghost" size="sm" onClick={() => handleUndo(entry)} disabled={undoing}>
+                          <Undo2 className="size-4" aria-hidden="true" />
+                          {undoing ? "Undoing…" : "Undo"}
+                          <span className="sr-only"> {entry.codes.length > 0 ? codeRange(entry.codes) : entry.shortLabel}</span>
+                        </Button>
+                      ) : undefined
+                    }
+                  />
+                );
+              })}
+            </GlideList>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Link href="/inventory" className={buttonVariants()}>
+                <Check className="size-4" aria-hidden="true" />
+                Done, view inventory
+              </Link>
+              <Button variant="ghost" onClick={() => writeSessionEntries([])}>
+                Clear this list
+              </Button>
+            </div>
+            <p className="caption mt-2">Clearing the list keeps the spools; it only starts a fresh count.</p>
+          </>
         )}
-
-        {entries.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href="/inventory" className={buttonVariants({ variant: "secondary" })}>
-              <Check className="size-4" aria-hidden="true" />
-              Done, view inventory
-            </Link>
-            <button
-              type="button"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
-              onClick={() => writeSessionEntries([])}
-            >
-              Clear this list
-            </button>
-          </div>
-        ) : null}
-        {entries.length > 0 ? (
-          <p className="muted text-xs">Clearing the list keeps the spools; it only starts a fresh count.</p>
-        ) : null}
       </section>
 
       <QuickProductSheet

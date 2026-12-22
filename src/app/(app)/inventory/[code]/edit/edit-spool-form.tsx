@@ -9,6 +9,7 @@ import { FormMessage } from "@/components/forms/form-message";
 import { ProductPicker } from "@/components/forms/product-picker";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { buttonVariants } from "@/components/ui/button";
+import { Section } from "@/components/ui/section";
 import { useToast } from "@/components/ui/toast";
 import type { ProductPickerItem } from "@/lib/inventory/product-search";
 import type { NavigatingActionState } from "../../_lib/action-helpers";
@@ -62,12 +63,12 @@ export function EditSpoolForm({
   const detailHref = `/inventory/${spool.code}`;
 
   return (
-    <form action={formAction} className="flex max-w-2xl flex-col gap-4" noValidate>
+    <form action={formAction} className="flex max-w-2xl flex-col gap-9" noValidate>
       <input type="hidden" name="spoolId" value={spool.id} />
 
-      <section className="surface flex flex-col gap-5 p-4 lg:p-5" aria-label="Product and price">
+      <section className="flex flex-col gap-5" aria-label="Product and price">
         {productArchived ? (
-          <p className="muted text-sm">
+          <p className="caption">
             This spool&rsquo;s product is archived, so it can&rsquo;t be changed here. Unarchive it in the catalog first.
           </p>
         ) : (
@@ -103,7 +104,7 @@ export function EditSpoolForm({
         </div>
       </section>
 
-      <section className="surface flex flex-col gap-5 p-4 lg:p-5" aria-label="Dates">
+      <Section title="Dates">
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Ordered" error={fieldError(state, "orderedAt")} optional>
             <Input type="date" name="orderedAt" max={today} defaultValue={value("orderedAt")} />
@@ -123,9 +124,9 @@ export function EditSpoolForm({
             <Input type="date" name="driedAt" max={today} defaultValue={value("driedAt")} />
           </Field>
         </div>
-      </section>
+      </Section>
 
-      <section className="surface flex flex-col gap-5 p-4 lg:p-5" aria-label="Batch and notes">
+      <section className="flex flex-col gap-5 border-t border-line pt-6" aria-label="Batch and notes">
         <Field label="Batch number" error={fieldError(state, "batchNumber")} optional>
           <Input name="batchNumber" autoComplete="off" defaultValue={value("batchNumber")} />
         </Field>

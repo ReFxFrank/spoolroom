@@ -260,11 +260,11 @@ export function pickHexes(pick: Pick<CatalogPick, "hex" | "hexes">): string | re
  * automatic download is turned off. Null availability (not loaded yet) reads as downloading.
  */
 export function availabilityNote(a: CatalogAvailability | null): string {
-  if (a?.hasData) return "This brand has no lines in the catalog yet — enter it yourself.";
-  if (a?.refreshing || !a) return "Catalogs are still downloading — or enter it yourself.";
+  if (a?.hasData) return "This brand has no lines in the catalog yet. Enter it yourself.";
+  if (a?.refreshing || !a) return "Catalogs are still downloading. You can enter it yourself.";
   if (a.lastError) return "Catalogs couldn't be downloaded. Check Settings › Catalogs, or enter it yourself.";
   if (a.autoDisabled) return "Catalogs aren't downloaded yet. Use Update now in Settings › Catalogs, or enter it yourself.";
-  return "Catalogs are still downloading — or enter it yourself.";
+  return "Catalogs are still downloading. You can enter it yourself.";
 }
 
 /**

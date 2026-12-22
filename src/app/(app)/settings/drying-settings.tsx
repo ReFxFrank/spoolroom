@@ -56,11 +56,13 @@ export function DryingSettings({
         error={fieldError(state, "defaultDays")}
         required
       >
-        <NumberInput name="defaultDays" unit="days" inputMode="numeric" defaultValue={state.values?.defaultDays ?? String(value.defaultDays)} className="max-w-40" />
+        <div className="max-w-52">
+          <NumberInput name="defaultDays" unit="days" inputMode="numeric" defaultValue={state.values?.defaultDays ?? String(value.defaultDays)} />
+        </div>
       </Field>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="label">Different for some types</legend>
+        <legend className="settings-sub mb-1">Different for some types</legend>
         {rows.length === 0 ? <p className="muted text-sm">None. Every type uses the default.</p> : null}
         {rows.map((row, i) => (
           <div key={row.id} className="flex items-end gap-2">
@@ -104,7 +106,9 @@ export function DryingSettings({
 
       <p className="muted text-sm">Spools in a location of type “dry box” and spools drying right now are never flagged.</p>
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pendingLabel="Saving…">Save drying settings</SubmitButton>
+        <SubmitButton variant="secondary" pendingLabel="Saving…">
+          Save drying settings
+        </SubmitButton>
       </div>
       <FormMessage state={state} />
     </form>

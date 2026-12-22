@@ -1,6 +1,5 @@
 "use client";
 
-import { Printer } from "lucide-react";
 import Link from "next/link";
 import { useActionState } from "react";
 import { INITIAL_ACTION_STATE, type ActionState } from "@/components/forms/action-state";
@@ -33,24 +32,23 @@ export function LabelCard({
 
   return (
     <div className="flex flex-col gap-3">
-      {printedLabel ? (
-        <form action={formAction} className="flex flex-wrap items-center justify-between gap-2">
-          <input type="hidden" name="spoolId" value={spoolId} />
-          <p className="text-sm text-fg-2" data-testid="label-printed">
-            Label printed {printedLabel}
-          </p>
-          <SubmitButton variant="ghost" size="sm" pendingLabel="Clearing…">
-            Clear<span className="sr-only"> the printed label date</span>
-          </SubmitButton>
-        </form>
-      ) : (
-        <p className="text-sm text-fg-2">No label printed yet.</p>
-      )}
+      <div className="spool-line">
+        {printedLabel ? <p data-testid="label-printed">Label printed {printedLabel}</p> : <p>No label printed yet.</p>}
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          {printedLabel ? (
+            <form action={formAction}>
+              <input type="hidden" name="spoolId" value={spoolId} />
+              <SubmitButton variant="ghost" size="sm" pendingLabel="Clearing…">
+                Clear<span className="sr-only"> the printed label date</span>
+              </SubmitButton>
+            </form>
+          ) : null}
+          <Link href={printHref} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            Print label
+          </Link>
+        </div>
+      </div>
       {state.ok ? null : <FormMessage state={state} />}
-      <Link href={printHref} className={buttonVariants({ variant: "secondary" })}>
-        <Printer className="size-4" aria-hidden="true" />
-        Print label
-      </Link>
     </div>
   );
 }

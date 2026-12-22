@@ -28,9 +28,9 @@ export function BrandForm({ mode, brandId, initialValues, cancelHref }: BrandFor
   const errors = state.fieldErrors ?? {};
 
   return (
-    <form action={formAction} noValidate className="flex flex-col gap-5">
+    <form action={formAction} noValidate className="catalog-form">
       {brandId ? <input type="hidden" name="id" value={brandId} /> : null}
-      <section key={state.seq ?? 0} className="surface flex flex-col gap-5 p-4 lg:p-5" aria-label="Brand">
+      <section key={state.seq ?? 0} className="catalog-group" aria-label="Brand">
         <Field label="Name" required error={errors.name}>
           <Input name="name" defaultValue={values.name} autoComplete="off" maxLength={120} autoFocus={mode === "create"} />
         </Field>
@@ -69,11 +69,11 @@ export function BrandForm({ mode, brandId, initialValues, cancelHref }: BrandFor
 
       <FormMessage state={state} />
 
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+      <div className="catalog-actions sticky-actions">
         <Link href={cancelHref} className={buttonVariants({ variant: "secondary" })}>
           Cancel
         </Link>
-        <SubmitButton size="block" className="sm:w-auto" pendingLabel={mode === "create" ? "Adding…" : "Saving…"}>
+        <SubmitButton size="block" className="lg:w-auto" pendingLabel={mode === "create" ? "Adding…" : "Saving…"}>
           {mode === "create" ? "Add brand" : "Save changes"}
         </SubmitButton>
       </div>

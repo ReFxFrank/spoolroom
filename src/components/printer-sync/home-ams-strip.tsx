@@ -1,136 +1,122 @@
-import { ChevronRight, CircleHelp, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { Swatch } from "@/components/swatch";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import type { HomeStripView, SlotView } from "@/lib/printer-sync/view";
+import { filamentScene } from "@/components/pictures/specs";
+import { Shelf } from "@/components/spools/stand";
+import { StudioView } from "@/components/studio/studio-view";
+import { SwatchHex } from "@/components/swatch";
+import { MoreLink, Section } from "@/components/ui/section";
 import { formatGrams } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { slotHref } from "@/lib/home/print";
+import { pictureUrl } from "@/lib/pictures/types";
+import type { HomeStripView, SlotView } from "@/lib/printer-sync/view";
 import { LiveRefresh } from "./live-refresh";
 import { PutBackButton } from "./put-back-button";
-import { SlotPicture } from "./slot-picture";
-import { RECONNECT_HREF, type SyncBanner } from "./printer-sync-logic";
+
+/** A spool's feet on the board's front edge, as on every shelf. */
+const STAND_ZOOM = 3.41;
 
 /**
- * Home: the AMS strip. Each synced printer with its slots (picture, swatch, hex, name, code, grams), the active
- * slot ringed, plus how many questions and drift badges wait on the Printers screen. Live: it
- * re-renders when the printers report something (LiveRefresh, like the Printers screen).
+ * Home: what is loaded, one board per printer with its slots side by side, an empty slot an empty
+ * place. Live: the page renders again when the printers report something (LiveRefresh, like the
+ * Printers screen). `doing`: what each printer is doing, by serial ("Printing, 62%").
  */
-export function HomeAmsStrip({ strip, banners }: { strip: HomeStripView; banners: readonly SyncBanner[] }) {
-  const urgent = banners.find((b) => b.key === "reconnect" || b.key === "expiring");
+export function HomeAmsStrip({ strip, doing }: { strip: HomeStripView; doing: ReadonlyMap<string, string> }) {
   return (
-    <Card aria-labelledby="home-printers" data-testid="home-ams-strip">
-      <CardHeader>
-        <CardTitle id="home-printers">Printers</CardTitle>
-        <LiveRefresh className="ml-auto mr-2" />
-        <Link href="/printers" className="link inline-flex min-h-11 items-center gap-0.5 text-sm lg:min-h-0">
-          All slots
-          <ChevronRight className="size-4" aria-hidden="true" />
-        </Link>
-      </CardHeader>
-      <div className="flex flex-col gap-3">
-        {urgent ? (
-          <Link
-            href={urgent.reconnect ? RECONNECT_HREF : "/settings/printers#connect"}
-            className={cn("flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] border px-3 py-2 text-sm font-medium text-fg", urgent.tone === "danger" ? "border-danger/40 bg-danger/10" : "border-warning/40 bg-warning/10")}
-          >
-            <TriangleAlert className={cn("size-4 shrink-0", urgent.tone === "danger" ? "text-danger" : "text-warning")} aria-hidden="true" />
-            {urgent.title}
-          </Link>
-        ) : null}
-        {strip.openCount > 0 || strip.driftCount > 0 ? (
-          <Link href="/printers" className="flex min-h-11 items-center gap-2 text-sm font-medium text-hotend-text hover:underline lg:min-h-0">
-            <CircleHelp className="size-4 shrink-0" aria-hidden="true" />
-            {[
-              strip.openCount ? `${strip.openCount} ${strip.openCount === 1 ? "question" : "questions"} about your printers` : null,
-              strip.driftCount ? `${strip.driftCount} AMS ${strip.driftCount === 1 ? "mismatch" : "mismatches"}` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </Link>
-        ) : null}
+    <Section
+      title="In your printers"
+      data-testid="home-ams-strip"
+      action={
+        <span className="flex flex-wrap items-center justify-end gap-x-4">
+          <LiveRefresh />
+          <MoreLink href="/printers">All slots</MoreLink>
+        </span>
+      }
+    >
+      <div className="home-boards">
         {strip.printers.map((p) => (
-          <section key={p.serial} aria-label={p.name} className="flex flex-col gap-2">
-            <p className="flex items-center justify-between gap-2 text-sm">
-              <span className="flex min-w-0 items-center gap-1.5 font-medium text-fg">
-                <span
-                  aria-hidden="true"
-                  className={cn("size-2 shrink-0 rounded-full", p.online === true ? "bg-success" : "bg-fg-muted")}
-                />
-                <span className="truncate">{p.name}</span>
-                <span className="sr-only">{p.online === true ? "(online)" : p.online === false ? "(offline)" : ""}</span>
-              </span>
-              {p.print?.active && p.print.percent !== null ? (
-                <span className="shrink-0 text-xs text-fg-muted tabular">Printing · {p.print.percent}%</span>
-              ) : null}
-            </p>
+          <section key={p.serial} aria-label={p.name} className="home-board">
+            <h3 className="home-board-name">
+              {p.name} <span>{doing.get(p.serial)}</span>
+            </h3>
             {p.units.length === 0 ? (
-              <p className="muted text-xs">Waiting for the printer&rsquo;s first report.</p>
+              <p className="caption">Waiting for the printer&rsquo;s first report.</p>
             ) : (
-              <ul className="grid grid-cols-2 gap-2">
+              <Shelf>
                 {p.units.flatMap((u) =>
                   u.slots.map((s) => (
-                    <li key={s.key}>
-                      <MiniSlot slot={s} unitLabel={u.slots.length > 1 ? u.label : null} />
+                    <li key={s.key} data-active={s.active || undefined}>
+                      <Slot slot={s} unitLabel={u.slots.length > 1 && p.units.filter((x) => x.slots.length > 1).length > 1 ? u.label : null} />
                     </li>
                   )),
                 )}
-              </ul>
+              </Shelf>
             )}
           </section>
         ))}
       </div>
-    </Card>
+    </Section>
   );
 }
 
-function MiniSlot({ slot, unitLabel }: { slot: SlotView; unitLabel: string | null }) {
-  const r = slot.reading;
-  const label = unitLabel ? `${unitLabel} · ${slot.shortLabel}` : slot.shortLabel;
-  return (
-    <div
-      className={cn(
-        "flex h-full min-w-0 flex-col gap-1.5 rounded-[var(--radius-control)] p-2",
-        !slot.spool && r?.occupied === false ? "border border-dashed border-line-strong" : "bg-sunken",
-        slot.active && "ring-2 ring-hotend",
-      )}
-      data-active={slot.active || undefined}
-    >
-      <span className="truncate text-[0.6875rem] text-fg-muted">
-        {label}
-        {slot.active ? <span className="font-medium text-hotend-text"> · printing</span> : null}
-      </span>
-      {slot.spool ? (
-        <>
-          <span className="flex min-w-0 items-center gap-2">
-            <SlotPicture picture={slot.picture} drawing={slot.drawing} size="xs" className="md:size-11 md:rounded-lg" />
-            <span className="flex min-w-0 flex-col text-[0.6875rem] text-fg-muted">
-              <span className="mono truncate">{slot.spool.code}</span>
-              <span className="tabular">{formatGrams(slot.spool.remainingG)}</span>
-            </span>
+function Slot({ slot, unitLabel }: { slot: SlotView; unitLabel: string | null }) {
+  const { spool, reading: r, markedEmpty: marked } = slot;
+  const own = spool && slot.picture?.source === "own" ? slot.picture : null;
+  const drawing = slot.drawing?.kind === "filament" ? slot.drawing : null;
+  const inside = (
+    <>
+      <span className="stand" data-picture={own ? "own" : drawing ? "drawn" : undefined}>
+        {own ? (
+          // eslint-disable-next-line @next/next/no-img-element -- as in SpoolStand: signed-in route, already small
+          <img src={pictureUrl(own.key, "thumb")} alt="" width={88} height={88} loading="lazy" decoding="async" className="stand-photo" />
+        ) : drawing ? (
+          <span className="stand-spool">
+            <StudioView scene={filamentScene(drawing, { zoom: STAND_ZOOM })} turn="row" className="h-full" />
           </span>
-          <Swatch name={slot.spool.colorName} hex={slot.spool.swatchHex} size="sm" />
-        </>
-      ) : r?.occupied ? (
-        <>
-          <span className="flex min-w-0 items-center gap-2">
-            <SlotPicture picture={null} drawing={slot.drawing} size="xs" className="md:size-11 md:rounded-lg" />
-            {slot.markedEmpty ? (
-              <span className="flex min-w-0 flex-col text-[0.6875rem]" data-testid="home-slot-marked-empty">
-                <span className="mono truncate text-fg-muted">{slot.markedEmpty.code}</span>
-                <span className="font-medium text-hotend-text">Marked empty</span>
+        ) : (
+          <span className="home-place" />
+        )}
+      </span>
+      <span className="stand-text">
+        <span className="home-slot">
+          {unitLabel ? `${unitLabel}, ${slot.shortLabel.toLowerCase()}` : slot.shortLabel}
+          {slot.active ? <b>Printing</b> : null}
+        </span>
+        {spool ? (
+          <>
+            <span className="stand-name">{spool.colorName}</span>
+            <SwatchHex name={spool.colorName} hex={spool.swatchHex} />
+            <span className="stand-grams">
+              {formatGrams(spool.remainingG)} <span className="stand-code">{spool.code}</span>
+            </span>
+          </>
+        ) : r?.occupied ? (
+          <>
+            <span className="stand-name">{r.catalogColorName ?? "AMS color"}</span>
+            <SwatchHex name={r.catalogColorName ?? "AMS color"} hex={r.hex} />
+            {marked ? (
+              <span data-testid="home-slot-marked-empty">
+                <span className="stand-grams">Marked empty</span> {marked.code}
               </span>
             ) : (
-              <span className="text-[0.6875rem] font-medium text-hotend-text">Not linked yet</span>
+              <span className="stand-grams">Not linked yet</span>
             )}
-          </span>
-          {slot.markedEmpty && slot.locationId !== null ? (
-            <PutBackButton locationId={slot.locationId} spoolId={slot.markedEmpty.id} code={slot.markedEmpty.code} />
-          ) : null}
-          <Swatch name={r.catalogColorName ?? "AMS color"} hex={r.hex} size="sm" />
-        </>
-      ) : (
-        <span className="text-xs text-fg-2">{r?.occupied === false ? "Empty" : "Not reported"}</span>
-      )}
-    </div>
+          </>
+        ) : (
+          <span className="stand-name">{r?.occupied === false ? "Empty" : "Not reported"}</span>
+        )}
+      </span>
+    </>
+  );
+  if (marked && slot.locationId !== null) {
+    return (
+      <div className="stand-cell">
+        {inside}
+        <PutBackButton locationId={slot.locationId} spoolId={marked.id} code={marked.code} />
+      </div>
+    );
+  }
+  return (
+    <Link href={spool ? `/inventory/${spool.code}` : slotHref(slot.locationId)} className="stand-cell">
+      {inside}
+    </Link>
   );
 }

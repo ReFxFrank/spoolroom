@@ -5,7 +5,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getDb } from "@/db/client";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Section } from "@/components/ui/section";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { askOwnerText, isOwnerActor } from "@/lib/auth/actor";
@@ -43,12 +43,11 @@ async function HomeAssistantData() {
   const db = getDb();
   if (!isOwnerActor(session.actor)) {
     return (
-      <Card className="max-w-3xl" aria-labelledby="ha-member">
-        <CardTitle id="ha-member">Tokens</CardTitle>
-        <p className="mt-2 text-sm text-fg-2" data-testid="ha-member-note">
+      <Section title="Tokens" className="max-w-2xl">
+        <p className="settings-note" data-testid="ha-member-note">
           {askOwnerText(getOwnerDisplayName(db), "make a Home Assistant token")}
         </p>
-      </Card>
+      </Section>
     );
   }
   // APP_URL's origin; in development without APP_URL, the address this page was opened at.

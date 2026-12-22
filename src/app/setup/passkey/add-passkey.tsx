@@ -31,7 +31,7 @@ export function AddPasskey({ next, notice, existingCount }: { next: string; noti
     return (
       <div className="space-y-5" role="status">
         <p className="flex items-center gap-2 text-sm font-medium">
-          <CircleCheck aria-hidden className="size-5 text-success" />
+          <CircleCheck aria-hidden className="size-5 text-fg" />
           Passkey &ldquo;{status.passkey.nickname}&rdquo; added.
         </p>
         <p className="muted text-sm">Next time, tap &ldquo;Sign in with passkey&rdquo; on the sign-in screen.</p>
@@ -47,7 +47,7 @@ export function AddPasskey({ next, notice, existingCount }: { next: string; noti
     <div className="space-y-5">
       {notice ? (
         <p className="notice-success" data-testid="passkey-step-notice">
-          <CircleCheck aria-hidden className="size-[1.125rem] shrink-0 text-success" />
+          <CircleCheck aria-hidden className="size-[1.125rem] shrink-0 text-fg" />
           {notice}
         </p>
       ) : null}

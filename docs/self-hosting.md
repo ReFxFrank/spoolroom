@@ -263,8 +263,8 @@ usual ones: `APP_URL` is missing or not `https://`, or `WEBAUTHN_RP_ID` doesn't 
 **Passkeys don't work.** They need HTTPS on the exact host in `WEBAUTHN_RP_ID` (or `http://localhost`,
 not `127.0.0.1`). Changing the domain later means adding new passkeys; sign in with the password.
 
-**"Not configured" next to a feature.** The matching `.env` key is missing or malformed:
-[Configuration](configuration.md) lists them.
+**"Not configured", "Not set up" or "Needs setup" next to a feature.** The matching `.env`
+key is missing or malformed: [Configuration](configuration.md) lists them.
 
 **Printer sync says it is waiting or reconnecting.** See
 [Bambu printer sync › Troubleshooting](printer-sync.md#troubleshooting).
@@ -285,7 +285,7 @@ docker compose exec app node /app/ops/recover-owner.mjs
 
 It prints a link like `https://spoolroom.example.com/recover/<token>` once, to your terminal only.
 The link works once and for 30 minutes, and making a new one cancels the older one. Open it in your
-browser, choose a new password (and leave "Also remove the owner's passkeys" ticked if a device was
+browser, choose a new password (and leave the box that also removes the owner's passkeys ticked if a device was
 lost), then add a passkey on the next screen. Every other owner sign-in is signed out, the
 owner's remembered devices are forgotten and alert notifications are turned off on all of the
 owner's devices, so a lost phone stops getting them (turn them on again in **Settings › Alerts** on

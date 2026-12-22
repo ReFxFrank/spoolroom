@@ -23,8 +23,9 @@ function toastRegion(page: Page): Locator {
 }
 
 async function dismissToasts(page: Page): Promise<void> {
-  const close = page.locator(".toast-region .toast-close");
-  while ((await close.count()) > 0) await close.first().click();
+  const close = page.locator(".toast-region .toast:not([data-leaving]) .toast-close");
+  // One may leave by itself just then.
+  while ((await close.count()) > 0) await close.first().click({ timeout: 1000 }).catch(() => {});
 }
 
 function bulkBar(page: Page): Locator {
@@ -160,7 +161,7 @@ test.describe("phone", () => {
     expect(barBox.y + barBox.height, "bar ends above the Scan circle").toBeLessThanOrEqual(scanCircle.y + 1);
     expect(barBox.y, "bar in the bottom third").toBeGreaterThan(844 * 0.66);
     for (const btn of await bar.getByRole("button").filter({ visible: true }).all()) {
-      expect((await btn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      expect(Math.round((await btn.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
     }
     await expect(checkbox(page, a.code, color).locator("xpath=..")).toHaveCSS("width", "44px");
     await snap(page, testInfo, "phone-selection");

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  countState,
   currencyOptions,
   describeCatalogCounts,
   describeCatalogState,
   describeRestoreCounts,
   formatCatalogTime,
   interpretRestoreResponse,
+  peopleState,
   shortCatalogVersion,
 } from "./settings-logic";
 
@@ -81,5 +83,19 @@ describe("catalog settings helpers", () => {
     expect(describeCatalogState([{ importedAt: null, itemCount: 0, lastError: "ofd: HTTP 503" }])).toMatch(/failed/);
     expect(describeCatalogState([{ importedAt: 1, itemCount: 5, lastError: "x" }])).toMatch(/left as they were/);
     expect(describeCatalogState([{ importedAt: 1, itemCount: 5, lastError: null }])).toMatch(/once a week/);
+  });
+});
+
+describe("section index states", () => {
+  it("names a pair and counts a bigger household", () => {
+    expect(peopleState("Alex", [])).toBe("Only you");
+    expect(peopleState("Alex", ["Sam"])).toBe("Alex and Sam");
+    expect(peopleState("Alex", ["Sam", "Kim"])).toBe("3 people");
+  });
+
+  it("counts with a singular and a plain none", () => {
+    expect(countState(0, "device")).toBe("No devices");
+    expect(countState(1, "passkey")).toBe("1 passkey");
+    expect(countState(20074, "color")).toBe("20,074 colors");
   });
 });

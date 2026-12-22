@@ -7,7 +7,7 @@ import { prepareScanner } from "@/lib/scanner/engine";
 import { unlockAudio } from "@/lib/scanner/feedback";
 import { untypedHit, type ScanHit, type ScanSource } from "@/lib/scanner/formats";
 import { getScanResultHandler, registerScanResultHandler, type ScanControls, type ScanDetectedHandler } from "./scan-registry";
-import { ScannerOverlay } from "./scanner-overlay";
+import { ScannerOverlay, type ScannerOverlayHandle } from "./scanner-overlay";
 import { useKeyboardWedge } from "./use-keyboard-wedge";
 
 export type { ScanHit, ScanSource } from "@/lib/scanner/formats";
@@ -111,6 +111,7 @@ export function ScanProvider({ children }: { children: ReactNode }) {
   const pausedByHandlerRef = useRef(false);
   const wedgeStack = useRef<ScanDetectedHandler[]>([]);
   const claimStack = useRef<(() => OpenScannerOptions)[]>([]);
+  const overlayRef = useRef<ScannerOverlayHandle>(null);
 
   // Prewarm the decoder at idle so the first Scan tap opens in well under a second. The wasm
   // comes from our own origin (and the service worker precache in production).
@@ -223,7 +224,9 @@ export function ScanProvider({ children }: { children: ReactNode }) {
 
   useKeyboardWedge((text) => {
     const top = wedgeStack.current[wedgeStack.current.length - 1];
-    handleHit(untypedHit(text), "wedge", top);
+    const hit = untypedHit(text);
+    if (openRef.current) overlayRef.current?.showRead(hit);
+    handleHit(hit, "wedge", top);
   });
 
   const captureWedge = useCallback((handler: ScanDetectedHandler) => {
@@ -251,6 +254,7 @@ export function ScanProvider({ children }: { children: ReactNode }) {
     <ScanContext.Provider value={value}>
       {children}
       <ScannerOverlay
+        ref={overlayRef}
         open={open}
         onClose={closeScanner}
         onDetected={(hit, source) => handleHit(hit, source)}

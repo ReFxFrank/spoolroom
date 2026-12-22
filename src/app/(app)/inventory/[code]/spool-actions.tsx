@@ -1,25 +1,41 @@
 "use client";
 
-import { Droplets, Ellipsis, MapPin, PencilLine, Scale, TriangleAlert } from "lucide-react";
+import {
+  Archive,
+  Droplets,
+  Ellipsis,
+  PackageOpen,
+  PencilLine,
+  Printer,
+  Scale,
+  SlidersHorizontal,
+  TriangleAlert,
+} from "lucide-react";
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
-import { INITIAL_ACTION_STATE, fieldError, type ActionState } from "@/components/forms/action-state";
-import { Field, Input, NumberInput } from "@/components/forms/field";
+import { useSearchParams } from "next/navigation";
+import { useActionState, useEffect, useId, useRef, useState, type Ref } from "react";
+import { INITIAL_ACTION_STATE, fieldError } from "@/components/forms/action-state";
+import { Field, Input, NumberInput, useFieldControlProps } from "@/components/forms/field";
 import { FormMessage } from "@/components/forms/form-message";
+import { StartDryingSheet, type DryableSpool } from "@/components/drying/start-drying-sheet";
+import { Figure } from "@/components/motion/rolling-number";
+import { useOfflineWrite } from "@/components/offline/offline-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { SegmentedControl } from "@/components/ui/segmented";
 import { Sheet } from "@/components/ui/sheet";
+import { TileLink, Tiles } from "@/components/ui/tile";
 import { useToast } from "@/components/ui/toast";
 import type { SpoolStatus } from "@/db/schema/inventory";
 import { formatGrams } from "@/lib/format";
 import { statusActionLabel } from "@/lib/inventory/status";
 import { FILL_LABEL, FILL_LEVELS, remainingFromFill } from "@/lib/inventory/weights";
-import { cn } from "@/lib/utils";
+import { movePayload, outcomeState, remainingPayload, weighInPayload, type QueuedActionState } from "@/lib/offline/form-payloads";
 import { LocationChoices, type MoveLocation } from "../_components/location-choices";
 import { formatDelta, weighInPreview } from "../_lib/weigh-preview";
-import { useOfflineWrite } from "@/components/offline/offline-provider";
-import { movePayload, outcomeState, remainingPayload, weighInPayload, type QueuedActionState } from "@/lib/offline/form-payloads";
+import { actionPlan, arrivalSheet, DO_PARAM, stepWord, type ArrivalSheet } from "./action-plan";
+import { DryTile, MoveTile, StepTile, useSpoolStep, WeighTile } from "./action-tiles";
+import { gramsNumber } from "./grams-number";
 
 export interface SpoolActionsProps {
   spool: {
@@ -33,126 +49,125 @@ export interface SpoolActionsProps {
   allowedNextStatuses: readonly SpoolStatus[];
   emptySpool: { grams: number | null; source: "product" | "brand" | null; brandName: string };
   locations: readonly MoveLocation[];
-  editHref: string;
+  /** Null: a spool in this state can't go in a dryer. */
+  drying: SpoolDrying | null;
 }
 
-type Panel = null | "weigh" | "move" | "remaining" | "more";
+export interface SpoolDrying {
+  /** The session it is in now, or null. */
+  runningKey: string | null;
+  methods: readonly string[];
+  spool: DryableSpool;
+}
+
+type Panel = null | ArrivalSheet | "remaining" | "more";
 
 function gramsText(g: number | null): string {
   return g === null ? "" : String(Math.round(g * 10) / 10);
 }
 
 /**
- * Thumb-sized actions on the spool detail page: weigh in, move, status steps, and an overflow
- * with "Set remaining" and "Mark dried". Every action saves through the offline write queue
- * (src/lib/offline/engine.ts): online it is applied at once and the page refreshes; offline it is
- * kept on the phone and synced later, and the toast says so.
+ * Opens the sheet named by ?do= and drops it from the address at once (history.replaceState), so
+ * neither closing it nor Back or a reload brings it up again.
  */
-export function SpoolActions({ spool, allowedNextStatuses, emptySpool, locations, editHref }: SpoolActionsProps) {
+function useArrivalSheet(open: (sheet: ArrivalSheet) => void) {
+  const wanted = arrivalSheet(useSearchParams().get(DO_PARAM));
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  });
+  useEffect(() => {
+    if (!wanted) return;
+    // A moment later: the sheet's own dialog has to be there first.
+    const timer = setTimeout(() => {
+      openRef.current(wanted);
+      const url = new URL(window.location.href);
+      url.searchParams.delete(DO_PARAM);
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [wanted]);
+}
+
+/**
+ * What to do with this spool: four tiles for its state, everything else under "More actions". Every
+ * action saves through the offline write queue (src/lib/offline/engine.ts): online it is applied at
+ * once and the page refreshes; offline it is kept on the phone and synced later, and the toast says so.
+ */
+export function SpoolActions({
+  spool,
+  allowedNextStatuses,
+  emptySpool,
+  locations,
+  drying,
+  editHref,
+  labelHref,
+  dryingId,
+}: SpoolActionsProps & {
+  editHref: string;
+  labelHref: string;
+  /** The id of the page's Drying section, where a running session is. */
+  dryingId: string;
+}) {
   const [panel, setPanel] = useState<Panel>(null);
-  const archived = spool.status === "archived";
+  const { step, pending, error } = useSpoolStep(spool);
+  const plan = actionPlan(spool.status, allowedNextStatuses);
   const close = () => setPanel(null);
+
+  useArrivalSheet((sheet) => {
+    if (sheet === "dry" ? drying && !drying.runningKey : spool.status !== "archived") setPanel(sheet);
+  });
 
   return (
     <div className="flex flex-col gap-2">
-      {archived ? null : (
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="primary" onClick={() => setPanel("weigh")}>
-            <Scale className="size-[1.125rem]" aria-hidden="true" />
-            Weigh in
-          </Button>
-          <Button onClick={() => setPanel("move")}>
-            <MapPin className="size-[1.125rem]" aria-hidden="true" />
-            Move
-          </Button>
-        </div>
-      )}
-
-      <StatusButtons spool={spool} allowed={allowedNextStatuses} />
-
-      <div className="flex flex-wrap gap-2">
-        <Button variant="ghost" className="flex-1" onClick={() => setPanel("more")}>
-          <Ellipsis className="size-[1.125rem]" aria-hidden="true" />
-          More actions
-        </Button>
-        <Link href={editHref} className={cn(buttonVariants({ variant: "ghost" }), "flex-1")}>
-          <PencilLine className="size-[1.125rem]" aria-hidden="true" />
-          Edit details
-        </Link>
-      </div>
+      <Tiles className="spool-tiles">
+        {plan.tiles.map((t, i) => {
+          if (t === "weigh") return <WeighTile key={t} ink={i === 0} onClick={() => setPanel("weigh")} />;
+          if (t === "move") return <MoveTile key={t} onClick={() => setPanel("move")} />;
+          if (t === "dry") {
+            if (!drying) return null;
+            return drying.runningKey ? (
+              <TileLink key={t} icon={Droplets} href={`#${dryingId}`}>
+                Drying
+              </TileLink>
+            ) : (
+              <DryTile key={t} onClick={() => setPanel("dry")} />
+            );
+          }
+          return (
+            <StepTile
+              key={t.to}
+              from={spool.status}
+              to={t.to}
+              word={stepWord(spool.status, t.to)}
+              ink={i === 0 && spool.status !== "archived"}
+              disabled={pending}
+              onStep={step}
+            />
+          );
+        })}
+      </Tiles>
+      <Button className="w-full" onClick={() => setPanel("more")}>
+        <Ellipsis className="size-[1.125rem]" aria-hidden="true" />
+        More actions
+      </Button>
+      {error ? <FormMessage state={{ ok: false, message: error }} /> : null}
 
       <WeighInSheet open={panel === "weigh"} onClose={close} spool={spool} emptySpool={emptySpool} />
       <MoveSheet open={panel === "move"} onClose={close} spool={spool} locations={locations} />
+      {drying ? <StartDryingSheet open={panel === "dry"} onClose={close} spools={[drying.spool]} methods={drying.methods} /> : null}
       <RemainingSheet open={panel === "remaining"} onClose={close} spool={spool} />
       <MoreSheet
         open={panel === "more"}
         onClose={close}
         spool={spool}
+        steps={plan.moreSteps}
+        onWeigh={plan.weighInMore ? () => setPanel("weigh") : null}
         onSetRemaining={() => setPanel("remaining")}
+        editHref={editHref}
+        labelHref={labelHref}
       />
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Status buttons
-// ---------------------------------------------------------------------------
-
-function StatusButtons({ spool, allowed }: { spool: SpoolActionsProps["spool"]; allowed: readonly SpoolStatus[] }) {
-  const { toast } = useToast();
-  const save = useOfflineWrite();
-  const [state, formAction, pending] = useActionState(async (_prev: ActionState, formData: FormData) => {
-    const to = formData.get("to");
-    const target = typeof to === "string" ? (to as SpoolStatus) : spool.status;
-    const result = outcomeState(
-      await save("spool.status", { spoolId: spool.id, to: target }, `${statusActionLabel(spool.status, target)}: ${spool.code}`),
-    );
-    toast(result.message ?? (result.ok ? "Saved" : "Couldn't change the status"), { tone: result.ok ? (result.queued ? "info" : "success") : "error" });
-    return result;
-  }, INITIAL_ACTION_STATE);
-
-  if (allowed.length === 0) return null;
-  // Forward steps first, archive last; empty and archive need a second tap.
-  const steps = allowed.filter((s) => s !== "archived");
-  const canArchive = allowed.includes("archived");
-
-  return (
-    <form action={formAction} className="flex flex-col gap-2">
-      <input type="hidden" name="spoolId" value={spool.id} />
-      <div className={cn("grid gap-2", steps.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
-        {steps.map((to) =>
-          to === "empty" && spool.status !== "archived" ? (
-            <ConfirmButton
-              key={to}
-              submit
-              name="to"
-              value={to}
-              variant="secondary"
-              confirmLabel="Tap again: mark empty"
-            >
-              {statusActionLabel(spool.status, to)}
-            </ConfirmButton>
-          ) : (
-            <button
-              key={to}
-              type="submit"
-              name="to"
-              value={to}
-              disabled={pending}
-              className={buttonVariants({ variant: "secondary" })}
-            >
-              {statusActionLabel(spool.status, to)}
-            </button>
-          ),
-        )}
-      </div>
-      {canArchive ? (
-        <ConfirmButton submit name="to" value="archived" variant="ghost" confirmLabel="Tap again to archive">
-          Archive spool
-        </ConfirmButton>
-      ) : null}
-      {state.ok ? null : <FormMessage state={state} />}
-    </form>
   );
 }
 
@@ -179,7 +194,7 @@ export function WeighInSheet({
   const [gross, setGross] = useState("");
   const [empty, setEmpty] = useState(gramsText(emptySpool.grams));
   const [save, setSave] = useState<"none" | "product" | "brand">(emptySpool.grams === null ? "brand" : "none");
-  const formId = `${formIdPrefix}weigh-${spool.id}`;
+  const formId = `${formIdPrefix}weigh-${useId()}`;
 
   const saveWrite = useOfflineWrite();
   const [state, formAction, pending] = useActionState(async (_prev: QueuedActionState, formData: FormData) => {
@@ -231,18 +246,31 @@ export function WeighInSheet({
       <form id={formId} action={formAction} className="flex flex-col gap-5" noValidate>
         <input type="hidden" name="spoolId" value={spool.id} />
         <Field label="Scale reading" error={fieldError(state, "grossG")} required>
-          <NumberInput
-            ref={grossRef}
-            name="grossG"
-            unit="g"
-            enterKeyHint="done"
-            value={gross}
-            onChange={(e) => setGross(e.target.value)}
-          />
+          <ScaleInput ref={grossRef} value={gross} onChange={setGross} />
         </Field>
-        <Field label="Empty spool weight" hint={emptyHint} error={fieldError(state, "emptySpoolG")} required>
-          <NumberInput name="emptySpoolG" unit="g" value={empty} onChange={(e) => setEmpty(e.target.value)} />
-        </Field>
+
+        <div aria-live="polite">
+          <p className="spool-net-line caption">
+            <span className="font-semibold text-fg">Left on the spool</span>
+            <span>
+              {preview ? `${formatDelta(preview.deltaG, formatGrams)}, was ` : "Now "}
+              {formatGrams(spool.remainingG)}
+            </span>
+          </p>
+          <Figure value={preview ? gramsNumber(preview.remainingG) : "—"} unit={preview ? "g" : undefined} size="min(4.5rem, 18vw)" className={preview ? "mt-3" : "mt-3 text-fg-muted"} />
+          {preview?.warnings.map((w) => (
+            <p key={w} className="spool-net-warning">
+              <TriangleAlert className="mt-px size-4 shrink-0" aria-hidden="true" />
+              <span>{w}</span>
+            </p>
+          ))}
+        </div>
+
+        <div className="spool-empty-weight">
+          <Field label="Empty spool weight" hint={emptyHint} error={fieldError(state, "emptySpoolG")} required>
+            <NumberInput name="emptySpoolG" unit="g" value={empty} onChange={(e) => setEmpty(e.target.value)} />
+          </Field>
+        </div>
         {emptyChanged && empty.trim() !== "" ? (
           <Field label="Remember this empty spool weight">
             <SegmentedControl
@@ -259,37 +287,37 @@ export function WeighInSheet({
           </Field>
         ) : null}
 
-        <div className="surface-raised flex flex-col gap-2 p-3" aria-live="polite">
-          {preview ? (
-            <>
-              <p className="flex items-baseline justify-between gap-3">
-                <span className="text-sm text-fg-2">Remaining</span>
-                <span className="text-lg font-semibold text-fg tabular">{formatGrams(preview.remainingG)}</span>
-              </p>
-              <p className="flex items-baseline justify-between gap-3 text-xs text-fg-muted">
-                <span>Was {formatGrams(spool.remainingG)}</span>
-                <span className="tabular">{formatDelta(preview.deltaG, formatGrams)}</span>
-              </p>
-              {preview.warnings.map((w) => (
-                <p key={w} className="flex items-start gap-2 text-sm text-warning">
-                  <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                  <span>{w}</span>
-                </p>
-              ))}
-            </>
-          ) : (
-            <p className="text-sm text-fg-muted">
-              Remaining = scale reading − empty spool weight. Now {formatGrams(spool.remainingG)}.
-            </p>
-          )}
-        </div>
-
         <Field label="Note" error={fieldError(state, "note")} optional>
           <Input name="note" autoComplete="off" />
         </Field>
         {state.ok ? null : <FormMessage state={state} />}
       </form>
     </Sheet>
+  );
+}
+
+/** The reading, in the numbers of the big figure. */
+function ScaleInput({ ref, value, onChange }: { ref: Ref<HTMLInputElement>; value: string; onChange: (value: string) => void }) {
+  const a11y = useFieldControlProps({});
+  return (
+    <div className="spool-scale">
+      <input
+        ref={ref}
+        type="text"
+        name="grossG"
+        inputMode="decimal"
+        enterKeyHint="done"
+        autoComplete="off"
+        placeholder="0"
+        className="spool-scale-input"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        {...a11y}
+      />
+      <span className="spool-scale-unit" aria-hidden="true">
+        g
+      </span>
+    </div>
   );
 }
 
@@ -312,7 +340,7 @@ export function MoveSheet({
   formIdPrefix?: string;
 }) {
   const { toast } = useToast();
-  const formId = `${formIdPrefix}move-${spool.id}`;
+  const formId = `${formIdPrefix}move-${useId()}`;
   const save = useOfflineWrite();
   const [state, formAction, pending] = useActionState(async (_prev: QueuedActionState, formData: FormData) => {
     const payload = movePayload(formData);
@@ -374,7 +402,7 @@ function RemainingSheet({
   const { toast } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(gramsText(spool.remainingG));
-  const formId = `remaining-${spool.id}`;
+  const formId = `remaining-${useId()}`;
   const save = useOfflineWrite();
   const [state, formAction, pending] = useActionState(async (_prev: QueuedActionState, formData: FormData) => {
     const payload = remainingPayload(formData);
@@ -437,22 +465,31 @@ function RemainingSheet({
 }
 
 // ---------------------------------------------------------------------------
-// Overflow
+// Everything else
 // ---------------------------------------------------------------------------
 
 function MoreSheet({
   open,
   onClose,
   spool,
+  steps,
+  onWeigh,
   onSetRemaining,
+  editHref,
+  labelHref,
 }: {
   open: boolean;
   onClose: () => void;
   spool: SpoolActionsProps["spool"];
+  steps: readonly SpoolStatus[];
+  onWeigh: (() => void) | null;
   onSetRemaining: () => void;
+  editHref: string;
+  labelHref: string;
 }) {
   const { toast } = useToast();
   const save = useOfflineWrite();
+  const { step, pending: stepping, error } = useSpoolStep(spool);
   const [state, formAction, pending] = useActionState(async () => {
     const result = outcomeState(await save("spool.dried", { spoolId: spool.id }, `Mark ${spool.code} dried`));
     if (result.ok) {
@@ -461,23 +498,72 @@ function MoreSheet({
     }
     return result;
   }, INITIAL_ACTION_STATE as QueuedActionState);
+  const others = steps.filter((s) => s !== "archived");
 
   return (
     <Sheet open={open} onOpenChange={(o) => (o ? null : onClose())} title={`More for ${spool.code}`}>
-      <div className="flex flex-col gap-2 pb-2">
-        <Button className="justify-start" onClick={onSetRemaining} disabled={spool.status === "archived"}>
-          <PencilLine className="size-[1.125rem]" aria-hidden="true" />
-          Set remaining by hand
-        </Button>
-        <form action={formAction}>
-          <input type="hidden" name="spoolId" value={spool.id} />
-          <button type="submit" disabled={pending} className={cn(buttonVariants({ variant: "secondary" }), "w-full justify-start")}>
-            <Droplets className="size-[1.125rem]" aria-hidden="true" />
-            {pending ? "Saving…" : "Mark dried today"}
-          </button>
-        </form>
-        {state.ok ? null : <FormMessage state={state} />}
-      </div>
+      <ul className="rows spool-more">
+        {onWeigh ? (
+          <li>
+            <button type="button" className="spool-more-item" onClick={onWeigh}>
+              <Scale aria-hidden="true" />
+              Weigh in
+            </button>
+          </li>
+        ) : null}
+        {spool.status === "archived" ? null : (
+          <li>
+            <button type="button" className="spool-more-item" onClick={onSetRemaining}>
+              <SlidersHorizontal aria-hidden="true" />
+              Set remaining by hand
+            </button>
+          </li>
+        )}
+        <li>
+          <form action={formAction}>
+            <button type="submit" className="spool-more-item" disabled={pending}>
+              <Droplets aria-hidden="true" />
+              {pending ? "Saving…" : "Mark dried today"}
+            </button>
+          </form>
+        </li>
+        {others.map((to) => (
+          <li key={to}>
+            <button type="button" className="spool-more-item" disabled={stepping} onClick={() => step(to, onClose)}>
+              <PackageOpen aria-hidden="true" />
+              {statusActionLabel(spool.status, to)}
+            </button>
+          </li>
+        ))}
+        <li>
+          <Link href={labelHref} className="spool-more-item" onClick={onClose}>
+            <Printer aria-hidden="true" />
+            Print label
+          </Link>
+        </li>
+        <li>
+          <Link href={editHref} className="spool-more-item" onClick={onClose}>
+            <PencilLine aria-hidden="true" />
+            Edit details
+          </Link>
+        </li>
+        {steps.includes("archived") ? (
+          <li>
+            <ConfirmButton
+              variant="ghost"
+              className="spool-more-item"
+              confirmLabel="Tap again to archive"
+              disabled={stepping}
+              onConfirm={() => step("archived", onClose)}
+            >
+              <Archive aria-hidden="true" />
+              Archive spool
+            </ConfirmButton>
+          </li>
+        ) : null}
+      </ul>
+      {state.ok ? null : <FormMessage state={state} className="mt-3" />}
+      {error ? <FormMessage state={{ ok: false, message: error }} className="mt-3" /> : null}
     </Sheet>
   );
 }

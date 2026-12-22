@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
-import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { getDb } from "@/db/client";
 import { PRINTER_MODELS } from "@/db/schema/inventory";
@@ -47,24 +46,22 @@ async function NewAccessory({ searchParams }: { searchParams: PageProps<"/access
   const returnTo = one(sp.returnTo);
   const back = returnTo === "/printers" ? "/printers" : "/accessories";
   return (
-    <Card>
-      <AccessoryForm
-        action={createAccessoryAction}
-        initial={{
-          kind,
-          nozzleDiameterMm: diameter,
-          nozzleMaterial: isNozzleMaterial(material) ? material : null,
-          plateType: isPlateType(plate) ? plate : null,
-          fitsModels: installOn && printer && printer.model.toLowerCase() !== "other" ? [printer.model] : [],
-        }}
-        fitsOptions={fitsModelOptions(db, PRINTER_MODELS)}
-        locations={stockLocationOptions(db)}
-        installOn={installOn}
-        returnTo={back}
-        cancelHref={back}
-        catalog={listAccessoryCatalog(db)}
-        submitLabel={installOn ? `Add and install on ${installOn.printerName}` : "Add"}
-      />
-    </Card>
+    <AccessoryForm
+      action={createAccessoryAction}
+      initial={{
+        kind,
+        nozzleDiameterMm: diameter,
+        nozzleMaterial: isNozzleMaterial(material) ? material : null,
+        plateType: isPlateType(plate) ? plate : null,
+        fitsModels: installOn && printer && printer.model.toLowerCase() !== "other" ? [printer.model] : [],
+      }}
+      fitsOptions={fitsModelOptions(db, PRINTER_MODELS)}
+      locations={stockLocationOptions(db)}
+      installOn={installOn}
+      returnTo={back}
+      cancelHref={back}
+      catalog={listAccessoryCatalog(db)}
+      submitLabel={installOn ? `Add and install on ${installOn.printerName}` : "Add"}
+    />
   );
 }

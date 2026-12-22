@@ -113,25 +113,27 @@ screen and keeps working offline.
 - **Android (Chrome):** open it, tap the **⋮** menu, then **Install app**.
 - **Desktop (Chrome, Edge):** click the install icon in the address bar.
 
-Sign in once in the installed app and add a passkey for that device under **Settings**.
+Sign in once in the installed app and add a passkey for that device under **Settings › Passkeys**.
 
 ## 6. Turn on the optional features
 
-Everything else works without these. Each one says "Not configured" in Settings until it is set up.
+Everything else works without these. Settings shows which ones aren't ready yet ("Not connected",
+"Not configured" or "Not set up").
 
 | Feature | What to do |
 | --- | --- |
 | **Bambu printer sync** (live AMS, grams per print, print history) | Already has its key from the setup script. Connect your Bambu account in **Settings › Printers**. Read [Bambu printer sync](printer-sync.md) first. |
 | **Label photos, order import, print name translation** (Claude) | Needs **your own** Anthropic API key (usage is billed to you) and a server that can reach Anthropic's API. Create a key at [console.anthropic.com](https://console.anthropic.com), put it in `.env` as `ANTHROPIC_API_KEY=...`, run `docker compose up -d`. Set your monthly spending cap in **Settings › Label photos** (default $50). Without a key these three stay off. |
-| **Phone notifications** | Already has its keys. On each phone, open **Settings › Alerts** and turn notifications on. On iPhone this works in the installed app (step 5). |
+| **Phone notifications** | Already has its keys. On each phone, open **Settings › Alerts** and tap **Turn on notifications on this device**. On iPhone this works in the installed app (step 5). |
 | **Discord alerts** | Paste a Discord channel webhook URL in **Settings › Alerts**. |
 | **TV dashboard** | A Roku channel you build once and install yourself; on first start the TV asks for your SPOOLROOM address: see [roku/README.md](../roku/README.md). |
 
 ## 7. Invite your household
 
-**Settings › People › Invite** creates a one-use link. Send it to the person; they open it, choose
-a name and add a passkey and/or password. Household members can do everything except admin, and
-SPOOLROOM notes who did what ("Weighed by Sam").
+In **Settings › People**, under **Invite someone**, type the person's name and tap **Create invite
+link**. Send them the link (it works once, for 24 hours); they open it, choose a sign-in name and add
+a passkey and/or password. Household members can do everything except admin, and SPOOLROOM
+notes who did what ("by Sam" in a spool's history).
 
 ## Try it on your computer first
 
@@ -155,7 +157,7 @@ The phone app and phone notifications need a real domain with HTTPS.
 
 On a brand-new install, **Home** offers **Load sample data**: a made-up household of about 40
 spools, orders, printers and six months of history, so you can look at every screen before you add
-your own. One tap on **Remove sample data** takes it out again (see
+your own. **Remove sample data** on Home (tap it twice) takes it out again (see
 [Sample data](user-guide.md#sample-data)).
 
 To move to a real server later, download a backup in **Settings** and restore it on the new install

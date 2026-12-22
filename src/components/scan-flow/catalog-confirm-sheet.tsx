@@ -1,23 +1,19 @@
 "use client";
 
-import { BookOpenCheck, PackageCheck } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { addCatalogScanAction } from "@/app/(app)/scan/actions";
-import { fieldError, INITIAL_ACTION_STATE } from "@/components/forms/action-state";
+import { INITIAL_ACTION_STATE } from "@/components/forms/action-state";
+import { ProductThumb } from "@/components/pictures/product-thumb";
 import { Swatch } from "@/components/swatch";
-import { Button } from "@/components/ui/button";
-import { Field, Input, NumberInput, Select } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { SegmentedControl } from "@/components/ui/segmented";
 import { Sheet } from "@/components/ui/sheet";
 import { Pill } from "@/components/ui/status-pill";
-import { QuantityStepper } from "@/components/ui/stepper";
 import type { CatalogFormat } from "@/lib/catalog/types";
-import { formatMoney } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { ConfirmFields, ConfirmFooter, OtherwiseLine } from "./confirm-fields";
 import type { ConfirmSaved } from "./confirm-sheet";
 import {
-  addButtonLabel,
   catalogDetail,
   catalogHeading,
   catalogProvenance,
@@ -26,10 +22,11 @@ import {
   initialCandidateId,
   ownedInPackaging,
   packagingHint,
-  receiveButtonLabel,
   receiveCount,
+  sealedText,
 } from "./flow-logic";
 import type { CatalogCandidateView, CatalogScanView, ScanSaveState } from "./flow-types";
+import { OpenedBox } from "./opened-box";
 
 type CatalogConfirmSheetProps = {
   open: boolean;
@@ -57,6 +54,11 @@ const PACK_OPTIONS = [
 
 function swatchHex(c: CatalogCandidateView): string | readonly string[] | null {
   return c.hexes.length > 1 ? c.hexes : (c.hex ?? c.hexes[0] ?? null);
+}
+
+/** A catalog color as the pictures want it, in the packaging that is chosen. */
+function candidateLook(c: CatalogCandidateView, format: CatalogFormat | null) {
+  return { colorName: c.colorName, storeHex: c.hex, colorHexes: c.hexes, format: format ?? "spool", line: c.line, material: c.material } as const;
 }
 
 /**
@@ -100,7 +102,6 @@ export function CatalogConfirmSheet({
   const formId = `scan-catalog-${uid}`;
   const chosen = candidates.find((c) => c.catalogItemId === chosenId) ?? null;
   const several = candidates.length > 1;
-  const lastPaid = view.defaults.lastPricePaidCents;
 
   const pack = chosen ? effectivePackFormat(chosen.format, packFormat) : packFormat;
   const owned = chosen?.owned?.[pack] ?? null;
@@ -148,7 +149,6 @@ export function CatalogConfirmSheet({
   }
 
   const provenanceFor = chosen ?? candidates[0];
-  const primaryLabel = !chosen ? "Pick the color first" : receiving ? receiveButtonLabel(receiveN) : addButtonLabel(quantity);
 
   return (
     <Sheet
@@ -165,93 +165,79 @@ export function CatalogConfirmSheet({
         </>
       }
       footer={
-        <div className="flex w-full flex-col gap-2">
-          {ordered.length > 0 ? (
-            <Button
-              variant="ghost"
-              size="block"
-              disabled={pending}
-              onClick={() => {
-                setState(INITIAL_ACTION_STATE);
-                setAddInstead(receiving);
-              }}
-            >
-              {receiving ? "Add as new spool instead" : "Mark the ordered spool received instead"}
-            </Button>
-          ) : null}
-          <Button
-            type="submit"
-            form={formId}
-            variant="primary"
-            size="block"
-            disabled={pending || !chosen || archived}
-            data-testid="scan-confirm-primary"
-          >
-            {pending ? (receiving ? "Saving…" : "Adding…") : primaryLabel}
-          </Button>
-        </div>
+        <ConfirmFooter
+          formId={formId}
+          pending={pending}
+          disabled={!chosen || archived}
+          receiving={receiving}
+          hasOrder={ordered.length > 0}
+          onSwitch={() => {
+            setState(INITIAL_ACTION_STATE);
+            setAddInstead(receiving);
+          }}
+          count={receiving ? receiveN : quantity}
+          label={chosen ? undefined : "Pick the color first"}
+          error={state.ok ? null : (state.fieldErrors?.catalogItemId ?? state.message)}
+        />
       }
     >
-      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4 pb-1" noValidate data-testid="scan-catalog-sheet">
+      <form id={formId} onSubmit={handleSubmit} noValidate data-testid="scan-catalog-sheet">
         {several ? (
-          <fieldset className="flex min-w-0 flex-col gap-1.5" data-testid="scan-catalog-candidates">
-            <legend className="label mb-1.5">Pick the one on the box</legend>
-            <div className="surface divide-y divide-line overflow-hidden">
-              {candidates.map((c) => {
-                const selected = c.catalogItemId === chosenId;
-                return (
-                  <label
-                    key={c.catalogItemId}
-                    data-testid="scan-catalog-candidate"
-                    className={cn(
-                      "flex min-h-[3.25rem] cursor-pointer items-start gap-3 px-3 py-2.5 transition-colors duration-150 ease-out hover:bg-hover",
-                      selected && "bg-hotend-soft",
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name={`${uid}-candidate`}
-                      className="mt-1 size-5 shrink-0 accent-[var(--hotend)]"
-                      checked={selected}
-                      disabled={pending}
-                      onChange={() => choose(c)}
-                    />
-                    <CandidateText candidate={c} size="md" />
-                  </label>
-                );
-              })}
+          <fieldset className="min-w-0" data-testid="scan-catalog-candidates">
+            <legend className="label">Pick the one on the box</legend>
+            <div className="rows rows-closed">
+              {candidates.map((c) => (
+                <label key={c.catalogItemId} data-testid="scan-catalog-candidate" className="scan-choice">
+                  <ProductThumb product={candidateLook(c, c.format)} picture={null} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="text-sm font-semibold break-words text-fg">{catalogHeading(c)}</span>
+                    <Swatch name={c.colorName} hex={swatchHex(c)} size="sm" wrap />
+                    <span className="muted text-sm break-words">{catalogDetail(c, c.netWeightG, c.format)}</span>
+                  </span>
+                  <input
+                    type="radio"
+                    name={`${uid}-candidate`}
+                    className="size-5 shrink-0"
+                    checked={c.catalogItemId === chosenId}
+                    disabled={pending}
+                    onChange={() => choose(c)}
+                  />
+                </label>
+              ))}
             </div>
           </fieldset>
         ) : chosen ? (
-          <div className="rounded-[var(--radius-control)] border border-line p-3" data-testid="scan-catalog-candidate">
-            <CandidateText candidate={chosen} size="lg" />
-          </div>
+          <OpenedBox
+            product={candidateLook(chosen, pack)}
+            picture={owned?.picture}
+            title={catalogHeading(chosen)}
+            detail={catalogDetail(chosen, chosen.netWeightG, chosen.format)}
+            aside={sealedText(owned?.sealed)}
+            testId="scan-catalog-candidate"
+          />
         ) : null}
 
         {provenanceFor ? (
-          <p className="flex items-start gap-2 text-sm text-fg-2" data-testid="scan-catalog-provenance">
-            <BookOpenCheck className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-            <span>
-              {catalogProvenance(provenanceFor)}
-              {yours ? (
-                <>
-                  {" "}
-                  <Pill tone="green">In your catalog</Pill>
-                </>
-              ) : null}
-            </span>
+          <p className="pt-2 pb-3 text-sm text-fg-2" data-testid="scan-catalog-provenance">
+            {catalogProvenance(provenanceFor)}
+            {yours ? (
+              <>
+                {" "}
+                <Pill>In your catalog</Pill>
+              </>
+            ) : null}
           </p>
         ) : null}
 
         {repoint ? (
-          <div className="flex flex-col gap-2" data-testid="scan-catalog-repoint">
+          <div className="flex flex-col gap-1 pb-3" data-testid="scan-catalog-repoint">
             <p className="text-sm text-fg-2">
               This barcode was saved for <span className="font-medium text-fg">{repoint.fromProductLabel}</span> ({repoint.fromFormat}).
             </p>
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border border-line p-3">
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
               <input
                 type="checkbox"
-                className="mt-0.5 size-5 shrink-0 accent-[var(--hotend)]"
+                className="mt-0.5 size-5 shrink-0"
                 checked={bothPackagings}
                 disabled={pending}
                 onChange={(e) => {
@@ -273,14 +259,14 @@ export function CatalogConfirmSheet({
         ) : null}
 
         {uncountedRepeats > 0 ? (
-          <p className="rounded-[var(--radius-control)] border border-line bg-sunken p-3 text-sm text-fg" role="status" data-testid="scan-catalog-repeat-ask">
+          <p className="mb-3 text-sm text-fg" role="status" data-testid="scan-catalog-repeat-ask">
             Scanned again, not counted: this barcode is on spool and refill boxes. Same packaging? Raise How many. The other one? Add
             this box first, then scan that one.
           </p>
         ) : null}
 
         {chosen && chosen.format === null ? (
-          <Field label="Packaging" hint={packagingHint(chosen)}>
+          <Field label="Packaging" hint={packagingHint(chosen)} className="pb-3">
             <SegmentedControl
               name="packFormat"
               options={PACK_OPTIONS}
@@ -296,7 +282,7 @@ export function CatalogConfirmSheet({
         ) : null}
 
         {archived && owned ? (
-          <p className="notice-error" role="alert">
+          <p className="notice-error mb-3" role="alert">
             <span>
               You archived this product.{" "}
               <Link href={`/catalog/${owned.productId}`} className="link" onClick={onLeave}>
@@ -307,108 +293,28 @@ export function CatalogConfirmSheet({
           </p>
         ) : null}
 
-        {receiving ? (
-          <p className="flex items-start gap-2 text-sm text-fg-2">
-            <PackageCheck className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-            <span>
-              {ordered.length === 1 ? "1 spool" : `${ordered.length} spools`} of this on order:{" "}
-              <span className="mono">{ordered.map((s) => s.code).join(", ")}</span>
-            </span>
-          </p>
-        ) : null}
-
         {chosen ? (
-          <>
-            <Field label={receiving ? "How many arrived?" : "How many?"} error={fieldError(state, "quantity") ?? fieldError(state, "spoolIds")}>
-              <QuantityStepper
-                name="quantity"
-                value={receiving ? receiveN : quantity}
-                onChange={onQuantityChange}
-                min={1}
-                max={receiving ? ordered.length : 100}
-              />
-            </Field>
-
-            {receiving ? null : (
-              <Field
-                label="Price paid"
-                hint={lastPaid !== null ? `Per spool. Last paid ${formatMoney(lastPaid, view.defaults.currency)}.` : "Per spool."}
-                error={fieldError(state, "pricePaidCents")}
-                optional
-              >
-                <NumberInput
-                  name="pricePaidCents"
-                  unit={view.defaults.currencyUnit}
-                  defaultValue={view.defaults.priceText}
-                  placeholder="0.00"
-                  enterKeyHint="done"
-                />
-              </Field>
-            )}
-
-            <Field label="Location" error={fieldError(state, "locationId")}>
-              <Select name="locationId" defaultValue={view.defaults.locationId === null ? "" : String(view.defaults.locationId)}>
-                <option value="">No location</option>
-                {view.locations.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-
-            {receiving ? null : (
-              <details className="group" open={Boolean(fieldError(state, "batchNumber")) || undefined}>
-                <summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm lg:min-h-0">More</summary>
-                <div className="mt-3 flex flex-col gap-4">
-                  <Field label="Batch number" error={fieldError(state, "batchNumber")} optional>
-                    <Input name="batchNumber" autoComplete="off" autoCapitalize="characters" />
-                  </Field>
-                  <p className="muted text-sm">
-                    Unboxing a whole order with shipping and tax?{" "}
-                    <Link href="/receive" className="link" onClick={onLeave}>
-                      Receive a delivery
-                    </Link>
-                  </p>
-                </div>
-              </details>
-            )}
-          </>
+          <ConfirmFields
+            state={state}
+            defaults={view.defaults}
+            locations={view.locations}
+            ordered={ordered}
+            receiving={receiving}
+            receiveN={receiveN}
+            quantity={quantity}
+            onQuantityChange={onQuantityChange}
+            onLeave={onLeave}
+          />
         ) : null}
 
-        {state.message && !state.ok ? (
-          <p className="notice-error" role="alert">
-            {state.fieldErrors?.catalogItemId ?? state.message}
-          </p>
-        ) : null}
-
-        <p className="muted text-sm">
-          Box doesn&apos;t match?{" "}
-          <button
-            type="button"
-            className="link inline-flex min-h-11 items-center lg:min-h-0"
-            disabled={pending}
-            onClick={onNotThis}
-            data-testid="scan-catalog-not-this"
-          >
-            Not this? Pick the product
-          </button>
-        </p>
+        <OtherwiseLine
+          question="Box doesn't match?"
+          action="Not this? Pick the product"
+          disabled={pending}
+          onClick={onNotThis}
+          testId="scan-catalog-not-this"
+        />
       </form>
     </Sheet>
-  );
-}
-
-/**
- * One catalog color, stacked so nothing is cut off on a phone: brand + line on a line that wraps,
- * then the swatch with its full name and hex, then weight, packaging and code.
- */
-function CandidateText({ candidate: c, size }: { candidate: CatalogCandidateView; size: "md" | "lg" }) {
-  return (
-    <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-      <span className="text-sm font-medium break-words text-fg">{catalogHeading(c)}</span>
-      <Swatch name={c.colorName} hex={swatchHex(c)} size={size} wrap />
-      <span className="muted text-xs break-words">{catalogDetail(c, c.netWeightG, c.format)}</span>
-    </span>
   );
 }

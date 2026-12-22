@@ -89,7 +89,9 @@ export function ConfirmButton({
       }}
       className={cn(buttonVariants({ variant, size }), armed && "confirm-armed", className)}
     >
-      <span aria-live="polite">{pending ? pendingLabel : armed ? confirmLabel : children}</span>
+      <span aria-live="polite" className="inline-flex items-center justify-center gap-2">
+        {pending ? pendingLabel : armed ? confirmLabel : children}
+      </span>
     </button>
   );
 }

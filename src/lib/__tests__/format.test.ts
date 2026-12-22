@@ -6,6 +6,8 @@ import {
   formatKg,
   formatMoney,
   formatPercent,
+  formatReady,
+  formatTime,
   parseDateInput,
   parseGramsText,
   parseMoneyToCents,
@@ -127,6 +129,20 @@ describe("dates", () => {
     expect(formatDateInput(d)).toBe("2026-12-12");
     expect(formatDateInput(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
     expect(formatDateInput(null)).toBe("");
+  });
+  it("says a time of day", () => {
+    expect(formatTime(new Date(2026, 11, 21, 18, 40))).toBe("6:40 PM");
+    expect(formatTime(new Date(2026, 11, 21, 0, 5))).toBe("12:05 AM");
+    expect(formatTime(null)).toBe("—");
+  });
+  it("says when something is ready as short as it can", () => {
+    const now = new Date(2026, 11, 21, 23, 30); // a Monday
+    expect(formatReady(new Date(2026, 11, 21, 23, 55), now)).toBe("11:55 PM");
+    expect(formatReady(new Date(2026, 11, 22, 1, 20), now)).toBe("tomorrow 1:20 AM");
+    expect(formatReady(new Date(2026, 11, 23, 1, 20), now)).toBe("Wed 1:20 AM");
+    expect(formatReady(new Date(2026, 11, 27, 9, 0).getTime(), now)).toBe("Sun 9:00 AM");
+    expect(formatReady(new Date(2026, 11, 28, 9, 0), now)).toBe("Dec 28, 2026");
+    expect(formatReady(null, now)).toBe("—");
   });
   it("rejects malformed and impossible dates", () => {
     for (const bad of ["", "2026-02-30", "2026-13-01", "12/12/2026", "2026-1-1", null, undefined]) {

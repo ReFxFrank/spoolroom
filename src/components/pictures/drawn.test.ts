@@ -15,10 +15,10 @@ describe("filament drawing", () => {
     const out = svg(filamentDrawing({ storeHex: "#1e6fa8", colorHexes: null, format: "spool" }), "PLA Lagoon");
     expect(out).toContain('data-hex="#1E6FA8"');
     expect(out).toContain('data-part="flange"');
-    expect(out).toContain("var(--raised)");
+    expect(out).not.toMatch(/fill="#(?:fff|000)/i); // neutral parts come from the page's shared sprite, in theme colors
     expect(out).toContain('role="img"');
     expect(out).toContain('aria-label="PLA Lagoon"');
-    expect(out).not.toContain(">?<");
+    expect(out).not.toContain("st-unknown");
   });
 
   it("a refill has no flanges", () => {
@@ -29,13 +29,22 @@ describe("filament drawing", () => {
     expect(out).toContain('data-part="face"'); // the coil face with its core
   });
 
-  it("thumbnails leave out the hairline winding lines, larger sizes keep them", () => {
-    const spec = filamentDrawing({ storeHex: "#1E6FA8", colorHexes: null, format: "spool" });
-    const full = renderToStaticMarkup(createElement(Drawing, { spec }));
-    const compact = renderToStaticMarkup(createElement(Drawing, { spec, compact: true }));
-    expect((full.match(/<line/g) ?? []).length).toBe(5);
-    expect(compact).not.toContain("<line");
-    expect(compact).toContain('data-hex="#1E6FA8"');
+  it("a refill in use sits on a spool", () => {
+    const refill = { storeHex: "#B3261E", colorHexes: null, format: "refill" } as const;
+    expect(svg(filamentDrawing({ ...refill, status: "sealed" }))).not.toContain('data-part="flange"');
+    expect(svg(filamentDrawing({ ...refill, status: "loaded" }))).toContain('data-part="flange"');
+  });
+
+  it("is as full as the spool, and short enough for a list of 500", () => {
+    const at = (remainingG: number) => svg(filamentDrawing({ storeHex: "#1E6FA8", colorHexes: null, format: "spool", remainingG, initialNetG: 1000 }));
+    const height = (s: string) => {
+      const y = [...(/data-part="face"/.test(s) ? s : "").matchAll(/[ML ](-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[2]));
+      return Math.max(...y) - Math.min(...y);
+    };
+    expect(height(at(1000))).toBeGreaterThan(height(at(400)));
+    expect(at(0)).toContain('data-part="core"');
+    expect(at(0)).not.toContain('data-part="filament"');
+    expect(at(640).length).toBeLessThan(1500);
   });
 
   it("multi-color: one segment per color", () => {
@@ -44,10 +53,10 @@ describe("filament drawing", () => {
     for (const h of ["#FF0000", "#00FF00", "#0000FF"]) expect(out).toContain(`data-hex="${h}"`);
   });
 
-  it("unknown hex: neutral with a question mark", () => {
+  it("unknown hex: a neutral hatch, as on the swatch", () => {
     const out = svg(filamentDrawing({ storeHex: null, colorHexes: [], format: "spool" }));
     expect(out).toContain('data-hex="unknown"');
-    expect(out).toContain(">?</text>");
+    expect(out).toContain("url(#st-unknown)");
     expect(svg({ kind: "filament", hexes: ["not a hex"], format: "spool" })).toContain('data-hex="unknown"');
   });
 });

@@ -2,8 +2,8 @@
  * URL helpers for the /inventory filters. Pure (client-safe, unit tested).
  *
  * Every filter lives in the search params so a filtered list is shareable and the back button
- * walks through filter changes: q, status (comma list or "all"), brand, material, color,
- * location, sort and group. The server reads them with parseSpoolFilters.
+ * walks through filter changes: q, status (comma list or "all"), low, brand, material, color,
+ * location, printer, product, sort, group and view. The server reads them with parseSpoolFilters.
  */
 import { SPOOL_STATUSES, type SpoolStatus } from "@/db/schema/inventory";
 import { parseSpoolFilters, type SpoolFilters, type SpoolSort } from "@/lib/inventory/schemas";
@@ -13,7 +13,7 @@ export const INVENTORY_PATH = "/inventory";
 export type SearchParamsRecord = Record<string, string | string[] | undefined>;
 
 /** Keys this screen writes. Anything else in the URL is dropped when a link is built. */
-export const FILTER_KEYS = ["q", "status", "brand", "material", "color", "location", "printer", "product", "sort", "group"] as const;
+export const FILTER_KEYS = ["q", "status", "low", "brand", "material", "color", "location", "printer", "product", "sort", "group", "view"] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
 function first(params: SearchParamsRecord, key: string): string | undefined {
@@ -55,7 +55,7 @@ export function statusParam(statuses: readonly SpoolStatus[] | null): string | n
 /**
  * Status chips are multi-select. From the default view (everything but archived) a tap shows
  * just that status; later taps add or remove statuses; removing the last one goes back to the
- * default view.
+ * default view. "Low" is a view of its own, so a status replaces it.
  */
 export function toggleStatusHref(params: SearchParamsRecord, status: SpoolStatus): string {
   const current = parseSpoolFilters(params).status ?? null;
@@ -63,7 +63,12 @@ export function toggleStatusHref(params: SearchParamsRecord, status: SpoolStatus
   if (!current) next = [status];
   else if (current.includes(status)) next = current.filter((s) => s !== status);
   else next = [...current, status];
-  return hrefWith(params, { status: statusParam(next) });
+  return hrefWith(params, { status: statusParam(next), low: null });
+}
+
+/** "Low" looks at open and loaded spools whatever statuses were picked; again, and it is off. */
+export function toggleLowHref(params: SearchParamsRecord): string {
+  return hrefWith(params, { status: null, low: parseSpoolFilters(params).low ? null : "1" });
 }
 
 /** Sort param for the Remaining column header: low to high first, then high to low. */
@@ -71,7 +76,9 @@ export function remainingSortParam(current: SpoolSort | undefined): SpoolSort {
   return current === "remaining_asc" ? "remaining_desc" : "remaining_asc";
 }
 
-/** Number of filters set besides status, search and sort (shown on the "Filters" toggle). */
+const NO_REFINE = { brand: null, material: null, color: null, location: null, printer: null, product: null } as const;
+
+/** Number of filters set besides status, search and sort (shown on the filter button). */
 export function countRefineFilters(filters: SpoolFilters): number {
   return [filters.brandId, filters.material, filters.colorFamily, filters.locationId, filters.printerId, filters.productId].filter(
     (v) => v !== undefined,
@@ -80,24 +87,30 @@ export function countRefineFilters(filters: SpoolFilters): number {
 
 /** True when anything narrows the list (status other than the default, search or a filter). */
 export function hasAnyFilter(filters: SpoolFilters): boolean {
-  return Boolean(filters.q) || filters.status !== undefined || countRefineFilters(filters) > 0;
+  return Boolean(filters.q) || filters.status !== undefined || filters.low === true || countRefineFilters(filters) > 0;
 }
 
-/** Drops search, status and refine filters; keeps sort and grouping. */
+/** Drops search, status and refine filters; keeps order, grouping and view. */
 export function clearFiltersHref(params: SearchParamsRecord): string {
   return hrefWith(params, {
     q: null,
     status: null,
-    brand: null,
-    material: null,
-    color: null,
-    location: null,
-    printer: null,
-    product: null,
+    low: null,
+    ...NO_REFINE,
   });
+}
+
+/** Drops what the filter sheet sets; keeps search, status, order and view. */
+export function clearRefineHref(params: SearchParamsRecord): string {
+  return hrefWith(params, NO_REFINE);
 }
 
 /** True when the "Group by product" toggle is on. */
 export function isGrouped(params: SearchParamsRecord): boolean {
   return first(params, "group") === "product";
+}
+
+/** True when the desktop list stands on boards instead of in a table. */
+export function isShelfView(params: SearchParamsRecord): boolean {
+  return first(params, "view") === "shelf";
 }

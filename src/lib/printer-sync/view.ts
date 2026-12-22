@@ -17,7 +17,7 @@ import { AMS_KIND_LABEL, listPrinters, type PrinterView as InventoryPrinterView 
 import { foldText, pickerSwatchHex } from "@/lib/inventory/product-search";
 import type { SpoolOption } from "@/components/printer-sync/printer-sync-logic";
 import type { DrawingSpec } from "@/components/pictures/drawn";
-import { filamentDrawing } from "@/components/pictures/specs";
+import { filamentDrawing, type FilamentLike } from "@/components/pictures/specs";
 import { productPictures } from "@/lib/pictures/service";
 import type { PictureRef } from "@/lib/pictures/types";
 import type { SpoolListItem } from "@/lib/inventory/queries";
@@ -42,6 +42,7 @@ import { restorePrinterState, type PrinterState, type TrayState, type UnitState 
 import { listDevices } from "./store";
 import { getAmsCrossCheck, listAmsDrift, listPrintJobs, listPrintUsage, runningJob, type AmsCrossCheck, type PrintJob } from "./usage";
 import { runoutCardText } from "@/lib/print-notify/runout";
+import { readyAt } from "./ready";
 import { checkRunout } from "./runout-check";
 
 // ---------------------------------------------------------------------------
@@ -64,6 +65,8 @@ export interface SpoolChipView {
   swatchHex: string | readonly string[] | null;
   productLabel: string;
   material: string;
+  line: string | null;
+  format: SpoolListItem["format"];
   remainingG: number;
   initialNetG: number;
   percent: number;
@@ -151,7 +154,7 @@ export interface UnitView {
   kind: AmsUnitKind;
   label: string;
   kindLabel: string;
-  /** 1 (dry) .. 5 (wet), as the AMS reports it. */
+  /** As the AMS reports it: recorded reports show 5 for dry and 1 for wet. */
   humidityLevel: number | null;
   humidityPct: number | null;
   tempC: number | null;
@@ -164,6 +167,10 @@ export interface PrintCardView {
   layer: number | null;
   totalLayers: number | null;
   remainingMin: number | null;
+  /** When it will be ready (ms), only while it prints and the printer is talking (ready.ts). */
+  readyAt: number | null;
+  /** The print's own page (/prints/<id>); null when SPOOLROOM has no job for it. */
+  jobId: number | null;
   name: string | null;
   /** English title when the name is in another script and translated (src/lib/translate). */
   nameEnglish: string | null;
@@ -181,6 +188,13 @@ export interface PrintCardView {
 export interface RunoutWarningView {
   spoolCode: string;
   slotLabel: string;
+  /** SlotView.key of the slot it is about. */
+  slotKey: string;
+  /** What is still to print from this slot, and what the spool has left for it now (whole grams, estimates). */
+  neededG: number;
+  leftG: number;
+  /** Another loaded spool of the same filament in this printer, which AMS backup may take over with. */
+  backup: { code: string; slotLabel: string } | null;
   /** 1..100; 100 = near the end. */
   atPercent: number;
   /** "S-0066 may run out around 70 %" */
@@ -337,6 +351,8 @@ function chip(s: SpoolListItem): SpoolChipView {
     swatchHex: pickerSwatchHex(s),
     productLabel: s.productLabel,
     material: s.material,
+    line: s.line,
+    format: s.format,
     remainingG: s.remainingG,
     initialNetG: s.initialNetG,
     percent: percentRemaining(s.remainingG, s.initialNetG),
@@ -462,6 +478,8 @@ function printCard(state: PrinterState | null, english: EnglishMap): PrintCardVi
     layer: p.layer,
     totalLayers: p.totalLayers,
     remainingMin: p.remainingMin,
+    readyAt: null,
+    jobId: null,
     name: p.subtaskName,
     nameEnglish: englishFor(english, p.subtaskName),
     active: p.active,
@@ -471,23 +489,39 @@ function printCard(state: PrinterState | null, english: EnglishMap): PrintCardVi
 }
 
 /** The running print's run-out warnings (DB only; nothing unless a plan is known and a slot is at risk). */
-function runoutWarnings(db: DbLike, serial: string, percent: number | null): RunoutWarningView[] {
+function runoutWarnings(db: DbLike, job: PrintJob | null, percent: number | null): RunoutWarningView[] {
   try {
-    const job = runningJob(db, serial);
     if (!job || job.planGramsJson === null) return [];
     const check = checkRunout(db, job, { percent });
     return (check?.lines ?? [])
       .filter((l) => l.atRisk)
-      .map((l) => ({ spoolCode: l.spool.code, slotLabel: l.slotLabel, atPercent: l.runoutPercent, text: runoutCardText(l.spool.code, l.runoutPercent) }));
+      .map((l) => ({
+        spoolCode: l.spool.code,
+        slotLabel: l.slotLabel,
+        slotKey: l.slotKey,
+        neededG: Math.ceil(l.neededG),
+        leftG: Math.floor(l.leftG),
+        backup: l.backup,
+        atPercent: l.runoutPercent,
+        text: runoutCardText(l.spool.code, l.runoutPercent),
+      }));
   } catch {
     return []; // a warning line must never break the Printers screen
   }
 }
 
-function withRunout(db: DbLike, serial: string, print: PrintCardView | null): PrintCardView | null {
+/** A running print with what only the database or the clock knows: its job, its warnings, when it is ready. */
+function runningPrint(db: DbLike, serial: string, print: PrintCardView | null, talking: boolean): PrintCardView | null {
   if (!print?.active || print.gcodeState === "FINISH" || print.gcodeState === "FAILED") return print;
-  const warnings = runoutWarnings(db, serial, print.percent);
-  return { ...print, runout: warnings.map((w) => w.text), runoutWarnings: warnings };
+  const job = runningJob(db, serial);
+  const warnings = runoutWarnings(db, job, print.percent);
+  return {
+    ...print,
+    jobId: job?.id ?? null,
+    readyAt: talking && print.gcodeState === "RUNNING" ? readyAt(print.remainingMin, syncClock()) : null,
+    runout: warnings.map((w) => w.text),
+    runoutWarnings: warnings,
+  };
 }
 
 function sameSlot(a: SlotRef | null | undefined, unit: number, tray: number): boolean {
@@ -659,7 +693,7 @@ function buildPrinterCard(
     lastFullAt: state?.lastFullAt ?? null,
     savedAt,
     units,
-    print: withRunout(db, src.serial, printCard(state, english)),
+    print: runningPrint(db, src.serial, printCard(state, english), source === "live" && (state?.online ?? src.online) !== false),
     setupPromptId: setup?.id ?? null,
   };
 }
@@ -688,12 +722,14 @@ export function listPrinterCards(db: DbLike, opts: { pictures?: boolean } = {}):
  * an empty or unreported slot.
  */
 export function slotDrawing(
-  spool: Pick<SpoolListItem, "storeHex" | "colorHexes" | "format"> | null,
-  reading: Pick<TrayView, "occupied" | "hex"> | null,
+  spool: FilamentLike | null,
+  reading: (Pick<TrayView, "occupied" | "hex"> & { remainPct?: number | null }) | null,
 ): DrawingSpec | null {
   if (spool) return filamentDrawing(spool);
-  if (reading?.occupied === true) return { kind: "filament", hexes: reading.hex ? [reading.hex] : [], format: "spool" };
-  return null;
+  if (reading?.occupied !== true) return null;
+  const spec: DrawingSpec = { kind: "filament", hexes: reading.hex ? [reading.hex] : [], format: "spool" };
+  if (typeof reading.remainPct === "number") spec.fill = Math.min(1, Math.max(0, reading.remainPct / 100));
+  return spec;
 }
 
 // ---------------------------------------------------------------------------

@@ -102,23 +102,23 @@ function AccountSummary({
   }
 
   return (
-    <div className="surface-raised flex flex-col gap-3 p-3" data-testid="bambu-account">
-      <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-        <div className="min-w-0">
+    <div className="flex flex-col gap-3" data-testid="bambu-account">
+      <dl className="kv-list">
+        <div className="kv-item">
           <dt className="kv-label">Bambu account</dt>
-          <dd className="truncate text-fg">{account.email}</dd>
+          <dd className="kv-value break-all">{account.email}</dd>
         </div>
-        <div>
+        <div className="kv-item">
           <dt className="kv-label">Printers</dt>
-          <dd className="text-fg tabular">{printerCount === 1 ? "1 printer" : `${printerCount} printers`}</dd>
+          <dd className="kv-value">{printerCount === 1 ? "1 printer" : `${printerCount} printers`}</dd>
         </div>
-        <div>
+        <div className="kv-item">
           <dt className="kv-label">Connected</dt>
-          <dd className="text-fg">{formatDay(account.obtainedAt)}</dd>
+          <dd className="kv-value">{formatDay(account.obtainedAt)}</dd>
         </div>
-        <div>
+        <div className="kv-item">
           <dt className="kv-label">Sign-in valid until</dt>
-          <dd className={account.expired || account.expiringSoon ? "font-medium text-warning" : "text-fg"}>
+          <dd className={account.expired || account.expiringSoon ? "kv-value text-hot" : "kv-value"}>
             {formatDay(account.expiresAt)}
             {account.expired ? " (expired)" : ` (${account.daysLeft} ${account.daysLeft === 1 ? "day" : "days"} left)`}
           </dd>
@@ -126,9 +126,10 @@ function AccountSummary({
       </dl>
       <p className="muted text-xs leading-relaxed">
         Bambu&rsquo;s sign-in lasts about 90 days and can&rsquo;t be renewed by itself. SPOOLROOM warns you a week before it
-        ends; reconnecting takes one email code.
+        ends; reconnecting takes one email code. Disconnecting removes the saved sign-in, and SPOOLROOM hears nothing from your
+        printers until you connect again.
       </p>
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+      <div className="settings-actions">
         <Button variant="secondary" size="sm" disabled={pending || needsReconnect} onClick={() => run(refreshBambuPrintersAction)}>
           <RefreshCw className="size-4" aria-hidden="true" />
           {pending ? "Working…" : "Refresh printers"}
@@ -146,8 +147,10 @@ function AccountSummary({
           disabled={pending}
           onConfirm={() => run(disconnectBambuAction)}
         >
-          <Unplug className="size-4" aria-hidden="true" />
-          Disconnect
+          <span className="inline-flex items-center gap-2">
+            <Unplug className="size-4" aria-hidden="true" />
+            Disconnect
+          </span>
         </ConfirmButton>
       </div>
       {result && !result.ok ? <FormMessage state={result} /> : null}
@@ -231,14 +234,15 @@ function ConnectFlow({
     return (
       <p role="alert" className="notice-error items-start" data-testid="secrets-key-problem">
         <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
-        <span>{keyMessage}</span>
+        <span className="min-w-0 break-words">{keyMessage}</span>
       </p>
     );
   }
 
   return (
     <div className="flex flex-col gap-3" data-testid="bambu-connect">
-      {title ? <h3 className="text-sm font-semibold text-fg">{title}</h3> : null}
+      {title ? <h3 className="settings-sub">{title}</h3> : null}
+      <p className="muted text-xs">{step === "email" ? "Step 1 of 2: your email" : "Step 2 of 2: the code"}</p>
       {step === "email" ? (
         <form
           className="flex flex-col gap-3"
@@ -265,8 +269,8 @@ function ConnectFlow({
               onChange={(e) => setEmail(e.target.value)}
             />
           </Field>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button type="submit" variant="primary" disabled={pending || email.trim() === ""}>
+          <div className="settings-actions">
+            <Button type="submit" disabled={pending || email.trim() === ""}>
               <Mail className="size-4" aria-hidden="true" />
               {pending ? "Sending…" : "Send code"}
             </Button>
@@ -298,13 +302,13 @@ function ConnectFlow({
               pattern="[0-9 \-]*"
               maxLength={12}
               required
-              className="mono tracking-[0.2em]"
+              className="code tracking-[0.2em]"
               value={code}
               onChange={(e) => setCode(e.target.value)}
             />
           </Field>
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <Button type="submit" variant="primary" disabled={pending || code.trim() === ""}>
+          <div className="settings-actions">
+            <Button type="submit" disabled={pending || code.trim() === ""}>
               {pending ? "Connecting…" : "Connect"}
             </Button>
             <Button variant="secondary" disabled={pending || waitS > 0} onClick={sendCode}>
@@ -325,9 +329,9 @@ function ConnectFlow({
         </form>
       )}
       {tfa ? (
-        <div role="status" className="rounded-[var(--radius-control)] border border-warning/40 bg-warning/10 px-3 py-3" data-testid="tfa-message">
+        <div role="status" className="notice-error flex-col items-start gap-1" data-testid="tfa-message">
           <p className="text-sm font-semibold text-fg">Bambu asked for the authenticator code</p>
-          <p className="mt-1 text-sm leading-relaxed text-fg-2">{result?.message}</p>
+          <p className="text-sm font-normal">{result?.message}</p>
         </div>
       ) : null}
       {formError ? <FormMessage state={formError} /> : null}

@@ -6,6 +6,7 @@ import { Field, Input, Select, Textarea } from "@/components/forms/field";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
 import {
   addPrintsToProjectAction,
   createProjectAction,
@@ -117,12 +118,16 @@ function ProjectPicker({
   allowNone,
   state,
   label,
+  fieldClassName,
+  pickClassName,
 }: {
   projects: readonly ProjectChoice[];
   current: number | null;
   allowNone: boolean;
   state: ActionState;
   label: string;
+  fieldClassName?: string;
+  pickClassName?: string;
 }) {
   const initial =
     fieldValue(state, "project") ?? (current !== null ? String(current) : allowNone ? "none" : projects.some((p) => p.status === "active") ? "" : "new");
@@ -130,7 +135,7 @@ function ProjectPicker({
   const shown = projects.filter((p) => p.status === "active" || p.id === current);
   return (
     <>
-      <Field label={label} error={fieldError(state, "project")}>
+      <Field label={label} error={fieldError(state, "project")} className={cn(fieldClassName, pickClassName)}>
         <Select name="project" value={choice} onChange={(e) => setChoice(e.target.value)} required>
           {!allowNone ? (
             <option value="" disabled>
@@ -147,7 +152,7 @@ function ProjectPicker({
         </Select>
       </Field>
       {choice === "new" ? (
-        <Field label="New project name" error={fieldError(state, "newName")} required>
+        <Field label="New project name" error={fieldError(state, "newName")} required className={fieldClassName}>
           <Input name="newName" maxLength={80} autoComplete="off" placeholder="Garage shelves" defaultValue={fieldValue(state, "newName")} required autoFocus />
         </Field>
       ) : null}
@@ -160,14 +165,10 @@ export function PrintProjectForm({ printId, projects, current }: { printId: numb
   const [state, action] = useActionState(setPrintProjectAction, INITIAL_ACTION_STATE);
   useToastOnChange(state);
   return (
-    <form action={action} className="flex flex-col gap-3" data-testid="print-project-form">
+    <form action={action} className="prints-bulk-form" data-testid="print-project-form">
       <input type="hidden" name="printId" value={printId} />
-      <ProjectPicker key={current ?? "none"} projects={projects} current={current} allowNone state={state} label="Project" />
-      <div>
-        <SubmitButton variant="secondary" size="sm">
-          Save
-        </SubmitButton>
-      </div>
+      <ProjectPicker key={current ?? "none"} projects={projects} current={current} allowNone state={state} label="Project" fieldClassName="prints-bulk-field" pickClassName="prints-label-hidden" />
+      <SubmitButton variant="secondary">Save</SubmitButton>
       <FormError state={state} />
     </form>
   );
@@ -181,11 +182,9 @@ export function BulkProjectForm({ formId, projects, preselect }: { formId: strin
   const [state, action] = useActionState(addPrintsToProjectAction, INITIAL_ACTION_STATE);
   useToastOnChange(state);
   return (
-    <form id={formId} action={action} className="flex flex-col gap-3" data-testid="prints-bulk-form">
-      <ProjectPicker projects={projects} current={preselect} allowNone={false} state={state} label="Add the ticked prints to" />
-      <div>
-        <SubmitButton pendingLabel="Adding…">Add to project</SubmitButton>
-      </div>
+    <form id={formId} action={action} className="prints-bulk-form" data-testid="prints-bulk-form">
+      <ProjectPicker projects={projects} current={preselect} allowNone={false} state={state} label="Add the ticked prints to" fieldClassName="prints-bulk-field" />
+      <SubmitButton pendingLabel="Adding…">Add to project</SubmitButton>
       <FormError state={state} />
     </form>
   );

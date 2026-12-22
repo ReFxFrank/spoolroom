@@ -2,7 +2,30 @@
 
 import type { ShoppingItemSource } from "@/db/schema/shopping";
 import { daysLeftText, ruleDaysText } from "@/lib/forecast/logic";
+import type { DrawingSpec } from "@/components/pictures/drawn";
 import type { PictureRef } from "@/lib/pictures/types";
+
+/** A product drawn as one spool, as full as what there is of it (at most full, empty with none on hand). */
+export interface StockSpool {
+  storeHex: string | null;
+  colorHexes: string[];
+  line: string | null;
+  material: string;
+  modifiers: string[];
+  format: "spool";
+  /** Grams on hand of the product (an any-brand staple: of every matching product). */
+  remainingG: number;
+  /** Net weight of one spool. */
+  initialNetG: number;
+}
+
+/** What the store page said when it was last read, in the store's own currency. */
+export interface StorePrice {
+  cents: number;
+  currency: string;
+  /** The price before the drop, while it is on sale. */
+  wasCents: number | null;
+}
 
 /** One open item as the Shopping screen shows it. */
 export interface ShoppingListItem {
@@ -17,8 +40,16 @@ export interface ShoppingListItem {
   productId: number | null;
   /** Swatch for product items (color name always shown next to it). */
   swatch: { colorName: string; hex: string | readonly string[] | null } | null;
-  /** The product's picture and what its drawing needs (never replaces the swatch); null for non-filament items. */
-  thumb: { storeHex: string | null; colorHexes: string[]; format: "spool" | "refill" | "bulk"; picture: PictureRef | null } | null;
+  /** The product as a label and as its brand and line alone ("Bambu Lab PLA Matte"); null without one. */
+  product: { label: string; line: string } | null;
+  /** The product's picture and its spool (never replaces the swatch); null for non-filament items. */
+  thumb: (StockSpool & { picture: PictureRef | null }) | null;
+  /** A hotend or plate below its minimum: its picture and drawing. */
+  part: { picture: PictureRef | null; drawing: DrawingSpec } | null;
+  /** The spec such an item is about ("hotend:0.4:hardened_steel"). */
+  accessorySpecKey: string | null;
+  /** The product's store price, when its page is watched and was read. */
+  price: StorePrice | null;
   /** "0 sealed · keep 1" for automatic items, null for manual ones. */
   detail: string | null;
   /** Any-brand staple items (subject "group:<id>"): what to buy and what else fits; null otherwise. */
@@ -36,6 +67,23 @@ export interface ShoppingSuggestion {
   buyLabel: string | null;
   /** The other matching products (any brand), most recently bought first. */
   others: { productId: number; label: string; storeUrl: string | null }[];
+}
+
+/**
+ * An item's two lines: a product under its color name, with brand and line below; a title of its
+ * own (typed by hand, an any-brand staple) stays as it is, with the product below when there is one
+ * and nothing else names it.
+ */
+export function itemLines(item: Pick<ShoppingListItem, "title" | "product" | "swatch" | "suggestion">): { name: string; sub: string | null } {
+  if (!item.product || !item.swatch) return { name: item.title, sub: null };
+  if (item.title.trim() === item.product.label) return { name: item.swatch.colorName, sub: item.product.line };
+  return { name: item.title, sub: item.suggestion ? null : item.product.label };
+}
+
+/** How many pieces are still to buy, and of how many items. */
+export function toBuy(items: readonly Pick<ShoppingListItem, "quantity" | "checked">[]): { pieces: number; items: number } {
+  const open = items.filter((i) => !i.checked);
+  return { pieces: open.reduce((n, i) => n + i.quantity, 0), items: open.length };
 }
 
 /** Suggested quantity for an automatic item: what it takes to get back to the minimum (at least 1). */

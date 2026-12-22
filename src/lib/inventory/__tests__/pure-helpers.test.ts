@@ -4,6 +4,7 @@ import { colorFamilyOf } from "../color-family";
 import { buildProductSearchText, matchProducts, pickerSwatchHex, productLabel, type ProductPickerItem } from "../product-search";
 import {
   formDataToObject,
+  isLowSpool,
   parseSpoolFilters,
   productInputSchema,
   spoolCreateSchema,
@@ -190,6 +191,20 @@ describe("schemas", () => {
     ).toEqual({ q: "jade", status: ["open", "loaded"], brandId: 2, colorFamily: "green", sort: "remaining_asc" });
     expect(parseSpoolFilters(new URLSearchParams("status=all&sort=nope")).status).toHaveLength(6);
     expect(parseSpoolFilters({})).toEqual({});
+    expect(parseSpoolFilters({ low: "1" })).toEqual({ low: true });
+    expect(parseSpoolFilters({ low: "yes" })).toEqual({});
+  });
+
+  it("isLowSpool: open or loaded with less than a quarter left", () => {
+    const spool = { status: "open", remainingG: 249.9, initialNetG: 1000 } as const;
+    expect(isLowSpool(spool)).toBe(true);
+    expect(isLowSpool({ ...spool, status: "loaded" })).toBe(true);
+    expect(isLowSpool({ ...spool, remainingG: 250 })).toBe(false);
+    // A quarter of what the spool held new, not of a kilo.
+    expect(isLowSpool({ ...spool, remainingG: 200, initialNetG: 750 })).toBe(false);
+    expect(isLowSpool({ ...spool, remainingG: 0 })).toBe(true);
+    for (const status of ["ordered", "sealed", "empty", "archived"] as const) expect(isLowSpool({ ...spool, status })).toBe(false);
+    expect(isLowSpool({ ...spool, initialNetG: 0 })).toBe(false);
   });
 });
 

@@ -685,6 +685,21 @@ export function onSaleProductIds(db: DbLike, now: number): Set<number> {
   return new Set(rows.filter((r) => isOnSale(r, now)).map((r) => r.productId));
 }
 
+/**
+ * The store price of every watched product whose page was read, with the one before the drop while
+ * it is on sale (one query; the shopping list). `pageUrl` is the link it was read from.
+ */
+export function storePrices(db: DbLike, now: number): Map<number, { pageUrl: string; cents: number; currency: string; wasCents: number | null }> {
+  const rows = db
+    .select()
+    .from(saleWatches)
+    .where(and(isNotNull(saleWatches.priceCents), isNotNull(saleWatches.currency), isNotNull(saleWatches.readAt), ne(saleWatches.status, "unreadable")))
+    .all();
+  return new Map(
+    rows.map((r) => [r.productId, { pageUrl: r.pageUrl, cents: r.priceCents!, currency: r.currency!, wasCents: isOnSale(r, now) ? r.saleFromCents : null }]),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Each person's own choice (push devices are per person)
 // ---------------------------------------------------------------------------

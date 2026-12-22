@@ -80,7 +80,7 @@ export function RestoreForm() {
           type="file"
           name="file"
           accept="application/json,.json"
-          className="py-2 file:mr-3 file:rounded-md file:border-0 file:bg-sunken file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-fg"
+          className="settings-file py-2"
           onChange={(e) => {
             const next = e.target.files?.[0] ?? null;
             setFile(next);
@@ -114,7 +114,7 @@ export function RestoreForm() {
         {result?.ok ? (
           <div className="notice-success flex-col items-start gap-1.5" role="status">
             <p className="flex items-center gap-2 font-medium">
-              <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
+              <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
               Backup restored
             </p>
             <p className="text-sm">{describeRestoreCounts(result.counts).join(", ")}.</p>

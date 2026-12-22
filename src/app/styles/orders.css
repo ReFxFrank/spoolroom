@@ -1,0 +1,268 @@
+/* Purchases, labels, drying log, sync, signed-out pages. The shared classes are in ../globals.css, the rules in docs/design-system.md. */
+@layer components {
+  /* -- purchases */
+
+  .orders-discs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    margin-top: 0.375rem;
+    padding: 0.125rem;
+  }
+
+  /* Large text: the total moves under the vendor before the name is squeezed into a sliver. */
+  .orders-rows .row-main {
+    flex-wrap: wrap;
+  }
+
+  .orders-rows .row-text {
+    flex-basis: 9rem;
+  }
+
+  .orders-figure {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .orders-figure > .figure {
+    --figure: min(4.5rem, 17vw);
+  }
+
+  /* One or two spools keep their own width on the board instead of spreading across it. */
+  .orders-shelf.shelf-spools {
+    grid-auto-columns: minmax(7.625rem, 9.5rem);
+    justify-content: start;
+  }
+
+  /* The spool's link leaves room for the button under it: the shelf cuts off what is lower. */
+  .orders-shelf > li {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .orders-shelf .stand-cell {
+    flex: 1;
+    height: auto;
+  }
+
+  .orders-stand-action {
+    align-items: flex-start;
+    margin-left: -1rem;
+  }
+
+  .orders-total {
+    font-size: min(2.75rem, 11vw);
+    line-height: 1;
+    font-weight: 620;
+    font-stretch: 112%;
+    letter-spacing: -0.035em;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+
+  /* -- order import */
+
+  .orders-line {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-block: 1.25rem;
+  }
+
+  .orders-line[data-state="skipped"] .orders-line-head {
+    opacity: 0.6;
+  }
+
+  /* With large text a mark breaks into two lines instead of pushing the page wider. */
+  .orders-line .pill {
+    height: auto;
+    min-height: 1.5rem;
+    padding-block: 0.25rem;
+    white-space: normal;
+  }
+
+  .orders-line-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+  }
+
+  /* -- labels */
+
+  .orders-labels {
+    display: flex;
+    flex-direction: column;
+    gap: 2.25rem;
+  }
+
+  .orders-labels > * {
+    min-width: 0;
+  }
+
+  @media (min-width: 64rem) {
+    .orders-labels {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+      grid-template-rows: auto 1fr;
+      grid-template-areas:
+        "list sheet"
+        "list dock";
+      column-gap: 3rem;
+      align-items: start;
+    }
+
+    .orders-labels-sheet {
+      grid-area: sheet;
+    }
+
+    .orders-labels-list {
+      grid-area: list;
+    }
+
+    .orders-labels-dock {
+      grid-area: dock;
+    }
+  }
+
+  .orders-label-row {
+    display: flex;
+    min-height: 3.5rem;
+    align-items: center;
+    gap: 0.75rem;
+    padding-block: 0.625rem;
+    cursor: pointer;
+  }
+
+  .orders-label-row:not(:has(input:checked)) .item-picture {
+    opacity: 0.45;
+  }
+
+  /* A sheet of paper is white with dark print in both themes, so these are not theme colors. */
+  .orders-paper {
+    position: relative;
+    width: 100%;
+    max-width: 22rem;
+    margin-inline: auto;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background-color: #ffffff;
+  }
+
+  @media (min-width: 64rem) {
+    .orders-paper {
+      max-width: none;
+    }
+  }
+
+  .orders-cell {
+    display: grid;
+    place-items: center;
+    border: 1px solid #8b8f8f;
+    background-color: #ffffff;
+    color: #4a4d4d;
+    font-size: 0.6875rem;
+    line-height: 1;
+  }
+
+  .orders-cell[data-state="used"] {
+    border-color: #d5d8d8;
+    background-image: repeating-linear-gradient(45deg, transparent 0 4px, #d5d8d8 4px 5px);
+    color: #5c6060;
+  }
+
+  .orders-cell[data-state="print"],
+  .orders-cell[data-state="start"] {
+    border-color: #141515;
+    background-color: #141515;
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  .orders-cell[data-state="start"] {
+    z-index: 1;
+    box-shadow:
+      0 0 0 2px #ffffff,
+      0 0 0 4px #141515;
+  }
+
+  .orders-key {
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 2px;
+    outline: 1px solid var(--line-strong);
+  }
+
+  /* -- drying */
+
+  .orders-drying-time {
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem 1rem;
+    --figure: min(5.5rem, 20vw);
+  }
+
+  /* -- signed out */
+
+  .orders-door {
+    display: flex;
+    min-height: 100dvh;
+    width: 100%;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    padding-top: max(1.5rem, var(--safe-top));
+    padding-bottom: max(2rem, var(--safe-bottom));
+    overflow-x: clip;
+  }
+
+  .orders-door-art {
+    width: 100%;
+    height: 10.5rem;
+    margin-block: 1rem 0.5rem;
+    overflow: hidden;
+  }
+
+  .orders-door-spool {
+    height: 14rem;
+  }
+
+  .orders-door-main {
+    width: 100%;
+    max-width: 22rem;
+  }
+
+  @media (min-width: 64rem) {
+    .orders-door {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto 1fr;
+      padding-inline: 3rem;
+    }
+
+    .orders-door > :first-child {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+
+    .orders-door-art {
+      align-self: center;
+      height: auto;
+      margin: 0;
+    }
+
+    .orders-door-spool {
+      height: min(32rem, 70dvh);
+    }
+
+    .orders-door-main {
+      justify-self: center;
+      align-self: center;
+    }
+  }
+}

@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -46,7 +45,7 @@ export function FilterChips({ label, chips, className }: FilterChipsProps) {
 export function Chip({ chip }: { chip: FilterChip }) {
   const content = (
     <>
-      {chip.selected ? <Check className="size-3.5" aria-hidden="true" /> : chip.icon}
+      {chip.icon}
       <span>{chip.label}</span>
       {chip.count !== undefined ? <span className="chip-count tabular">{chip.count}</span> : null}
     </>

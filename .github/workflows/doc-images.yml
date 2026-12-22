@@ -1,0 +1,45 @@
+name: Doc images
+
+# The pictures in README.md and docs/, taken from the made-up preview household. Start it by hand
+# (Actions > Doc images > Run workflow), then download "doc-images" from the run into docs/images.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/doc-images.mjs
+      - .github/workflows/doc-images.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: doc-images-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  images:
+    name: Pictures for the docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps --no-shell chromium
+      - run: pnpm doc-images --out doc-images
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: doc-images
+          path: doc-images/
+          retention-days: 14

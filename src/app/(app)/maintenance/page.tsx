@@ -6,10 +6,11 @@ import { Suspense } from "react";
 import { ActionForm } from "../locations/_components/action-form";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Figure } from "@/components/motion/rolling-number";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { Pill, type PillTone } from "@/components/ui/status-pill";
+import { Row, Rows } from "@/components/ui/rows";
+import { Section } from "@/components/ui/section";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { getDb } from "@/db/client";
 import { attributionName, attributionNames, type AttributionNames } from "@/lib/auth/household";
@@ -19,12 +20,13 @@ import { formatHours } from "@/lib/accessories/hours-math";
 import { installedOnPrinters } from "@/lib/accessories/service";
 import { formatDate } from "@/lib/format";
 import { getOwnerDisplayName } from "@/lib/inventory/settings";
-import { DUE_LABEL, type DueState } from "@/lib/maintenance/due";
+import { DUE_LABEL } from "@/lib/maintenance/due";
 import { listLog, listTasks, missingSuggestions, offeredAccessorySuggestions, RECENT_DONE_MS, type TaskView } from "@/lib/maintenance/service";
 import { ACCESSORY_SUGGESTION_DISCLAIMER, type AccessorySuggestion } from "@/lib/maintenance/accessory-suggestions";
 import { SUGGESTION_DISCLAIMER } from "@/lib/maintenance/suggestions";
 import { addSuggestedTasksAction } from "./actions";
 import { AccessorySuggestions, type SuggestionItem } from "./_components/accessory-suggestions";
+import { JobList } from "./_components/job-list";
 import { MarkDoneForm } from "./_components/mark-done-form";
 import { StartHoursForm } from "./_components/start-hours-form";
 
@@ -34,16 +36,14 @@ function suggestionItem(s: AccessorySuggestion): SuggestionItem {
   return { key: s.key, title: s.title, intervalHours: s.intervalHours, notes: s.notes, sourceUrl: s.sourceUrl, sourceLabel: s.sourceLabel };
 }
 
-const TONE: Record<DueState, PillTone> = { overdue: "amber", due_soon: "blue", ok: "muted" };
-
 export default function MaintenancePage() {
   return (
     <>
       <PageHeader
         title="Maintenance"
-        description="Jobs come due by print hours: due soon at 90 % of the interval, overdue past it."
+        description={"Jobs come due by print hours: due soon at 90\u00a0% of the interval, overdue past it."}
         actions={
-          <Link href="/maintenance/new" className={buttonVariants({ variant: "primary", size: "sm" })}>
+          <Link href="/maintenance/new" className={buttonVariants({ variant: "primary" })}>
             <Plus className="size-4" aria-hidden="true" />
             Add a job
           </Link>
@@ -83,140 +83,161 @@ async function MaintenanceData() {
 
   if (printers.length === 0 && tasks.length === 0) {
     return (
-      <Card>
-        <EmptyState
-          className="py-6"
-          icon={Wrench}
-          title="No printers yet"
-          description="Add a printer under Locations or connect your Bambu account; then track its maintenance by print hours here."
-          actions={
-            <Link href="/locations" className={buttonVariants({ variant: "primary" })}>
-              Open Locations
-            </Link>
-          }
-        />
-      </Card>
+      <EmptyState
+        icon={Wrench}
+        title="No printers yet"
+        description="Add a printer under Locations or connect your Bambu account; then track its maintenance by print hours here."
+        actions={
+          <Link href="/locations" className={buttonVariants({ variant: "primary" })}>
+            Open Locations
+          </Link>
+        }
+      />
     );
   }
 
+  const due = tasks.filter((t) => t.state !== "ok").length;
+  const next = tasks.length ? Math.max(0, Math.min(...tasks.map((t) => t.intervalHours - t.usedHours))) : null;
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-5">
-      <div className="flex min-w-0 flex-col gap-4">
-        {printers.map((p) => {
-          const own = tasks.filter((t) => t.printerId === p.printerId);
-          const missing = missingSuggestions(db, p.printerId);
-          return (
-            <Card key={p.printerId} aria-labelledby={`mt-printer-${p.printerId}`} data-testid={`maintenance-printer-${p.printerId}`}>
-              <CardHeader className="flex-wrap">
-                <div className="min-w-0">
-                  <CardTitle id={`mt-printer-${p.printerId}`}>{p.name}</CardTitle>
-                  <p className="muted text-xs tabular">
-                    {formatHours(p.hours)} of printing{p.serial ? "" : " · hours count once printer sync records its prints"}
-                  </p>
+    <div className="flex flex-col gap-9">
+      {due > 0 ? (
+        <p className="places-figure">
+          <Figure value={String(due)} />
+          <span className="places-figure-words">{due === 1 ? "job due" : "jobs due"}</span>
+        </p>
+      ) : (
+        <div>
+          <p className="headline">Nothing to do</p>
+          <p className="caption mt-1">{next === null ? "No jobs yet." : `Next one in ${formatHours(next)} of printing.`}</p>
+        </div>
+      )}
+
+      <div className="grid gap-9 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-9">
+          {printers.map((p) => {
+            const own = tasks.filter((t) => t.printerId === p.printerId);
+            const missing = missingSuggestions(db, p.printerId);
+            return (
+              <Section
+                key={p.printerId}
+                title={p.name}
+                data-testid={`maintenance-printer-${p.printerId}`}
+                description={`${formatHours(p.hours)} of printing${p.serial ? "" : " · hours count once printer sync records its prints"}`}
+                className="[overflow-wrap:anywhere]"
+              >
+                {own.length === 0 ? <p className="mb-3 text-sm text-fg-2">No jobs for this printer yet.</p> : <TaskList tasks={own} names={names} now={now} />}
+                <div className="mt-3 flex flex-col gap-3">
+                  {missing > 0 ? (
+                    <ActionForm action={addSuggestedTasksAction} hidden={{ printerId: p.printerId }}>
+                      <SubmitButton variant="secondary" size="sm" className="self-start" pendingLabel="Adding…">
+                        Add SPOOLROOM&rsquo;s suggested jobs ({missing})
+                      </SubmitButton>
+                      <p className="muted text-xs">{SUGGESTION_DISCLAIMER}</p>
+                    </ActionForm>
+                  ) : null}
+                  <StartHoursForm printerId={p.printerId} printerName={p.name} startHours={p.startHours} />
                 </div>
-              </CardHeader>
-              {own.length === 0 ? <p className="mb-3 text-sm text-fg-2">No jobs for this printer yet.</p> : <TaskList tasks={own} names={names} now={now} />}
-              <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3">
-                {missing > 0 ? (
-                  <ActionForm action={addSuggestedTasksAction} hidden={{ printerId: p.printerId }}>
-                    <SubmitButton variant="secondary" size="sm" className="self-start" pendingLabel="Adding…">
-                      Add SPOOLROOM&rsquo;s suggested jobs ({missing})
-                    </SubmitButton>
-                    <p className="muted text-xs">{SUGGESTION_DISCLAIMER}</p>
-                  </ActionForm>
-                ) : null}
-                <StartHoursForm printerId={p.printerId} printerName={p.name} startHours={p.startHours} />
-              </div>
-            </Card>
-          );
-        })}
+              </Section>
+            );
+          })}
 
-        {accessoryGroups.length > 0 ? (
-          <Card aria-labelledby="mt-accessories" data-testid="maintenance-accessories">
-            <CardTitle id="mt-accessories" className="mb-1">
-              Hotends and plates
-            </CardTitle>
-            <p className="muted mb-2 text-xs">Counted in each item&rsquo;s own print hours, wherever it is installed.</p>
-            <ul className="flex flex-col divide-y divide-line">
-              {accessoryGroups.map((g) => (
-                <li key={g.id} className="py-3 first:pt-0" data-testid={`maintenance-accessory-${g.id}`}>
-                  <div className="mb-2">
-                    <Link href={`/accessories/${g.id}`} className="link text-sm font-medium">
-                      {g.name}
-                    </Link>
-                    <p className="text-xs text-fg-muted tabular">{g.detail}</p>
-                  </div>
-                  {g.tasks.length > 0 ? <TaskList tasks={g.tasks} names={names} now={now} /> : null}
-                  <AccessorySuggestions accessoryId={g.id} itemName={g.name} items={g.offered} disclaimer={ACCESSORY_SUGGESTION_DISCLAIMER} />
-                </li>
+          {accessoryGroups.length > 0 ? (
+            <Section title="Hotends and plates" data-testid="maintenance-accessories" description="Counted in each item’s own print hours, wherever it is installed.">
+              <ul className="flex flex-col gap-6">
+                {accessoryGroups.map((g) => (
+                  <li key={g.id} data-testid={`maintenance-accessory-${g.id}`} className="min-w-0">
+                    <h3 className="row-title">
+                      <Link href={`/accessories/${g.id}`} className="link">
+                        {g.name}
+                      </Link>
+                    </h3>
+                    <p className="caption mb-1">{g.detail}</p>
+                    {g.tasks.length > 0 ? <TaskList tasks={g.tasks} names={names} now={now} /> : null}
+                    <AccessorySuggestions accessoryId={g.id} itemName={g.name} items={g.offered} disclaimer={ACCESSORY_SUGGESTION_DISCLAIMER} />
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          ) : null}
+        </div>
+
+        <Section title="History" data-testid="maintenance-history">
+          {log.length === 0 ? (
+            <p className="muted text-sm">Nothing done yet. Tap “Done” after a job; it shows here.</p>
+          ) : (
+            <Rows closed>
+              {log.map((l) => (
+                <Row
+                  key={l.id}
+                  title={l.title}
+                  sub={
+                    <>
+                      {l.targetName}
+                      {byName(names, l.createdByMemberId)}
+                      {l.hoursSinceLast !== null ? ` · after ${formatHours(l.hoursSinceLast)}` : ""}
+                      {l.note ? <span className="block">{l.note}</span> : null}
+                    </>
+                  }
+                  value={formatDate(l.doneAt).replace(/ /g, "\u00a0")}
+                />
               ))}
-            </ul>
-          </Card>
-        ) : null}
+            </Rows>
+          )}
+        </Section>
       </div>
-
-      <Card aria-labelledby="mt-history" data-testid="maintenance-history">
-        <CardTitle id="mt-history">History</CardTitle>
-        {log.length === 0 ? (
-          <p className="muted mt-1 text-sm">Nothing done yet. Tap “Mark done” after a job; it shows here.</p>
-        ) : (
-          <ul className="mt-2 flex flex-col divide-y divide-line">
-            {log.map((l) => (
-              <li key={l.id} className="flex flex-col gap-0.5 py-2.5 text-sm first:pt-0">
-                <span className="text-fg">
-                  {l.title} <span className="text-fg-muted">· {l.targetName}</span>
-                </span>
-                <span className="text-xs text-fg-muted tabular">
-                  {formatDate(l.doneAt)}{byName(names, l.createdByMemberId)}
-                  {l.hoursSinceLast !== null ? ` · after ${formatHours(l.hoursSinceLast)}` : ""}
-                </span>
-                {l.note ? <span className="text-xs text-fg-2">{l.note}</span> : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
     </div>
   );
 }
 
-function TaskList({ tasks, names, now, showTarget }: { tasks: TaskView[]; names: AttributionNames; now: number; showTarget?: boolean }) {
+function TaskList({ tasks, names, now }: { tasks: TaskView[]; names: AttributionNames; now: number }) {
   return (
-    <ul className="flex flex-col divide-y divide-line">
-      {tasks.map((t) => (
-        <li key={t.id} className="flex flex-col gap-2 py-3 first:pt-0" data-testid={`task-${t.id}`}>
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-fg">{t.title}</p>
-              {showTarget ? (
-                <p className="text-xs text-fg-muted">
-                  {t.targetName}
-                  {t.targetDetail ? ` · ${t.targetDetail}` : ""}
+    <JobList
+      jobs={tasks.map((t) => {
+        const justDone = t.lastDoneAt !== null && now >= t.lastDoneAt && now - t.lastDoneAt < RECENT_DONE_MS;
+        const over = t.usedHours - t.intervalHours;
+        const state = t.state === "overdue" ? `${DUE_LABEL.overdue}${over >= 0.05 ? `, ${formatHours(over)} over` : ""}` : t.state === "due_soon" ? DUE_LABEL.due_soon : null;
+        const about = [
+          t.state === "ok" ? `next in ${formatHours(Math.max(0, t.intervalHours - t.usedHours))} of printing` : null,
+          t.lastDoneAt !== null ? `last done ${formatDate(t.lastDoneAt)}${byName(names, t.lastDoneByMemberId)}` : null,
+          t.source === "suggested" ? "SPOOLROOM suggestion" : null,
+        ].filter(Boolean);
+        const fraction = t.intervalHours > 0 ? Math.min(1, Math.max(0, t.usedHours / t.intervalHours)) : 0;
+        return {
+          id: t.id,
+          quiet: t.state === "ok" && !justDone,
+          row: (
+            <li key={t.id} data-testid={`task-${t.id}`}>
+              <MarkDoneForm
+                taskId={t.id}
+                title={t.title}
+                justDone={justDone}
+                notDue={t.state === "ok"}
+                links={
+                  <Link href={`/maintenance/${t.id}`} className="link places-job-link text-sm" aria-label={`Edit ${t.title}`}>
+                    Edit
+                  </Link>
+                }
+              >
+                <p className="row-title">{t.title}</p>
+                <p className="row-sub">
+                  <span className="whitespace-nowrap">
+                    {formatHours(t.usedHours)} of {formatHours(t.intervalHours)}
+                  </span>
+                  {state ? (
+                    <span className={t.state === "overdue" ? "font-semibold text-hot" : "font-semibold text-fg"}> · {state}</span>
+                  ) : null}
                 </p>
-              ) : null}
-              <p className="text-xs text-fg-muted tabular">
-                {formatHours(t.usedHours)} of every {formatHours(t.intervalHours)}
-                {t.state === "ok" ? ` · next in ${formatHours(Math.max(0, t.intervalHours - t.usedHours))} of printing` : ""}
-                {t.lastDoneAt !== null ? ` · last done ${formatDate(t.lastDoneAt)}${byName(names, t.lastDoneByMemberId)}` : ""}
-                {t.source === "suggested" ? " · SPOOLROOM suggestion" : ""}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Pill tone={TONE[t.state]}>{DUE_LABEL[t.state]}</Pill>
-              <Link href={`/maintenance/${t.id}`} className="link inline-flex min-h-11 items-center text-sm lg:min-h-0" aria-label={`Edit ${t.title}`}>
-                Edit
-              </Link>
-            </div>
-          </div>
-          <MarkDoneForm
-            taskId={t.id}
-            title={t.title}
-            justDone={t.lastDoneAt !== null && now >= t.lastDoneAt && now - t.lastDoneAt < RECENT_DONE_MS}
-            notDue={t.state === "ok"}
-          />
-        </li>
-      ))}
-    </ul>
+                <div className="places-bar" aria-hidden="true">
+                  <span data-hot={t.state === "overdue" || undefined} style={{ transform: `scaleX(${fraction})` }} />
+                </div>
+                {about.length ? <p className="row-sub">{about.join(" · ")}</p> : null}
+              </MarkDoneForm>
+            </li>
+          ),
+        };
+      })}
+    />
   );
 }
 

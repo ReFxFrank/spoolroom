@@ -1,7 +1,9 @@
 "use client";
 
-import { Bug, Flashlight, FlashlightOff, Keyboard, RefreshCw, SwitchCamera, X } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Bug, Keyboard, SwitchCamera, X, Zap } from "lucide-react";
+import { useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type Ref } from "react";
+import { RollingNumber } from "@/components/motion/rolling-number";
+import { StudioView } from "@/components/studio/studio-view";
 import {
   CameraError,
   describeCameraError,
@@ -18,18 +20,17 @@ import {
   includesLinearFormat,
   includesMatrixFormat,
   untypedHit,
+  type ScanCorners,
   type ScanHit,
   type ScanSource,
 } from "@/lib/scanner/formats";
-import {
-  centerBand,
-  computeRoi,
-  createDebouncer,
-  createFramePlanner,
-  decodeSize,
-  type Rect,
-} from "@/lib/scanner/frame";
-import { cn } from "@/lib/utils";
+import { computeRoi, createDebouncer, createFramePlanner, decodeSize, visibleRegion } from "@/lib/scanner/frame";
+import { aroundPath, closedFrame, codeGroups, cornersOf, digitsTop, frameAround, guideFrame, pointsInView, wholeCode, type Frame } from "./lock";
+
+/** For reads that don't come through the overlay itself (a USB scanner): shows them on the camera. */
+export interface ScannerOverlayHandle {
+  showRead(hit: ScanHit): void;
+}
 
 export interface ScannerOverlayProps {
   open: boolean;
@@ -47,6 +48,7 @@ export interface ScannerOverlayProps {
   resumeKey?: number;
   /** Optional line under the status, e.g. "3 boxes scanned". */
   caption?: string | null;
+  ref?: Ref<ScannerOverlayHandle>;
 }
 
 /** localStorage flag behind ?scan-debug=1 (?scan-debug=0 clears it). */
@@ -55,6 +57,24 @@ const SCAN_DEBUG_STORAGE_KEY = "spoolroom.scanDebug";
 /** Long side cap for full-view crops (QR / Data Matrix); band crops keep native resolution. */
 const FULL_VIEW_MAX = 1280;
 const BAND_MAX = 2400;
+
+/** How long a read stays on screen when nothing holds the camera (receiving: box after box). */
+const LOCK_MS = 700;
+
+/** A read, as it is shown: the frame around the code, the digits, everything else darker. */
+interface Lock {
+  id: number;
+  /** False: the camera runs on, and this is on its way out. */
+  on: boolean;
+  at: number;
+  resumeKey: number;
+  text: string;
+  digits: string[] | null;
+  frame: Frame;
+  around: string;
+  /** How far below its usual place the text stands, px. */
+  drop: number;
+}
 
 type CamStatus = "idle" | "starting" | "live" | "suspended" | "error";
 
@@ -85,10 +105,6 @@ function readDebugFlag(): boolean {
   }
 }
 
-const iconButton =
-  "inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-black/55 text-white outline-none " +
-  "hover:bg-black/70 focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40";
-
 /**
  * Full-screen camera scanner. Not a route: it opens on top of whatever the owner was doing (a state
  * change, so no navigation, no iOS permission re-prompt) and closing it returns them there.
@@ -105,6 +121,7 @@ export function ScannerOverlay({
   openedAt = null,
   resumeKey = 0,
   caption = null,
+  ref,
 }: ScannerOverlayProps) {
   const titleId = useId();
   const statusId = useId();
@@ -112,9 +129,13 @@ export function ScannerOverlay({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const stillRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const manualInputRef = useRef<HTMLInputElement>(null);
+  const typeButtonRef = useRef<HTMLButtonElement>(null);
   const holdRef = useRef(false);
+  /** The field for typed codes was just closed: focus goes to the button that opens it. */
+  const leftManualRef = useRef(false);
   const debouncerRef = useRef(createDebouncer());
   /** The last code reported in this opening; see the decode loop's resume handling. */
   const lastReportedRef = useRef<string | null>(null);
@@ -124,7 +145,9 @@ export function ScannerOverlay({
   const continuousRef = useRef(continuous);
   const openedAtRef = useRef(openedAt);
   const openRef = useRef(open);
+  const resumeKeyRef = useRef(resumeKey);
   useEffect(() => {
+    resumeKeyRef.current = resumeKey;
     onDetectedRef.current = onDetected;
     onCloseRef.current = onClose;
     continuousRef.current = continuous;
@@ -134,7 +157,6 @@ export function ScannerOverlay({
 
   const formatsKey = (formats ?? DEFAULT_SCAN_FORMATS).join(",");
   const fmts = useMemo(() => formatsKey.split(","), [formatsKey]);
-  const linear = includesLinearFormat(fmts);
 
   const [status, setStatus] = useState<CamStatus>("idle");
   const [error, setError] = useState<CameraError | null>(null);
@@ -149,7 +171,7 @@ export function ScannerOverlay({
   const [manualOpen, setManualOpen] = useState(false);
   const [manualText, setManualText] = useState("");
   const [manualMode, setManualMode] = useState<"numeric" | "text">("numeric");
-  const [flashing, setFlashing] = useState(false);
+  const [lock, setLock] = useState<Lock | null>(null);
   const [stats, setStats] = useState<DebugStats | null>(null);
   // ?scan-debug=1 (remembered in localStorage) shows the gate-evidence panel. Server: off.
   const debug = useSyncExternalStore(noSubscribe, readDebugFlag, () => false);
@@ -158,6 +180,7 @@ export function ScannerOverlay({
   const [prevOpen, setPrevOpen] = useState(open);
   if (open !== prevOpen) {
     setPrevOpen(open);
+    setLock(null);
     if (open) {
       setStats(null);
       setStatus("starting");
@@ -279,6 +302,7 @@ export function ScannerOverlay({
     const ro = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       setView({ w: Math.round(width), h: Math.round(height) });
+      setLock((l) => (l?.on ? { ...l, on: false } : l)); // its place was in the old picture
     });
     ro.observe(stage);
     return () => ro.disconnect();
@@ -288,6 +312,55 @@ export function ScannerOverlay({
   useEffect(() => {
     viewRef.current = view;
   }, [view]);
+
+  // ---------------------------------------------------------------- a read on screen
+  /**
+   * Stands the picture still, by a copy over the video (which runs on, so nothing has to start
+   * again), and closes the frame around the code: `code` is its outline on the screen, or null
+   * when it didn't come from the camera.
+   */
+  const showRead = useCallback((hit: ScanHit, code: ScanCorners | null) => {
+    const size = viewRef.current;
+    if (!size.w || !size.h) return;
+    const video = videoRef.current;
+    const still = stillRef.current;
+    if (still && video && video.readyState >= 2 && video.videoWidth) {
+      const sharp = Math.min(2, window.devicePixelRatio || 1);
+      still.width = Math.round(size.w * sharp);
+      still.height = Math.round(size.h * sharp);
+      const seen = visibleRegion(video.videoWidth, video.videoHeight, size.w, size.h);
+      still.getContext("2d", { alpha: false })?.drawImage(video, seen.x, seen.y, seen.width, seen.height, 0, 0, still.width, still.height);
+    }
+    const guide = guideFrame(size);
+    const frame = (code && frameAround(code, size)) ?? closedFrame(guide);
+    setLock((last) => ({
+      id: (last?.id ?? 0) + 1,
+      on: true,
+      at: performance.now(),
+      resumeKey: resumeKeyRef.current,
+      text: hit.text,
+      digits: codeGroups(hit),
+      frame,
+      around: aroundPath(frame, size),
+      drop: digitsTop(guide, frame, size) - digitsTop(guide, guide, size),
+    }));
+  }, []);
+
+  useImperativeHandle(ref, () => ({ showRead: (hit) => showRead(hit, null) }), [showRead]);
+
+  // The read stays for as long as something is made of it (a lookup, a sheet). Once the camera runs
+  // on, and after a moment in a receiving session, the corners go back to the frame.
+  const lockId = lock?.on ? lock.id : null;
+  const lockAt = lock?.at ?? 0;
+  const goesOn = lock !== null && !paused && (continuous || resumeKey !== lock.resumeKey);
+  useEffect(() => {
+    if (lockId === null || !goesOn) return;
+    const timer = setTimeout(
+      () => setLock((l) => (l?.id === lockId ? { ...l, on: false } : l)),
+      Math.max(0, LOCK_MS - (performance.now() - lockAt)),
+    );
+    return () => clearTimeout(timer);
+  }, [lockId, lockAt, goesOn]);
 
   // ---------------------------------------------------------------- decode loop
   useEffect(() => {
@@ -322,7 +395,6 @@ export function ScannerOverlay({
     let firstReadAt: number | null = null;
     let frames = 0;
     let lastStatsFlush = 0;
-    let flashTimer: ReturnType<typeof setTimeout> | null = null;
     const startedAt = openedAtRef.current ?? performance.now();
 
     const schedule = () => {
@@ -395,9 +467,12 @@ export function ScannerOverlay({
 
       if (reported) {
         readFeedback();
-        setFlashing(true);
-        if (flashTimer) clearTimeout(flashTimer);
-        flashTimer = setTimeout(() => setFlashing(false), 220);
+        let code: ScanCorners | null = null;
+        if (reported.corners) {
+          const outline = wholeCode(reported.corners, ctx.getImageData(0, 0, size.width, size.height));
+          code = pointsInView(outline, roi, size, { w: vw, h: vh }, { w: w || vw, h: h || vh });
+        }
+        showRead(reported, code);
         if (!continuousRef.current) holdRef.current = true;
         lastReportedRef.current = reported.text;
         onDetectedRef.current(reported, "camera");
@@ -408,11 +483,10 @@ export function ScannerOverlay({
     schedule();
     return () => {
       stopped = true;
-      if (flashTimer) clearTimeout(flashTimer);
       if (rvfcHandle !== null) video.cancelVideoFrameCallback?.(rvfcHandle);
       if (rafHandle !== null) cancelAnimationFrame(rafHandle);
     };
-  }, [open, paused, session, fmts, resumeKey, debug]);
+  }, [open, paused, session, fmts, resumeKey, debug, showRead]);
 
   // ---------------------------------------------------------------- actions
   async function toggleTorch() {
@@ -447,41 +521,53 @@ export function ScannerOverlay({
       return;
     }
     setManualText("");
-    onDetectedRef.current(untypedHit(text), "manual");
+    const hit = untypedHit(text);
+    // Without a picture the field is all there is, so it stays.
+    if (status === "live") closeManual();
+    showRead(hit, null);
+    onDetectedRef.current(hit, "manual");
   }
 
-  function toggleManual() {
-    setManualOpen((v) => !v);
+  function closeManual() {
+    leftManualRef.current = true;
+    setManualOpen(false);
   }
 
   useEffect(() => {
-    if (manualOpen && open) manualInputRef.current?.focus({ preventScroll: true });
+    if (!open) return;
+    if (manualOpen) manualInputRef.current?.focus({ preventScroll: true });
+    else if (leftManualRef.current) typeButtonRef.current?.focus({ preventScroll: true });
+    leftManualRef.current = false;
   }, [manualOpen, open]);
 
   // ---------------------------------------------------------------- render
-  const guide: Rect | null = useMemo(() => {
-    if (!view.w || !view.h) return null;
-    if (linear) return centerBand({ x: 0, y: 0, width: view.w, height: view.h });
-    const side = Math.min(view.w, view.h) * 0.7;
-    return { x: (view.w - side) / 2, y: (view.h - side) / 2, width: side, height: side };
-  }, [view, linear]);
+  const guide = useMemo(() => (view.w > 0 && view.h > 0 ? guideFrame(view) : null), [view]);
+  const locked = lock !== null && lock.on;
 
   const presets = zoomPresets(session?.zoomRange ?? null);
   const focusHintCm =
     session?.focusDistanceMin && session.focusDistanceMin >= 0.08 ? Math.ceil(session.focusDistanceMin * 100) : null;
 
+  // Something is in the way of scanning: what it is, and what to do about it.
+  const problem =
+    status === "error" && error
+      ? error.message
+      : (engineError ??
+        (status === "suspended"
+          ? "Camera paused. Come back to the app to keep scanning."
+          : status === "live" && muted
+            ? "Camera paused by the system. It goes on by itself once a call or another app is done with it."
+            : null));
+  const failed = problem !== null && (status === "error" || engineError !== null);
+  const [what, todo] = problem ? firstSentence(problem) : ["", ""];
+
   let statusText = "Point at the barcode or a spool label";
-  let statusTone: "normal" | "error" = "normal";
-  if (status === "error" && error) {
-    statusText = error.message;
-    statusTone = "error";
-  } else if (engineError) {
-    statusText = engineError;
-    statusTone = "error";
-  } else if (status === "starting") statusText = "Starting camera…";
-  else if (status === "suspended") statusText = "Camera paused. Come back to the app to keep scanning.";
-  else if (muted) statusText = "Camera paused by the system.";
+  if (locked) statusText = lock.digits ? `Read ${lock.text}` : "Code read";
+  else if (status === "starting") statusText = "Starting camera…";
   else if (paused) statusText = "Paused";
+
+  const marks = guide ? cornersOf(locked ? lock.frame : guide) : [];
+  const turn = locked ? lock.frame.deg : 0;
 
   return (
     <dialog
@@ -496,9 +582,17 @@ export function ScannerOverlay({
       onClose={() => {
         if (openRef.current) onCloseRef.current();
       }}
-      className="m-0 h-dvh border-0 max-h-none w-screen max-w-none overflow-hidden bg-black p-0 text-white backdrop:bg-black"
+      className="scan-overlay"
     >
-      <div ref={stageRef} className="relative h-full w-full select-none">
+      <div
+        ref={stageRef}
+        className="scan-stage"
+        data-locked={locked || undefined}
+        data-live={(status === "live" && !problem) || undefined}
+        data-problem={problem !== null || undefined}
+        data-typing={manualOpen || undefined}
+        style={{ "--frame-end": guide ? `${guide.cy + guide.h / 2}px` : "50%", "--drop": `${locked ? lock.drop : 0}px` } as CSSProperties}
+      >
         <video
           ref={videoRef}
           className="absolute inset-0 h-full w-full object-cover"
@@ -508,178 +602,172 @@ export function ScannerOverlay({
           disablePictureInPicture
           aria-hidden="true"
         />
+        <canvas ref={stillRef} className="scan-still" aria-hidden="true" />
 
-        {/* Region of interest: everything outside it is dimmed (no blur, so the swatch-free camera view stays true). */}
-        {guide && status !== "error" ? (
-          <div
-            aria-hidden="true"
-            className={cn(
-              "pointer-events-none absolute rounded-xl transition-[box-shadow] duration-200 motion-reduce:transition-none",
-              flashing ? "shadow-[0_0_0_100vmax_rgba(0,0,0,0.25)]" : "shadow-[0_0_0_100vmax_rgba(0,0,0,0.5)]",
-            )}
-            style={{ left: guide.x, top: guide.y, width: guide.width, height: guide.height }}
-          >
-            <span className="absolute top-0 left-0 size-7 rounded-tl-xl border-t-[3px] border-l-[3px] border-white/90" />
-            <span className="absolute top-0 right-0 size-7 rounded-tr-xl border-t-[3px] border-r-[3px] border-white/90" />
-            <span className="absolute bottom-0 left-0 size-7 rounded-bl-xl border-b-[3px] border-l-[3px] border-white/90" />
-            <span className="absolute right-0 bottom-0 size-7 rounded-br-xl border-r-[3px] border-b-[3px] border-white/90" />
-            {linear ? (
-              <span
-                className={cn(
-                  "absolute inset-x-5 top-1/2 h-0.5 -translate-y-1/2 rounded-full",
-                  flashing ? "bg-white" : "bg-[#fb8c4e]",
-                )}
-              />
-            ) : null}
-            {flashing ? <span className="absolute inset-0 rounded-xl border-[3px] border-[#4ade80]" /> : null}
+        {guide ? (
+          <div aria-hidden="true" className="scan-frame">
+            <svg width={view.w} height={view.h} fillRule="evenodd">
+              <path className="scan-around" d={aroundPath(guide, view)} />
+              {lock ? <path className="scan-around-code" d={lock.around} /> : null}
+            </svg>
+            <span className="scan-line" style={{ left: guide.cx - guide.w / 2 + 28, top: guide.cy, width: guide.w - 56 }} />
+            <span className="scan-marks">
+              {marks.map((p, i) => (
+                <svg
+                  key={i}
+                  viewBox="0 0 28 28"
+                  className="scan-mark"
+                  style={{ transform: `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) rotate(${(turn + i * 90).toFixed(2)}deg)` }}
+                >
+                  <path d="M26 2H10a8 8 0 0 0-8 8v16" />
+                </svg>
+              ))}
+            </span>
           </div>
         ) : null}
 
-        {/* Top bar */}
-        <div className="pt-safe px-safe absolute inset-x-0 top-0">
-          <div className="flex items-center justify-between gap-2 px-3 py-2">
-            <button type="button" className={iconButton} aria-label="Close scanner" onClick={onClose}>
-              <X className="size-5" aria-hidden="true" />
-            </button>
-            <h2 id={titleId} className="text-base font-semibold [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]">
-              Scan
-            </h2>
-            <div className="flex items-center gap-2">
-              {cameras.length > 1 ? (
-                <button
-                  type="button"
-                  className={iconButton}
-                  aria-label={`Switch camera${session?.label ? ` (now: ${session.label})` : ""}`}
-                  onClick={switchCamera}
-                  disabled={status === "starting"}
-                >
-                  <SwitchCamera className="size-5" aria-hidden="true" />
-                </button>
-              ) : null}
-              {session?.torchSupported ? (
-                <button
-                  type="button"
-                  className={cn(iconButton, torchOn && "bg-white text-black hover:bg-white/90")}
-                  aria-label="Torch"
-                  aria-pressed={torchOn}
-                  onClick={() => void toggleTorch()}
-                >
-                  {torchOn ? (
-                    <Flashlight className="size-5" aria-hidden="true" />
-                  ) : (
-                    <FlashlightOff className="size-5" aria-hidden="true" />
-                  )}
-                </button>
-              ) : (
-                <span className="size-11" aria-hidden="true" />
-              )}
-            </div>
+        <h2 id={titleId} className="sr-only">
+          Scan
+        </h2>
+        <div className="scan-bar">
+          <button type="button" className="scan-icon" aria-label="Close scanner" onClick={onClose}>
+            <X className="size-6" aria-hidden="true" />
+          </button>
+          <div className="flex items-center gap-2">
+            {cameras.length > 1 ? (
+              <button
+                type="button"
+                className="scan-icon"
+                aria-label={`Switch camera${session?.label ? ` (now: ${session.label})` : ""}`}
+                onClick={switchCamera}
+                disabled={status === "starting"}
+              >
+                <SwitchCamera className="size-[1.375rem]" aria-hidden="true" />
+              </button>
+            ) : null}
+            {session?.torchSupported ? (
+              <button type="button" className="scan-icon" aria-label="Torch" aria-pressed={torchOn} onClick={() => void toggleTorch()}>
+                <Zap className="size-[1.375rem]" aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
         </div>
 
+        {/* Has the 3D part started and its box ready by the time the first sheet opens one. */}
+        {open ? <StudioView scene={{ kind: "box", hexes: [], open: 0, rise: 0 }} className="scan-warm" /> : null}
+
         {debug ? <DebugPanel stats={stats} session={session} zoom={zoom} /> : null}
 
-        {/* Bottom: status, zoom, manual entry */}
-        <div className="pb-safe px-safe absolute inset-x-0 bottom-0">
-          <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 pb-4">
-            <div className="flex flex-col items-center gap-1 text-center" aria-live="polite">
-              <p
-                id={statusId}
-                className={cn(
-                  "rounded-full px-3 py-1.5 text-sm font-medium",
-                  statusTone === "error" ? "bg-[#b91c1c] text-white" : "bg-black/60 text-white",
-                )}
-              >
-                {statusText}
-              </p>
-              {caption ? <p className="rounded-full bg-black/60 px-3 py-1 text-[0.8125rem] text-white/90">{caption}</p> : null}
-              {focusHintCm && status === "live" && !paused ? (
-                <p className="text-[0.8125rem] text-white/80 [text-shadow:0_1px_2px_rgba(0,0,0,0.7)]">
-                  Hold at least {focusHintCm} cm away for a sharp picture
-                </p>
-              ) : null}
+        {problem ? (
+          <div className="scan-problem">
+            <div aria-live="polite" id={statusId}>
+              <p className="headline text-white">{what}</p>
+              {todo ? <p className="scan-problem-text">{todo}</p> : null}
+              {caption ? <p className="scan-caption">{caption}</p> : null}
             </div>
-
-            {status === "error" || engineError ? (
-              <button type="button" className="btn btn-secondary" onClick={retry}>
-                <RefreshCw className="size-4" aria-hidden="true" />
+            {failed ? (
+              <button type="button" className="btn scan-pill" onClick={retry}>
                 Try again
               </button>
             ) : null}
+          </div>
+        ) : null}
 
+        <div className="scan-foot">
+          {problem ? null : (
+            <div className="scan-say">
+              <div aria-live="polite" className="contents">
+                <p id={statusId} className="scan-hint" data-over={(locked && lock.digits !== null) || undefined}>
+                  {statusText}
+                </p>
+                {caption ? <p className="scan-caption">{caption}</p> : null}
+                {focusHintCm && status === "live" && !paused && !locked ? (
+                  <p className="scan-caption">Hold at least {focusHintCm} cm away for a sharp picture</p>
+                ) : null}
+              </div>
+              {lock?.digits ? (
+                <p className="scan-digits" aria-hidden="true">
+                  {lock.digits.map((group, i) => (
+                    <RollingNumber key={i} value={group} opening />
+                  ))}
+                </p>
+              ) : null}
+            </div>
+          )}
+
+          <div className="scan-tools">
             {presets.length > 0 && status === "live" ? (
-              <div className="flex items-center gap-1 rounded-full bg-black/55 p-1" role="group" aria-label="Zoom">
-                {presets.map((z) => {
-                  const active = zoom !== null && Math.abs(zoom - z) < 0.05;
-                  return (
-                    <button
-                      key={z}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => void chooseZoom(z)}
-                      className={cn(
-                        "inline-flex size-11 items-center justify-center rounded-full text-sm font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-white",
-                        active ? "bg-white text-black" : "text-white",
-                      )}
-                    >
-                      {z}×
-                    </button>
-                  );
-                })}
+              <div className="scan-zoom" role="group" aria-label="Zoom">
+                {presets.map((z) => (
+                  <button key={z} type="button" aria-pressed={zoom !== null && Math.abs(zoom - z) < 0.05} onClick={() => void chooseZoom(z)}>
+                    {z}×
+                  </button>
+                ))}
               </div>
             ) : null}
-
-            {manualOpen ? (
-              <form
-                onSubmit={submitManual}
-                className="w-full rounded-xl border border-line bg-surface p-3 text-fg shadow-[var(--shadow-float)]"
-              >
-                <label htmlFor={manualId} className="label mb-1.5 block">
-                  Type the code
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    ref={manualInputRef}
-                    id={manualId}
-                    className="input mono min-w-0 flex-1"
-                    inputMode={manualMode}
-                    enterKeyHint="go"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                    maxLength={512}
-                    placeholder={manualMode === "numeric" ? "Digits under the barcode" : "Code or spool ID"}
-                    value={manualText}
-                    onChange={(e) => setManualText(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-secondary w-14 px-0 text-[0.8125rem]"
-                    aria-label={manualMode === "numeric" ? "Switch to letters keyboard" : "Switch to number keypad"}
-                    onClick={() => {
-                      setManualMode((m) => (m === "numeric" ? "text" : "numeric"));
-                      manualInputRef.current?.focus();
-                    }}
-                  >
-                    {manualMode === "numeric" ? "ABC" : "123"}
-                  </button>
-                </div>
-                <button type="submit" className="btn btn-primary mt-2 w-full">
-                  Use this code
-                </button>
-              </form>
-            ) : (
-              <button type="button" className="btn btn-secondary" onClick={toggleManual}>
-                <Keyboard className="size-4" aria-hidden="true" />
+            {manualOpen ? null : (
+              <button ref={typeButtonRef} type="button" className="btn scan-pill" onClick={() => setManualOpen(true)}>
+                <Keyboard className="size-[1.3125rem]" aria-hidden="true" />
                 Type the code
               </button>
             )}
           </div>
         </div>
+
+        {manualOpen ? (
+          <form onSubmit={submitManual} className="scan-pad">
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor={manualId} className="headline">
+                Type the code
+              </label>
+              {status === "error" ? null : (
+                <button type="button" className="btn btn-ghost -mr-3 w-11 px-0" aria-label="Back to the camera" onClick={closeManual}>
+                  <X className="size-[1.375rem]" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <div className="scan-pad-field">
+              <input
+                ref={manualInputRef}
+                id={manualId}
+                className="scan-pad-input"
+                inputMode={manualMode}
+                enterKeyHint="go"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                maxLength={512}
+                placeholder={manualMode === "numeric" ? "Digits under the barcode" : "Code or spool ID"}
+                value={manualText}
+                onChange={(e) => setManualText(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-ghost w-14 shrink-0 px-0"
+                aria-label={manualMode === "numeric" ? "Switch to letters keyboard" : "Switch to number keypad"}
+                onClick={() => {
+                  setManualMode((m) => (m === "numeric" ? "text" : "numeric"));
+                  manualInputRef.current?.focus();
+                }}
+              >
+                {manualMode === "numeric" ? "ABC" : "123"}
+              </button>
+            </div>
+            <button type="submit" className="btn btn-primary min-h-[3.25rem] w-full rounded-[1.625rem] text-base">
+              Use this code
+            </button>
+          </form>
+        ) : null}
       </div>
     </dialog>
   );
+}
+
+/** "No camera found. Plug one in, …" as what is wrong and what to do about it. */
+function firstSentence(text: string): [string, string] {
+  const end = text.indexOf(". ");
+  return end < 0 ? [text, ""] : [text.slice(0, end), text.slice(end + 2)];
 }
 
 function DebugPanel({ stats, session, zoom }: { stats: DebugStats | null; session: CameraSession | null; zoom: number | null }) {

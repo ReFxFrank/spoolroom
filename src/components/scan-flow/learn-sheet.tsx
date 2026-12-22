@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, TriangleAlert } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useEffect, useId, useState, useTransition, type FormEvent } from "react";
 import { learnScanAction, loadLearnPickerAction } from "@/app/(app)/scan/actions";
 import { CatalogPicker } from "@/components/catalog-picker/catalog-picker";
@@ -8,6 +8,8 @@ import { fieldError, fieldValue, INITIAL_ACTION_STATE } from "@/components/forms
 import { ColorInput } from "@/components/forms/color-input";
 import { LabelPhotoButton } from "@/components/label-photo/label-photo-button";
 import { labelBambuCode, type LabelConfirmed } from "@/components/label-photo/label-photo-logic";
+import { ProductThumb } from "@/components/pictures/product-thumb";
+import { codeGroups } from "@/components/scanner/lock";
 import { Swatch } from "@/components/swatch";
 import { Button } from "@/components/ui/button";
 import { Field, Input, NumberInput } from "@/components/ui/field";
@@ -244,6 +246,7 @@ export function LearnSheet({ open, target, onDismiss, onLearned }: LearnSheetPro
   const suggestions = target.suggestions;
   const reviewBrand = mode === "review" ? (picked?.pick.brandName ?? null) : mode === "new" ? manualBrand : null;
   const showPrefixOffer = mode !== "pick" && offerPrefix(prefix, reviewBrand, guessedBrand);
+  const failure = state.ok ? null : state.message;
   const primaryLabel = pending ? "Saving…" : mode === "new" ? "Add product and save barcode" : "Save barcode";
 
   return (
@@ -254,16 +257,19 @@ export function LearnSheet({ open, target, onDismiss, onLearned }: LearnSheetPro
       }}
       title={target.wrongProductLabel ? "Which product is it?" : "New barcode"}
       description={
-        <>
-          <span className="mono">{target.display}</span>
-          {target.wrongProductLabel
-            ? ` was saved for ${target.wrongProductLabel}. Pick the right product and it's fixed for next time.`
-            : " isn't saved yet. Pick its product once and the next scan is instant."}
-        </>
+        target.wrongProductLabel
+          ? `This barcode was saved for ${target.wrongProductLabel}. Pick the right product and it's fixed for next time.`
+          : "This barcode isn't saved yet. Pick its product once and the next scan is instant."
       }
       footer={
-        conflictFor || mode !== "pick" ? (
+        failure || conflictFor || mode !== "pick" ? (
           <div className="flex w-full flex-col gap-2">
+            {/* Here and not in the form, where it can be out of sight. */}
+            {failure ? (
+              <p className="notice-error" role="alert">
+                {failure}
+              </p>
+            ) : null}
             {conflictFor ? (
               <Button variant="danger" size="block" disabled={pending || !conflictFor.productId} onClick={replaceConflict}>
                 Replace
@@ -286,16 +292,20 @@ export function LearnSheet({ open, target, onDismiss, onLearned }: LearnSheetPro
         ) : undefined
       }
     >
-      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4 pb-1" noValidate>
-        {target.invalidCheckDigit ? (
-          <p className="flex items-start gap-2 rounded-[var(--radius-control)] border border-line bg-sunken p-3 text-sm text-fg" role="note">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-            <span>
-              The check digit doesn&apos;t match, so this was probably misread. Scan it again, or save it if the number
-              matches the box.
-            </span>
+      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-5 pb-1" noValidate>
+        <div>
+          {/* Set apart by margins, so it is still one number to read or copy. */}
+          <p className="scan-code">
+            {(codeGroups({ text: target.display }) ?? [target.display]).map((group, i) => (
+              <span key={i}>{group}</span>
+            ))}
           </p>
-        ) : null}
+          {target.invalidCheckDigit ? (
+            <p className="mt-1 text-sm text-fg-2" role="note">
+              The check digit doesn&apos;t match, so this was probably misread. Scan it again, or save it if the number matches the box.
+            </p>
+          ) : null}
+        </div>
 
         {mode === "pick" ? (
           <>
@@ -312,10 +322,10 @@ export function LearnSheet({ open, target, onDismiss, onLearned }: LearnSheetPro
 
             {suggestions.length > 0 ? (
               <section aria-labelledby={`${listId}-guess`}>
-                <h3 id={`${listId}-guess`} className="label mb-1.5">
+                <h3 id={`${listId}-guess`} className="label">
                   {target.brandGuess ? `Looks like ${target.brandGuess.name}` : "Suggestions"}
                 </h3>
-                <ul className="surface divide-y divide-line overflow-hidden">
+                <ul className="rows rows-closed">
                   {suggestions.map((item) => (
                     <li key={item.id}>
                       <button
@@ -323,11 +333,14 @@ export function LearnSheet({ open, target, onDismiss, onLearned }: LearnSheetPro
                         disabled={pending}
                         onClick={() => learnProduct(item.id, item.label)}
                         data-testid="scan-learn-suggestion"
-                        className="flex min-h-[3.25rem] w-full items-center gap-3 px-3 py-2 text-left transition-colors duration-150 ease-out hover:bg-hover active:bg-press disabled:opacity-60"
+                        className="scan-choice w-full text-left"
                       >
-                        <Swatch name={item.colorName} hex={pickerSwatchHex(item)} size="md" />
-                        <span className="muted ml-auto min-w-0 truncate text-right text-xs">
-                          {[item.brandName, item.line ?? item.material].filter(Boolean).join(" ")}
+                        <ProductThumb product={item} picture={null} />
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className="text-sm break-words text-fg-2">
+                            {[item.brandName, item.line ?? item.material].filter(Boolean).join(" ")}
+                          </span>
+                          <Swatch name={item.colorName} hex={pickerSwatchHex(item)} size="sm" wrap />
                         </span>
                         <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
                       </button>
@@ -355,13 +368,13 @@ export function LearnSheet({ open, target, onDismiss, onLearned }: LearnSheetPro
           </>
         ) : mode === "review" && picked ? (
           <>
-            <div className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line p-3">
-              <Swatch name={picked.pick.colorName} hex={picked.pick.hex} size="lg" />
-              <div className="ml-auto min-w-0 text-right">
-                <p className="truncate text-sm font-medium text-fg">
+            <div>
+              <Swatch name={picked.pick.colorName} hex={picked.pick.hex} size="lg" wrap nameClassName="text-2xl leading-7 font-bold tracking-tight" />
+              <div className="mt-3">
+                <p className="font-semibold break-words text-fg">
                   {[picked.pick.brandName, picked.pick.line?.trim() || picked.pick.material].filter(Boolean).join(" ")}
                 </p>
-                <p className="muted truncate text-xs">
+                <p className="text-sm text-fg-2">
                   {picked.selection.kind === "catalog"
                     ? [picked.selection.format === "refill" ? "Refill" : "Spool", picked.selection.netWeightG ? `${picked.selection.netWeightG} g` : null]
                         .filter(Boolean)
@@ -375,7 +388,7 @@ export function LearnSheet({ open, target, onDismiss, onLearned }: LearnSheetPro
             ) : null}
             <button
               type="button"
-              className="link inline-flex min-h-11 items-center self-start text-sm lg:min-h-0"
+              className="link inline-flex min-h-11 items-center self-start text-sm lg:min-h-6"
               disabled={pending}
               onClick={() => {
                 setPicked(null);
@@ -485,7 +498,7 @@ export function LearnSheet({ open, target, onDismiss, onLearned }: LearnSheetPro
 
             <button
               type="button"
-              className="link inline-flex min-h-11 items-center self-start text-sm lg:min-h-0"
+              className="link inline-flex min-h-11 items-center self-start text-sm lg:min-h-6"
               disabled={pending}
               onClick={() => {
                 reset();
@@ -496,12 +509,6 @@ export function LearnSheet({ open, target, onDismiss, onLearned }: LearnSheetPro
             </button>
           </>
         )}
-
-        {state.message && !state.ok ? (
-          <p className="notice-error" role="alert">
-            {state.message}
-          </p>
-        ) : null}
       </form>
     </Sheet>
   );
@@ -520,17 +527,17 @@ function PrefixOffer({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border border-line p-3">
+    <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1">
       <input
         type="checkbox"
-        className="mt-0.5 size-5 shrink-0 accent-[var(--hotend)]"
+        className="mt-0.5 size-5 shrink-0"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
         data-testid="scan-learn-prefix"
       />
       <span className="text-sm text-fg">
         Codes starting with <span className="mono">{prefix}</span> are {brand}
-        <span className="muted block text-xs">Opens {brand} first the next time a new code like this is scanned.</span>
+        <span className="muted block">Opens {brand} first the next time a new code like this is scanned.</span>
       </span>
     </label>
   );

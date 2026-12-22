@@ -10,9 +10,9 @@ import { cn } from "@/lib/utils";
 export const buttonVariants = cva("btn", {
   variants: {
     variant: {
-      /** Hot-end orange. One per view: the main thing to do here. */
+      /** Ink. One per view: the main thing to do here. */
       primary: "btn-primary",
-      /** Bordered neutral button for everything else. */
+      /** White on the grey page, grey on a white sheet: everything else. */
       secondary: "btn-secondary",
       ghost: "btn-ghost",
       danger: "btn-danger",
@@ -20,8 +20,8 @@ export const buttonVariants = cva("btn", {
     size: {
       default: "",
       /** Compact on desktop only: phones keep the 44px touch target. */
-      sm: "min-h-11 px-3 text-[0.8125rem] lg:min-h-8",
-      icon: "w-11 px-0 lg:w-9",
+      sm: "min-h-11 px-4 text-[0.875rem] lg:min-h-[2.125rem] lg:px-3.5 lg:text-[0.8125rem]",
+      icon: "w-11 px-0 lg:w-10",
       block: "w-full",
     },
   },

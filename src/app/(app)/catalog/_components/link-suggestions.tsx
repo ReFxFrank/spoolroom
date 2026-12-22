@@ -1,8 +1,8 @@
-import { ArrowRight, Link2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { connection } from "next/server";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Swatch } from "@/components/swatch";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Section } from "@/components/ui/section";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
 import { linkProductAction } from "@/lib/catalog/actions";
@@ -38,20 +38,16 @@ export async function LinkSuggestions({ products }: { products: readonly Product
   if (rows.length === 0) return null;
 
   return (
-    <Card aria-labelledby="link-suggestions-title">
-      <CardTitle id="link-suggestions-title" className="flex items-center gap-2">
-        <Link2 className="size-4 text-fg-muted" aria-hidden="true" />
-        Link to catalog
-      </CardTitle>
-      <p className="muted mt-1 text-sm leading-relaxed">
-        {all.length === 1 ? "This product looks like a catalog color." : `These ${all.length} products look like catalog colors.`}{" "}
-        Linking fills in details they are missing, such as the hex, color code and temperatures. What you entered stays.
-      </p>
-      <ul className="mt-3 divide-y divide-line" aria-label="Suggested catalog links">
+    <Section
+      title="Link to catalog"
+      className="mt-5"
+      description={`${all.length === 1 ? "1 product looks like a catalog color." : `${all.length} products look like catalog colors.`} Linking only fills in missing details.`}
+    >
+      <ul className="rows" aria-label="Suggested catalog links">
         {rows.map(({ product: p, item, reason, catalogItemId }) => (
-          <li key={p.id} className="flex flex-col gap-2 py-3 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+          <li key={p.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 flex-col gap-1.5">
-              <p className="truncate text-sm font-medium text-fg">
+              <p className="text-sm font-medium break-words text-fg">
                 {p.brandName} <span className="font-normal text-fg-2">{productSubtitle(p)}</span>
               </p>
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -81,6 +77,6 @@ export async function LinkSuggestions({ products }: { products: readonly Product
       {all.length > rows.length ? (
         <p className="muted mt-3 text-xs">{all.length - rows.length} more show up as you link these.</p>
       ) : null}
-    </Card>
+    </Section>
   );
 }

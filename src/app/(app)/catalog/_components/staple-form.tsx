@@ -73,30 +73,29 @@ export function StapleForm({
   return (
     <form action={formAction} className="flex flex-col gap-3" data-testid="staple-form">
       <input type="hidden" name="id" value={productId} />
-      <div className="flex items-start gap-3">
-        <Star
-          className={isStaple ? "mt-0.5 size-5 shrink-0 fill-current text-warning" : "mt-0.5 size-5 shrink-0 text-fg-muted"}
-          aria-hidden="true"
-        />
-        <div className="min-w-0">
-          <h2 className="section-title">{isStaple ? "Staple" : "Not a staple"}</h2>
-          <p className="muted mt-0.5 text-sm leading-relaxed">
-            A staple is a filament you always want on the shelf. When it runs low, SPOOLROOM shows it under Low
-            stock, puts it on the shopping list and sends an alert.
-          </p>
-          {isStaple ? (
-            <p className="mt-1 text-sm text-fg" data-testid="staple-rule">
-              {stapleRuleText(rule)}.
-            </p>
-          ) : null}
-          {isStaple ? (
-            <p className="muted mt-1 text-sm tabular" data-testid="staple-now">
-              {lowSealed || lowGrams || lowDays ? <span className="font-medium text-fg">Low now: </span> : "Now: "}
-              {now.join(" · ")}
-              {lowGrams && rule.minGrams !== null ? ` (under ${formatGrams(rule.minGrams)})` : null}
-            </p>
-          ) : null}
+      <div className="min-w-0">
+        <div className="section-head">
+          <h2 className="section-title flex items-center gap-2">
+            <Star className={isStaple ? "size-4 fill-current" : "size-4 text-fg-muted"} aria-hidden="true" />
+            {isStaple ? "Staple" : "Not a staple"}
+          </h2>
         </div>
+        {isStaple ? (
+          <p className="text-[0.9375rem] font-semibold text-fg" data-testid="staple-rule">
+            {stapleRuleText(rule)}.
+          </p>
+        ) : null}
+        {isStaple ? (
+          <p className="caption mt-1" data-testid="staple-now">
+            {lowSealed || lowGrams || lowDays ? <span className="font-semibold text-hot">Low now: </span> : "Now: "}
+            {now.join(" · ")}
+            {lowGrams && rule.minGrams !== null ? ` (under ${formatGrams(rule.minGrams)})` : null}
+          </p>
+        ) : null}
+        <p className="caption mt-1">
+          A staple is a filament you always want on the shelf. When it runs low, SPOOLROOM shows it under Low stock, puts it on
+          the shopping list and sends an alert.
+        </p>
       </div>
 
       {isStaple ? (

@@ -1,6 +1,4 @@
-import { Printer } from "lucide-react";
-import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
+import { Row, Rows } from "@/components/ui/rows";
 import { Pill } from "@/components/ui/status-pill";
 import { formatDay, phaseLabel, phaseTone, RECONNECT_HREF, syncBanners, type BannerViewer } from "@/components/printer-sync/printer-sync-logic";
 import { SyncBanners } from "@/components/printer-sync/sync-banners";
@@ -40,10 +38,9 @@ export function PrinterSyncSection({ status, now, viewer }: { status: PrinterSyn
           Status requests are {status.statusRequestsEnabled ? "on" : "off (SPOOLROOM only listens)"}.
         </p>
       ) : null}
-      <Link href="/settings/printers" className={`${buttonVariants({ variant: "secondary" })} self-start`}>
-        <Printer className="size-4" aria-hidden="true" />
-        {a || !owner ? "Printer sync and sync log" : "Connect your Bambu account"}
-      </Link>
+      <Rows closed>
+        <Row href="/settings/printers" title={a || !owner ? "Printer sync and sync log" : "Connect your Bambu account"} />
+      </Rows>
     </div>
   );
 }

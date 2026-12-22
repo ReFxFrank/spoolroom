@@ -21,7 +21,7 @@ export function BadgeRefresher({ pathname }: { pathname: string | null }) {
   return null;
 }
 
-/** The count bubble; renders nothing at 0. `placement` "icon" sits on the tab icon's corner. */
+/** The count bubble, in ink; renders nothing at 0. `placement` "icon" sits on the tab icon's corner. */
 export function NavBadge({ placement = "inline", className }: { placement?: "icon" | "inline"; className?: string }) {
   const { alerts } = useAlertBadge();
   if (alerts <= 0) return null;
@@ -30,8 +30,9 @@ export function NavBadge({ placement = "inline", className }: { placement?: "ico
     <span
       data-testid="nav-badge"
       className={cn(
-        "inline-flex min-w-[1.125rem] items-center justify-center rounded-full bg-hotend px-1 text-[0.6875rem] leading-[1.125rem] font-semibold text-on-hotend tabular",
-        placement === "icon" ? "absolute -top-1.5 -right-3" : "ml-auto",
+        "inline-flex h-[1.0625rem] min-w-[1.0625rem] items-center justify-center rounded-full bg-ink px-1 text-[0.6875rem] leading-none font-[680] text-on-ink",
+        // On a tab: a ring in the bar's own color lifts it off the icon under it.
+        placement === "icon" ? "absolute -top-1.5 left-1/2 ml-1 shadow-[0_0_0_2px_var(--raised)]" : "ml-auto",
         className,
       )}
     >

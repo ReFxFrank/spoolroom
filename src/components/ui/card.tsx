@@ -1,9 +1,9 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-/** Flat container: surface fill, hairline border, 12px radius. */
+/** A quiet panel: one tone above the page, no border, no shadow. Lists use `.rows` instead. */
 export function Card({ className, ...props }: ComponentProps<"section">) {
-  return <section className={cn("surface p-4 lg:p-5", className)} {...props} />;
+  return <section className={cn("surface p-5", className)} {...props} />;
 }
 
 export function CardHeader({ className, ...props }: ComponentProps<"header">) {

@@ -124,7 +124,7 @@ export function BrandField({ brands, defaultBrandId, defaultBrandName, error, on
           renderItem={(i) =>
             i.isNew ? (
               <span className="flex items-center gap-2">
-                <Plus className="size-4 shrink-0 text-hotend-text" aria-hidden="true" />
+                <Plus className="size-4 shrink-0 text-fg" aria-hidden="true" />
                 <span className="truncate">
                   Add new brand <span className="font-semibold">&ldquo;{i.name}&rdquo;</span>
                 </span>

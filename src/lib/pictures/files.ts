@@ -4,7 +4,7 @@
  * <images dir>/<official|own>/<file_key>/thumb.webp and view.webp. The images dir is next to the
  * SQLite database (`dirname(DATABASE_PATH)/images`: /data/images in the container, ./data/images in
  * dev), or SPOOLROOM_IMAGES_DIR. file_key is the first 32 hex digits of the source bytes' SHA-256,
- * so the same picture is stored once however many rows use it. "own" holds the owner's uploads and
+ * so the same picture is stored once however many rows use it. "own" holds uploaded photos and
  * pasted links (the nightly ops backup copies it); "official" holds store pictures, which can always
  * be fetched again (not backed up).
  */

@@ -35,20 +35,10 @@ export function RecoverForm({ token, passkeyCount }: { token: string; passkeyCou
 
   return (
     <div className="space-y-6">
-      <ol className="flex items-center gap-2 text-xs" aria-label="Recovery steps">
-        <li className="flex items-center gap-1.5 font-medium" aria-current="step">
-          <span className="grid size-5 place-items-center rounded-full bg-hotend text-[11px] font-semibold text-on-hotend">1</span>
-          New password
-        </li>
-        <li aria-hidden className="h-px flex-1 bg-line" />
-        <li className="muted flex items-center gap-1.5">
-          <span className="grid size-5 place-items-center rounded-full border border-line-strong text-[11px] font-semibold">2</span>
-          Passkey
-        </li>
-      </ol>
+      <p className="muted text-sm">1 of 2: new password, then a passkey</p>
 
       <p className="flex gap-2 text-sm text-fg-2">
-        <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+        <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-hot" />
         <span>This link was made on the server and works once. If you didn&apos;t make it, close this page and cancel it there.</span>
       </p>
 
@@ -110,7 +100,7 @@ export function RecoverForm({ token, passkeyCount }: { token: string; passkeyCou
               type="checkbox"
               name="removePasskeys"
               defaultChecked
-              className="mt-0.5 size-5 shrink-0 accent-[var(--hotend)]"
+              className="mt-0.5 size-5 shrink-0"
               data-testid="recover-remove-passkeys"
             />
             <span>

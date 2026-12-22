@@ -5,12 +5,13 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
+import { productPictures } from "@/lib/pictures/service";
 import { loadReorderScreen, type ReorderSource } from "@/lib/reorder/service";
+import { stockSpools } from "@/lib/shopping/stock";
 import { ReorderView } from "./reorder-view";
 
 export const metadata: Metadata = { title: "Reorder" };
@@ -51,36 +52,28 @@ async function ReorderData({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   await connection();
   const source = sourceFrom(sp);
-  const screen = source ? loadReorderScreen(getDb(), source) : null;
+  const db = getDb();
+  const screen = source ? loadReorderScreen(db, source) : null;
   if (!screen) {
     return (
       <>
         <PageHeader title="Reorder" />
-        <Card>
-          <EmptyState
-            icon={ShoppingCart}
-            title="Nothing to reorder here"
-            description="Open a past purchase, the shopping list or a staple and choose Reorder."
-            actions={
-              <Link href="/purchases" className={buttonVariants({ variant: "primary" })}>
-                Go to Purchases
-              </Link>
-            }
-          />
-        </Card>
+        <EmptyState
+          icon={ShoppingCart}
+          title="Nothing to reorder here"
+          description="Open a past purchase, the shopping list or a staple and choose Reorder."
+          actions={
+            <Link href="/purchases" className={buttonVariants({ variant: "primary" })}>
+              Go to Purchases
+            </Link>
+          }
+        />
       </>
     );
   }
+  const ids = screen.lines.map((l) => l.productId);
   return (
-    <>
-      <PageHeader title={screen.title} description={screen.intro} />
-      {screen.lines.length === 0 ? (
-        <Card>
-          <EmptyState icon={ShoppingCart} title="No filament to reorder" description="There are no products to reorder here." />
-        </Card>
-      ) : (
-        <ReorderView screen={screen} />
-      )}
-    </>
+    // Also without lines: recording an order ticks them off the list, and its result is shown here.
+    <ReorderView key={JSON.stringify(source)} screen={screen} stock={Object.fromEntries(stockSpools(db, ids))} pictures={Object.fromEntries(productPictures(db, ids))} />
   );
 }

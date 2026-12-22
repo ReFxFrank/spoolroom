@@ -31,6 +31,14 @@ export const UNKNOWN_FORMAT = "Unknown";
  */
 export const DEFAULT_SCAN_FORMATS: readonly ZxingFormatName[] = ["EANUPC", "QRCode", "Code128", "DataMatrix"];
 
+export interface ScanPoint {
+  x: number;
+  y: number;
+}
+
+/** The outline of a code in the decoded picture's pixels: top left, top right, bottom right, bottom left, as the code is read. */
+export type ScanCorners = readonly [ScanPoint, ScanPoint, ScanPoint, ScanPoint];
+
 /** One decoded code, from whichever source. */
 export interface ScanHit {
   /** Decoded text exactly as read (digits for retail codes, the URL for a spool label). */
@@ -39,6 +47,8 @@ export interface ScanHit {
   format: string;
   /** Our barcodes.symbology value. */
   symbology: BarcodeSymbology;
+  /** Camera reads: where the code is in the decoded picture. */
+  corners?: ScanCorners;
 }
 
 export type ScanSource = "camera" | "manual" | "wedge";
@@ -146,10 +156,20 @@ export function includesLinearFormat(formats: readonly string[]): boolean {
   });
 }
 
-/** Builds a ScanHit from any decoder's (text, format) pair. */
-export function toScanHit(text: string, format: string | null | undefined): ScanHit {
+/** Four finite points in order, or undefined: a decoder that can't say where the code is still read it. */
+export function toCorners(points: readonly (ScanPoint | null | undefined)[] | null | undefined): ScanCorners | undefined {
+  if (points?.length !== 4) return undefined;
+  const [a, b, c, d] = points.map((p) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? { x: p.x, y: p.y } : null));
+  return a && b && c && d ? [a, b, c, d] : undefined;
+}
+
+/** Builds a ScanHit from what any decoder found. */
+export function toScanHit(text: string, format: string | null | undefined, points?: Parameters<typeof toCorners>[0]): ScanHit {
   const canonical = canonicalZxingFormat(format);
-  return { text, format: canonical ?? UNKNOWN_FORMAT, symbology: formatToSymbology(canonical) };
+  const hit: ScanHit = { text, format: canonical ?? UNKNOWN_FORMAT, symbology: formatToSymbology(canonical) };
+  const corners = toCorners(points);
+  if (corners) hit.corners = corners;
+  return hit;
 }
 
 /** A typed or keyboard-wedge code: format unknown, symbology "other" (the resolver normalizes the digits). */

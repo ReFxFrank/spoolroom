@@ -1,28 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Mona_Sans } from "next/font/google";
 import { AppUpdater } from "@/components/pwa/app-freshness";
 import { ServiceWorkerRegistration } from "@/components/pwa/service-worker-registration";
+import { StudioSprite } from "@/components/studio/sketch";
 import "./globals.css";
 
 /*
- * Geist Sans for UI, Geist Mono (tabular figures) for spool IDs, hex codes and
- * weights. A bundled face rather than the system stack: the app is used on an
- * iPhone and on a Windows desktop, and Geist looks the same on both, where the
- * system stack would swap SF Pro for Segoe UI.
+ * Mona Sans, one variable face for everything: the width axis makes the one big number of a screen
+ * wide (font-stretch 116 %) without a second family. Bundled at build time rather than the system
+ * stack: the app is used on phones and desktops of every kind and should look the same on all of them.
  */
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const mona = Mona_Sans({
+  variable: "--font-mona",
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  axes: ["wdth"],
 });
 
 /** Matches --canvas in globals.css so the status bar blends with the page. */
-const THEME_LIGHT = "#f6f6f4";
-const THEME_DARK = "#0f0f11";
+const THEME_LIGHT = "#e4e5e5";
+const THEME_DARK = "#171818";
 
 export const metadata: Metadata = {
   title: { default: "Spoolroom", template: "%s · Spoolroom" },
@@ -56,8 +52,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+    <html lang="en" className={`${mona.variable} antialiased`}>
       <body>
+        {/* The parts every drawn spool shares. */}
+        <StudioSprite />
         <ServiceWorkerRegistration>{children}</ServiceWorkerRegistration>
         {/* A new deploy takes effect by itself: reloads at a safe moment (no typing, no open sheet). */}
         <AppUpdater />

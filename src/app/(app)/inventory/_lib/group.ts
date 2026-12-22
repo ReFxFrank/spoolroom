@@ -33,9 +33,9 @@ export interface SpoolGroup<T extends GroupableSpool = SpoolListItem> {
 }
 
 /**
- * Groups spools by product. Groups are ordered brand → filament type → line → color (the owner,
- * 2026-12-13: every Bambu PLA Matte together, no other filament in between), so the list reads
- * like a shelf. Spools inside a group keep the list's sort order.
+ * Groups spools by product. Groups are ordered brand → filament type → line → color: every
+ * PLA Matte of a brand together, no other filament in between, so the list reads like a shelf.
+ * Spools inside a group keep the list's sort order.
  */
 export function groupByProduct<T extends GroupableSpool>(items: readonly T[]): SpoolGroup<T>[] {
   const groups = new Map<number, SpoolGroup<T>>();

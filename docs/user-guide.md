@@ -1,8 +1,9 @@
 # User guide
 
 A tour of SPOOLROOM, screen by screen. On a phone the main screens sit in the bottom bar
-(**Home, Inventory, Scan, Shopping, More**); on a computer they are in the sidebar, grouped into
-**Filament**, **Printers** and **Money**, with **Settings** at the bottom.
+(**Home, Inventory, Scan, Shopping, More**), and **More** lists the rest. On a computer the sidebar
+has the search field, **Scan**, **Home**, **Inventory** and **Shopping** at the top, then the other
+screens grouped into **Filament**, **Printers** and **Money**, with **Settings** at the bottom.
 
 - [The basics](#the-basics)
 - [Adding spools](#adding-spools)
@@ -17,6 +18,7 @@ A tour of SPOOLROOM, screen by screen. On a phone the main screens sit in the bo
 - [Purchases and order import](#purchases-and-order-import)
 - [Alerts](#alerts)
 - [Stats](#stats)
+- [Export to a spreadsheet](#export-to-a-spreadsheet)
 - [Sample data](#sample-data)
 - [Offline](#offline)
 - [Household members](#household-members)
@@ -34,6 +36,8 @@ A tour of SPOOLROOM, screen by screen. On a phone the main screens sit in the bo
   costs stay correct.
 - **Colors** always show as a solid swatch with the color name and hex next to it, so you never
   have to guess from a screen's color rendering.
+- **Spools** are drawn in the filament's color and as full as they are, in 3D where the device can.
+  To see still drawings instead, turn off **3D spools on this device** in **Settings › General**.
 - Every change is kept in the spool's history with who did it and when.
 
 ## Adding spools
@@ -43,13 +47,13 @@ Pick whichever is quickest for what's in front of you:
 | You have | Do this |
 | --- | --- |
 | A box with a barcode | **Scan** it. A known barcode fills in brand, line and color; an unknown one asks once and is remembered. |
-| A spool or box label | **Take a photo** (needs Claude, see [Configuration](configuration.md)). It reads brand, material, color, weight and barcode, shows how sure it is about each, and saves nothing until you confirm. |
-| An order confirmation | **Purchases › Import** the email text, a screenshot or a PDF. Every line becomes an *ordered* spool. |
+| A spool or box label | **Read a label** on Add spools or Receive: take a photo (needs Claude, see [Configuration](configuration.md)). It reads brand, material, color, weight and barcode, shows how sure it is about each, and saves nothing until you confirm. |
+| An order confirmation | **Purchases › Import an order**: the email text, screenshots or a PDF. Every line becomes an *ordered* spool. |
 | A few spools already on your shelf | **Count** mode (Inventory › Count), see below. |
-| Nothing but the spool | **Add spools** and pick brand → line → color from about 20,000 catalog colors, with swatches. Type a 5-digit Bambu code or a color name to jump straight to it. |
+| Nothing but the spool | **Add spools**, then **Find in catalog** to pick brand → line → color from about 20,000 catalog colors, with swatches. Type a 5-digit Bambu code or a color name to jump straight to it. |
 | A filament no catalog knows | Add it by hand: name, material, color and hex. Third-party filament works everywhere. |
 
-Adding several of the same? Set the quantity; each spool gets its own code.
+Adding several of the same? Set **How many**; each spool gets its own code.
 
 **Receive** (under Filament) is for deliveries: scan everything in the box and the matching
 *ordered* spools become *sealed*, with the date. Items on the shopping list that the delivery covers
@@ -63,28 +67,41 @@ scan anywhere in the app.
 
 What happens next depends on what you scanned:
 
-- **A spool label:** the spool's quick actions: weigh in, mark open or empty, move, dry, open the page.
+- **A spool label:** the spool's page, with quick actions on top: **Weigh**, **Move**, **Dry** and
+  **Empty**, or **Mark received** for a spool on order.
 - **A known product barcode:** add a spool of it, or receive an ordered one.
 - **An unknown barcode:** link it to a product once; next time it's known. Mistakes can be fixed in
   **Settings › Learned barcodes**.
 
 ## Inventory and the spool page
 
-**Inventory** lists every spool. Filter by status with the chips, search by code, brand, material,
-color or batch, sort, and **Group by product** to see how many of each you have. On a computer it's
-a table; on a phone, cards. Select several spools for bulk actions such as **Move** or **Dry**.
+**Inventory** lists every spool. Filter by status with the chips (**Low** shows opened spools with
+less than a quarter left), search by code, brand, material, color, place or batch, and order by
+**Color**, **Grams** or **Newest**. The filter button in the search field opens **Filter and order**:
+brand, material, color, printer and place, and **Group › By product** to see how many of each you
+have.
+
+On a phone the spools stand on shelves. On a computer they are in a table, with a switch to the
+shelf view; in a wide window the row you click shows its spool beside the table. Tick several spools
+for **Move to…** or **Dry…**; on the shelves, tap **Select** first.
 
 **Count** mode is the fastest way to enter spools you already own: pick the product, set how full
-it is and where it lives, tap **Add**, repeat. The location stays set for the next spool, and it
-works offline.
+it is and where it lives, tap **Add spool**, repeat. The location stays set for the next spool, and
+it works offline.
 
-A spool's page has everything about it: the picture, color, grams left with a **weigh-in** (enter
-the scale reading; the empty spool weight is subtracted), status buttons, location, purchase and
-cost, drying, the prints it was used in, and the full history.
+A spool's page has everything about it: the picture, color, location and grams left, with buttons
+for what comes next. For an open spool these are **Weigh** (enter the scale reading; the empty spool
+weight is subtracted), **Move**, **Dry** and **Empty**. **More actions** has the rest, such as **Set
+remaining by hand**, **Print label**, **Edit details** and **Archive spool**. Further down are the
+prints it was used in, drying, the **Usage history**, its label and product, and **Details** with
+the purchase and cost.
 
-**Pictures:** each item shows your own photo if you added one, otherwise the maker's store
-picture, otherwise a drawn spool in the filament's color. **Find picture** looks it up again, **Use a
-link** takes a picture from a product page you paste.
+**Pictures:** your own photo comes first, in lists and on the item's page. Without one, lists show
+the drawn spool in the filament's color, and the spool and product pages also use the maker's store
+picture. Hotends and plates show their store picture in lists too. To change a picture, open the
+product from **Catalog** (or the hotend or plate from **Accessories**) and go to its picture: **Take
+or upload a photo**, **Find picture** looks up the store picture (**Fetch again** once there is one),
+and **Use a link** takes a picture from a product page you paste.
 
 ## Locations and labels
 
@@ -96,37 +113,43 @@ opens that spool. Each label shows the code, color and product.
 
 ## Drying
 
-Start a drying session for one spool or several (spool page, bulk select, or a scan). Running
-sessions show their progress on cards and on Home; **Done** records the drying date on each spool.
-**Mark dried today** records a drying you did without a timer.
+Start a drying session for one spool or several (**Dry** on a spool's page or after a scan, or
+**Dry…** for spools ticked in Inventory). Running sessions show their progress in Inventory, on the
+spool's page and on Home. **Done drying**, on the spool's page or in the **Drying log**, records the
+drying date on each spool. **Mark dried today**, under **More actions** on a spool's page, records a
+drying you did without a timer.
 
 SPOOLROOM flags spools that have been open too long (30 days by default; change it per material in
-**Settings › Drying**; spools kept in a dry box are exempt). The **Drying log** keeps the history.
+**Settings › Drying**; spools kept in a dry box are exempt). The **Drying log** lists them
+under **Needs drying** and keeps the history.
 
 ## Printers and the AMS
 
 With [Bambu printer sync](printer-sync.md) connected, **Printers** shows each printer's state, the
-current job and progress, and every AMS slot with the spool in it: picture, swatch, hex, color
-name, grams and whether that number is weighed, estimated or the AMS's own reading.
+current job and progress, and its AMS with the spools in it. Under each slot are the grams left,
+the color name and hex, and the spool's code. Tap a slot for the rest: whether the grams are
+weighed, set by hand or estimated, what the AMS itself reads, and whether the spool has an RFID tag.
 
 - **RFID spools** (Bambu filament) are matched to your inventory automatically; a spool SPOOLROOM
-  doesn't know yet asks to be claimed or added.
+  doesn't know yet asks to be claimed or added, under **Needs your answer**.
 - **Third-party spools** have no tag: tap the slot once and pick the spool. The choice sticks until
   the slot changes.
 - A slot whose spool you marked empty, while the AMS still reads filament, offers **Put back in use**.
-- **Refresh from printer** asks for an up-to-date status (only if you turned that on; see
+- **Refresh** next to a printer asks it for an up-to-date status (only if you turned that on; see
   [Bambu printer sync](printer-sync.md)).
-- While a print runs, a line such as "S-0042 may run out around 70 %" appears on the printer's
-  card when the spool in a slot may not hold what is still to print (SPOOLROOM's estimate).
+- While a print runs, a line such as "S-0042 may run out around 70 %" appears under the slots
+  when the spool in one may not hold what is still to print (SPOOLROOM's estimate). **Swap** next to
+  it opens the slot, to pick another spool.
 
 Without printer sync, record what's in each slot by hand under **Locations**.
 
 ## Print history
 
-**Prints** lists every print by day with its printer, result, filament swatches, grams and filament
-cost. Filter by printer, result or name. A print's page shows each spool's grams and why it was (or
-wasn't) booked. **By model** groups repeated prints: how often, how often they succeed, and what
-they cost. Print names in other scripts get an English title next to them (with Claude configured).
+**Prints** lists every print by day with its printer, filament swatches, grams and filament cost, and
+says when one failed or was cancelled. Filter by result, printer or project, or search by name. A
+print's page shows each spool's grams and why it was (or wasn't) booked. **By model** groups repeated
+prints: how often, what they cost, and the success rate when some failed. Print names in other
+scripts get an English title next to them (with Claude configured).
 
 ### Will it fit?
 
@@ -152,10 +175,10 @@ Printers you set up by hand work too, as long as their AMS slots are set up and 
 **Projects** (in **More**, next to Prints) add up what a whole job took, for example "Garage
 shelves". Make one on the Projects screen, then add prints to it:
 
-- on a print's page, pick the project in its **Project** card (or **New project…** to make one
-  there), or
-- on **Prints**, tap **Add to a project**, tick the prints and pick the project. A print belongs to
-  one project at a time; adding it elsewhere moves it.
+- on a print's page, pick the project under **Project** (or **New project…** to make one there) and
+  tap **Save**, or
+- on **Prints**, tap **Add to a project**, tick the prints, pick the project and tap **Add to
+  project**. A print belongs to one project at a time; adding it elsewhere moves it.
 
 A project shows its prints, the **success rate** (finished out of the prints that ended; failed and
 cancelled count, running prints don't), grams, filament cost, time printed and the filament used by
@@ -170,7 +193,8 @@ JSON backup (neither is the print history they group).
 queue** on its row in **By model**, on **Will it fit?** or on one of its prints, or pick it in the
 queue's **Add a model** form. Adding a model that is already queued raises its count instead of
 adding it twice. Each item has how many times to print it and an optional note; move items up or
-down to set the order.
+down to set the order. On a phone, moving, **Change** and **Remove from the queue** are behind the
+**…** button.
 
 - **Filament for the queue** adds up what every queued model needs: times to print × the grams of
   its last finished print (the same rule as Will it fit?), plus a 5 % margin (at least 2 g) on each
@@ -191,13 +215,15 @@ down to set the order.
 
 **Accessories** tracks hotends and build plates: what you have in stock, what is installed on which
 printer, and the print hours each one has done. Pick them from a built-in catalog of Bambu and
-popular third-party parts, or add your own. Set a minimum stock to get reorder alerts.
+popular third-party parts, or add your own. To get reorder alerts, open **No reorder alert** under
+a kind of hotend or plate and set a minimum stock.
 
 **Maintenance** holds jobs that come due by **print hours** (due soon at 90 %, overdue past the
-interval): clean the rods, check the belts, clean the nozzle. **Add SPOOLROOM's suggested jobs**
-offers a starting set for each printer and each hotend or plate; every interval is a suggestion
-you can change, and the source of each care step is linked. **Mark done** keeps a log of who did
-what and when.
+interval): clean the rods, check the belts, clean the nozzle. Jobs that aren't due yet are folded
+behind **All jobs**. **Add SPOOLROOM's suggested jobs** adds a starting set for a printer; hotends
+and plates get their own suggestions, each with **Add** and **Dismiss** and most with a link to the
+source of the care step. Every interval is a suggestion you can change. **Done** marks a job as
+done, and **History** keeps a log of who did what and when.
 
 ## Staples, shopping and reordering
 
@@ -205,56 +231,61 @@ A **staple** is something you always want on hand. On a product page, set a mini
 sealed spools and/or a minimum number of grams. Or make an **any-brand staple** ("any brand of
 PLA Matte Charcoal") that counts every product of that material and color.
 
-When a staple runs low it goes on the **Shopping** list by itself (and comes off again when stock
-is back), with the product you bought last suggested. Add your own items too. **Copy as text**
-gives you the list for a message or a store's search box.
+When a staple runs low it goes on the **Shopping** list by itself (and comes off again when stock is
+back), with the product you bought last suggested. Add your own items too. The big number is how
+many pieces are still to buy; ticked items move to the end until you tap **Clear ticked**.
+**Copy as text** gives you the list for a message or a store's search box.
 
 **How long will it last?** SPOOLROOM looks at how much of a filament you actually used in the last
 60 days (prints, weigh-ins and remaining set by hand, counted the same way as Stats) and shows how
-long what you have on hand lasts at that pace: "about 5 days left", "about 3 weeks left", "more
-than 6 months left". You see it on the product page (with what it is based on), on Home's Staples
-card, on shopping list items and on any-brand staples. Spools on order don't count as on hand; they
-are shown next to it. Until a filament has 2 weeks and 50 g of use behind it, it says "not enough
-history yet" instead of guessing. A staple rule can also remind you **before** you run out: set
-"Days left under" (for example 14 days) and it goes on the shopping list, with an alert, as soon as
-fewer days are left at your pace.
+long what you have on hand lasts at that pace: "about 5 days left", "about 3 weeks left", "more than
+6 months left". You see it on the product page (with what it is based on), under **Staples** on
+Home, on shopping list items and on any-brand staples. Spools on order don't count as on hand; they
+are shown next to it. Until a filament has 2 weeks and 50 g of use behind it, the product page and
+an any-brand staple's page say "Not enough history yet", and the other screens leave it out instead
+of guessing. A staple rule can also remind you **before** you run out: set "Days left under" (for
+example 14 days) and it goes on the shopping list, with an alert, as soon as fewer days are left at
+your pace.
 
 **Sale alerts.** Once a day SPOOLROOM reads the store page of each staple (and the product an
 any-brand staple suggests) and tells you when its price drops or it is back in stock, for example
 "Price drop: PLA Matte Charcoal" with "19.99 USD (was 24.99), you last paid 21.99". It needs the
-product's **store link** (a product page on the store, https). The product page's **Price watch**
-card shows the price, whether it is in stock, the lowest price seen, what you last paid and when it
-was checked; **Check now** reads the page right away (once every 10 minutes). Home's Staples card
-tags a staple **On sale** while the lower price holds. A first reading only sets the starting
-point; after that a drop of 5 % or 1.00 (whichever is smaller) counts. SPOOLROOM only reads prices a
-store publishes in a form made for programs (Shopify product data, or the schema.org product data
-many stores put in their pages, Bambu Lab's US store among them). If a page has neither, the card
-says **Can't watch this store** instead of guessing. A store that asks it to slow down is left
-alone for a day. Sale alerts go to phones by default and to Discord only if the owner turns that
-on; anyone can turn them off for their own devices with **Tell me when a staple goes on sale or is
-back in stock** (**Settings › Alerts**). Sample products are never watched.
+product's **store link** (a product page on the store, https). **Price watch** on the product page
+shows the price, whether it is in stock, the lowest price seen, what you last paid and when it was
+checked; **Check now** reads the page right away (once every 10 minutes). **Staples** on Home tags a
+staple **On sale** while the lower price holds, and the shopping list shows the store price. A first
+reading only sets the starting point; after that a drop of 5 % or 1.00 (whichever is smaller)
+counts. SPOOLROOM only reads prices a store publishes in a form made for programs (Shopify product
+data, or the schema.org product data many stores put in their pages, Bambu Lab's US store among
+them). If a page has neither, Price watch says **Can't watch this store** instead of guessing. A
+store that asks it to slow down is left alone for a day. Sale alerts go to phones by default and to
+Discord only if the owner turns that on; anyone can turn them off for their own devices with **Tell
+me when a staple goes on sale or is back in stock** (**Settings › Alerts**). Sample products are
+never watched.
 
-**Reorder** (from Shopping, Home, a purchase or a spool) groups what you need by store with links
-to the product pages, then **I placed the order** records the purchase with *ordered* spools, ready
-to be received.
+**Reorder** (from Shopping, **Needs you** on Home, a purchase or a spool) groups what you need by
+store with links to the product pages, then **I placed the order** records the purchase with
+*ordered* spools, ready to be received.
 
 ## Purchases and order import
 
 **Purchases** records what you bought, from where, for how much, with tax and shipping. The total is
 split over the purchase's spools, so every spool knows its real cost per gram, which feeds print
-costs and Stats.
+costs and Stats. Orders with spools still to come are listed first, under **On the way**;
+**Receive order** on a purchase turns its *ordered* spools *sealed*.
 
-**Import** reads an order confirmation (paste the email, or upload screenshots or a PDF), matches
-each line to your products, and shows it all for review before saving one purchase with *ordered*
-spools. It warns you if that order number was imported before.
+**Import an order** reads an order confirmation (paste the email, or upload screenshots or a PDF),
+matches each line to your products, and shows it all for review before saving one purchase with
+*ordered* spools. It warns you if that order number was imported before.
 
 ## Alerts
 
 Alerts cover low staples, low hotend or plate stock, drying time up, the Bambu sign-in expiring,
 printer sync being down for 15 minutes and the label photo spending cap. Maintenance that is due
-shows on Home, the Maintenance screen and the TV. They appear as a badge in the
-app; each person can also get them as **phone notifications** (**Settings › Alerts**, per device),
-and the owner can send them to a **Discord** channel. Each person has their own read state.
+shows on Home, the Maintenance screen and the TV. Alerts are listed on **Shopping**, below the list,
+and new ones show as a badge there until you open it; each person can also get them as
+**phone notifications** (**Settings › Alerts**, per device), and the owner can send them to a
+**Discord** channel. Each person has their own read state.
 
 **Print notifications.** When a synced printer finishes or fails a print, SPOOLROOM sends one
 notification, for example "Workshop finished: Benchy" with how long it took, the grams per spool
@@ -285,9 +316,11 @@ otherwise that week is skipped.
 
 ## Stats
 
-**Stats** shows spend per month, grams used per month by material, cost per kg by brand, your
-most-used colors and a print summary, for the last 6 or 12 months, this year or all time. Every
-chart has **Show as table**. The counting rules are in [How it works](how-it-works.md#stats).
+**Stats** starts with the filament used in the range you pick (the last 6 or 12 months, this year or
+all time), the grams used per month stacked in the filament colors, and the current month so far.
+Below are spend per month, grams used per month by material, cost per kg by brand, your most-used
+colors, what is on hand and a print summary. The per-month charts have **Show as table**. The
+counting rules are in [How it works](how-it-works.md#stats).
 
 ## Export to a spreadsheet
 
@@ -319,7 +352,7 @@ Brands, lines and colors are all fictional and swatch colors are rough.
 SPOOLROOM keeps working without signal, which matters in a garage or a basement. Weigh-ins, status
 changes, moves, count mode, scans, drying, maintenance and shopping ticks are saved on the phone
 and sent when the connection is back, **with the time you actually did them**. A bar at the top
-shows what's waiting; **Sync** lists it, with retry or discard if the server refused something.
+shows what's waiting; **Review** lists it, with **Retry** and **Discard** for each change.
 Recently viewed pages, spool pages and scans keep working while offline.
 
 You never need to refresh or close the app. Coming back to it re-reads the figures, and a screen

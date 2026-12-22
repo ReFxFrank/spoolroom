@@ -1,21 +1,21 @@
 "use client";
 
-import { PrintEnglish } from "@/components/print-english";
-import { Check, Library, Printer, Search } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
+import { CatalogPickerSheet } from "@/components/catalog-picker/catalog-picker-sheet";
 import { Field, Input } from "@/components/forms/field";
 import { FormMessage } from "@/components/forms/form-message";
-import { CatalogPickerSheet } from "@/components/catalog-picker/catalog-picker-sheet";
-import { Swatch } from "@/components/swatch";
+import type { FilamentSpec } from "@/components/pictures/drawn";
+import { ItemPicture } from "@/components/pictures/item-picture";
+import { PrintEnglish } from "@/components/print-english";
+import { formatClock, trayMaterial, type SpoolOption } from "@/components/printer-sync/printer-sync-logic";
+import { SwatchHex } from "@/components/swatch";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Sheet } from "@/components/ui/sheet";
 import { Pill, StatusPill } from "@/components/ui/status-pill";
-import { formatClock, trayMaterial, type SpoolOption } from "@/components/printer-sync/printer-sync-logic";
-import type { AssignPromptView, ClaimPromptView, PrintJobView, SetupPromptView } from "@/lib/printer-sync/view";
 import { formatGrams } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import type { AssignPromptView, ClaimPromptView, PrintJobView, SetupPromptView } from "@/lib/printer-sync/view";
 import {
   assignSlotAction,
   bookUnbookedSlotAction,
@@ -26,14 +26,28 @@ import {
   dismissPromptAction,
   lookupPrintAgainAction,
 } from "../actions";
+import { PickRow } from "./pick-row";
 import { useOpenSlotSheet } from "./slot-sheet";
+import { chipDrawing, trayDrawing, withoutColor } from "./spool-look";
 import { SpoolPickerSheet } from "./spool-picker-sheet";
 import { useActionRunner } from "./use-action-runner";
 
-function QuestionCard({ children, testId, className }: { children: ReactNode; testId: string; className?: string }) {
+/**
+ * The open questions on the Printers screen: each a row with the picture of what it is about and its
+ * choices right there. `lead`: the first one, whose main choice is the screen's one ink button.
+ */
+type Lead = { lead?: boolean };
+
+function Question({ testId, title, sub, children, choices, error }: { testId: string; title: ReactNode; sub: ReactNode; children?: ReactNode; choices: ReactNode; error?: ReactNode }) {
   return (
-    <li className={cn("surface-raised flex flex-col gap-3 p-3", className)} data-testid={testId}>
+    <li className="printers-question" data-testid={testId}>
+      <div className="min-w-0">
+        <p className="row-title">{title}</p>
+        <p className="row-sub">{sub}</p>
+      </div>
       {children}
+      <div className="printers-choices">{choices}</div>
+      {error}
     </li>
   );
 }
@@ -42,7 +56,7 @@ function NotNow({ promptId, disabled }: { promptId: number; disabled?: boolean }
   const { run, pending, error } = useActionRunner();
   return (
     <>
-      <Button variant="ghost" size="sm" disabled={disabled || pending} onClick={() => run(() => dismissPromptAction({ promptId }))}>
+      <Button variant="ghost" size="sm" className="px-1 lg:px-3" disabled={disabled || pending} onClick={() => run(() => dismissPromptAction({ promptId }))}>
         {pending ? "Working…" : "Not now"}
       </Button>
       {error ? <FormMessage state={error} className="basis-full" /> : null}
@@ -50,12 +64,14 @@ function NotNow({ promptId, disabled }: { promptId: number; disabled?: boolean }
   );
 }
 
+const SidePicture = ({ drawing }: { drawing: FilamentSpec }) => <ItemPicture picture={null} drawing={drawing} alt="" size="md" decorative />;
+
 // ---------------------------------------------------------------------------
 // Printer setup ("ask once")
 // ---------------------------------------------------------------------------
 
-/** A printer reported AMS units SPOOLROOM doesn't have: link it to one of the owner's printers or add it. */
-export function SetupQuestion({ q }: { q: SetupPromptView }) {
+/** A printer reported AMS units SPOOLROOM doesn't have: link it to a printer it knows or add it. */
+export function SetupQuestion({ q, lead }: { q: SetupPromptView } & Lead) {
   const { run, pending, error } = useActionRunner();
   const name = q.deviceName ?? q.productName ?? "Bambu printer";
   const linkable = q.printers;
@@ -67,67 +83,58 @@ export function SetupQuestion({ q }: { q: SetupPromptView }) {
   const units = (q.linkedPrinterId !== null ? q.missingUnits : q.units).map((u) => `${u.label} (${u.trayCount === 1 ? "1 slot" : `${u.trayCount} slots`})`);
 
   return (
-    <QuestionCard testId={`setup-${q.serial}`}>
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-sunken text-fg-muted">
-          <Printer className="size-4" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-fg">
-            {q.linkedPrinterId !== null ? `${name} reports new AMS units` : `Set up ${name}`}
-          </p>
-          <p className="muted mt-0.5 text-sm leading-relaxed">
-            {q.productName ? `${q.productName} · ` : ""}It reports {units.join(", ")}. Setting it up lets SPOOLROOM put spools into its
-            slots as the printer reads them.
-          </p>
-        </div>
-      </div>
+    <Question
+      testId={`setup-${q.serial}`}
+      title={q.linkedPrinterId !== null ? `${name} reports new AMS units` : `Set up ${name}`}
+      sub={`${q.productName && q.productName !== name ? `${q.productName}. ` : ""}It reports ${units.join(", ")}. Setting it up lets SPOOLROOM put spools into its slots as the printer reads them.`}
+      choices={
+        <>
+          <Button
+            variant={lead ? "primary" : "secondary"}
+            size="sm"
+            disabled={pending || (choice === "new" && newName.trim() === "")}
+            onClick={() =>
+              run(() =>
+                confirmPrinterSetupAction({
+                  promptId: q.promptId,
+                  printerId: q.linkedPrinterId ?? (choice === "new" ? null : Number(choice)),
+                  name: newName,
+                }),
+              )
+            }
+          >
+            {pending ? "Setting up…" : q.linkedPrinterId !== null ? "Add the units" : "Set up"}
+          </Button>
+          <NotNow promptId={q.promptId} disabled={pending} />
+        </>
+      }
+      error={error ? <FormMessage state={error} /> : null}
+    >
       {q.linkedPrinterId === null ? (
-        <fieldset className="flex flex-col gap-1" aria-labelledby={groupId}>
-          <legend id={groupId} className="label">
+        <fieldset className="max-w-md" aria-labelledby={groupId}>
+          <legend id={groupId} className="label mb-0">
             Which printer is this?
           </legend>
           {linkable.map((p) => (
-            <label key={p.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-1 hover:bg-hover">
-              <input type="radio" name={`setup-${q.promptId}`} value={p.id} checked={choice === String(p.id)} onChange={() => setChoice(String(p.id))} className="size-4 accent-[var(--hotend)]" />
-              <span className="text-sm text-fg">
-                {p.name} <span className="text-fg-muted">· {p.model}</span>
-                {p.recommended ? <span className="ml-1 text-xs font-medium text-success">Likely this one</span> : null}
+            <label key={p.id} className="printers-radio">
+              <input type="radio" name={`setup-${q.promptId}`} value={p.id} checked={choice === String(p.id)} onChange={() => setChoice(String(p.id))} />
+              <span>
+                {p.name} <span className="printers-aside">{[p.model === p.name ? null : p.model, p.recommended ? "likely this one" : null].filter(Boolean).join(", ")}</span>
               </span>
             </label>
           ))}
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-1 hover:bg-hover">
-            <input type="radio" name={`setup-${q.promptId}`} value="new" checked={choice === "new"} onChange={() => setChoice("new")} className="size-4 accent-[var(--hotend)]" />
-            <span className="text-sm text-fg">Add it as a new printer</span>
+          <label className="printers-radio">
+            <input type="radio" name={`setup-${q.promptId}`} value="new" checked={choice === "new"} onChange={() => setChoice("new")} />
+            <span>Add it as a new printer</span>
           </label>
           {choice === "new" ? (
-            <Field label="Name" className="mt-1 pl-7">
+            <Field label="Name" className="mt-1">
               <Input value={newName} maxLength={80} onChange={(e) => setNewName(e.target.value)} autoComplete="off" />
             </Field>
           ) : null}
         </fieldset>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={pending || (choice === "new" && newName.trim() === "")}
-          onClick={() =>
-            run(() =>
-              confirmPrinterSetupAction({
-                promptId: q.promptId,
-                printerId: q.linkedPrinterId ?? (choice === "new" ? null : Number(choice)),
-                name: newName,
-              }),
-            )
-          }
-        >
-          {pending ? "Setting up…" : q.linkedPrinterId !== null ? "Add the units" : "Set up"}
-        </Button>
-        <NotNow promptId={q.promptId} disabled={pending} />
-      </div>
-      {error ? <FormMessage state={error} /> : null}
-    </QuestionCard>
+    </Question>
   );
 }
 
@@ -136,81 +143,84 @@ export function SetupQuestion({ q }: { q: SetupPromptView }) {
 // ---------------------------------------------------------------------------
 
 function identityLine(q: { type: string | null; subBrands: string | null; colorCode: string | null; weightG?: number | null }): string {
-  return [trayMaterial(q), q.colorCode ? `code ${q.colorCode}` : null, q.weightG ? formatGrams(q.weightG) : null].filter(Boolean).join(" · ");
+  return [trayMaterial(q), q.colorCode ? `code ${q.colorCode}` : null, q.weightG ? formatGrams(q.weightG) : null].filter(Boolean).join(", ");
+}
+
+/** One side of the comparison: the spool the AMS read, or the one it may be. */
+function Side({ heading, picture, name, hex, children }: { heading: string; picture: ReactNode; name: string; hex: string | readonly string[] | null; children: ReactNode }) {
+  return (
+    <div className="printers-side">
+      {picture}
+      <div className="min-w-0">
+        <p className="caption">{heading}</p>
+        <p className="row-title">{name}</p>
+        <SwatchHex name={name} hex={hex} />
+        <p className="row-sub">{children}</p>
+      </div>
+    </div>
+  );
 }
 
 /** An unknown RFID spool was read: one tap links it to the best candidate; or pick another / add it as new. */
-export function ClaimQuestion({ q }: { q: ClaimPromptView }) {
+export function ClaimQuestion({ q, lead }: { q: ClaimPromptView } & Lead) {
   const { run, pending, error } = useActionRunner();
   const [sheetOpen, setSheetOpen] = useState(false);
   const top = q.candidates[0] ?? null;
   const single = !top && q.catalog.length === 1 ? q.catalog[0] : null;
+  const main = lead ? "primary" : "secondary";
 
   return (
-    <QuestionCard testId={`claim-${q.promptId}`}>
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-semibold text-fg">
-          {top ? `Is this your ${top.spool.code}?` : "New RFID spool in the AMS"}
-          <span className="font-normal text-fg-muted">
-            {" "}
-            · {q.printerName} · {q.slotLabel}
-          </span>
+    <Question
+      testId={`claim-${q.promptId}`}
+      title={top ? `Is this your ${top.spool.code}?` : "New RFID spool in the AMS"}
+      sub={`${q.printerName}, ${q.slotLabel}`}
+      choices={
+        <>
+          {top ? (
+            <Button variant={main} size="sm" disabled={pending} onClick={() => run(() => confirmClaimAction({ promptId: q.promptId, spoolId: top.spool.id }))}>
+              {pending ? "Linking…" : `Yes, it's ${top.spool.code}`}
+            </Button>
+          ) : single ? (
+            <Button variant={main} size="sm" disabled={pending} onClick={() => run(() => claimNewSpoolAction({ promptId: q.promptId, catalogItemId: single.catalogItemId }))}>
+              {pending ? "Adding…" : `Add it: ${single.colorName}`}
+            </Button>
+          ) : null}
+          <Button variant={top || single ? "secondary" : main} size="sm" disabled={pending} onClick={() => setSheetOpen(true)}>
+            {top || single ? "Something else" : "Choose the spool"}
+          </Button>
+          <NotNow promptId={q.promptId} disabled={pending} />
+        </>
+      }
+      error={error ? <FormMessage state={error} /> : null}
+    >
+      <div className="printers-sides">
+        <Side heading="The AMS read" picture={<SidePicture drawing={trayDrawing(q.hex, q.remainPct)} />} name={q.colorName ?? "AMS color"} hex={q.hex}>
+          {identityLine(q)}
+        </Side>
+        {top ? (
+          <Side heading="Your spool" picture={<SidePicture drawing={chipDrawing(top.spool)} />} name={top.spool.colorName} hex={top.spool.swatchHex}>
+            {top.spool.code}, {withoutColor(top.spool.productLabel, top.spool.colorName)}, {formatGrams(top.spool.remainingG)}. {top.reason}
+          </Side>
+        ) : null}
+      </div>
+      {q.archivedSpool ? (
+        <p className="caption max-w-xl">
+          This tag belongs to{" "}
+          <Link href={`/inventory/${q.archivedSpool.code}`} className="link">
+            {q.archivedSpool.code}
+          </Link>
+          , which is archived. Restore it there to link it again, or pick another spool: the tag then moves to that spool.
         </p>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="text-xs text-fg-muted">The AMS read</span>
-          <Swatch name={q.colorName ?? "AMS color"} hex={q.hex} size="md" layout="inline" />
-          <span className="text-sm text-fg-2">{identityLine(q)}</span>
-        </div>
-        {top ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="text-xs text-fg-muted">Your spool</span>
-            <Swatch name={top.spool.colorName} hex={top.spool.swatchHex} size="md" layout="inline" />
-            <span className="text-sm text-fg-2">
-              <span className="mono">{top.spool.code}</span> · {top.spool.productLabel} · {formatGrams(top.spool.remainingG)}
-            </span>
-            <span className="text-xs font-medium text-success">{top.reason}</span>
-          </div>
-        ) : null}
-        {q.archivedSpool ? (
-          <p className="text-sm text-fg-2">
-            This tag belongs to{" "}
-            <Link href={`/inventory/${q.archivedSpool.code}`} className="link mono">
-              {q.archivedSpool.code}
-            </Link>
-            , which is archived. Restore it there to link it again, or pick another spool: the tag then moves to that spool.
-          </p>
-        ) : null}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {top ? (
-          <Button variant="primary" size="sm" disabled={pending} onClick={() => run(() => confirmClaimAction({ promptId: q.promptId, spoolId: top.spool.id }))}>
-            <Check className="size-4" aria-hidden="true" />
-            {pending ? "Linking…" : `Yes, it's ${top.spool.code}`}
-          </Button>
-        ) : single ? (
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={pending}
-            onClick={() => run(() => claimNewSpoolAction({ promptId: q.promptId, catalogItemId: single.catalogItemId }))}
-          >
-            {pending ? "Adding…" : `Add it: ${single.colorName}`}
-          </Button>
-        ) : null}
-        <Button variant="secondary" size="sm" disabled={pending} onClick={() => setSheetOpen(true)}>
-          {top || single ? "Something else" : "Choose the spool"}
-        </Button>
-        <NotNow promptId={q.promptId} disabled={pending} />
-      </div>
-      {error ? <FormMessage state={error} /> : null}
+      ) : null}
       <ClaimSheet q={q} open={sheetOpen} onOpenChange={setSheetOpen} />
-    </QuestionCard>
+    </Question>
   );
 }
 
 function ClaimSheet({ q, open, onOpenChange }: { q: ClaimPromptView; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { run, pending, error } = useActionRunner();
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const id = useId();
   const close = () => onOpenChange(false);
 
   return (
@@ -221,73 +231,64 @@ function ClaimSheet({ q, open, onOpenChange }: { q: ClaimPromptView; open: boole
         title={`Which spool is in ${q.slotLabel}?`}
         description={`${q.printerName} read an RFID spool: ${identityLine(q) || "Bambu filament"}. The spool you pick is linked to its tag.`}
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6">
           {error ? <FormMessage state={error} /> : null}
-          <section aria-labelledby={`claim-cands-${q.promptId}`}>
-            <h3 id={`claim-cands-${q.promptId}`} className="label">
+          <section aria-labelledby={`${id}-yours`}>
+            <h3 id={`${id}-yours`} className="section-title mb-2">
               Your spools that match
             </h3>
             {q.candidates.length === 0 ? (
-              <p className="muted text-sm">None of your unlinked spools has this filament and color.</p>
+              <p className="caption">None of your unlinked spools has this filament and color.</p>
             ) : (
-              <ul className="flex flex-col divide-y divide-line">
+              <ul className="rows">
                 {q.candidates.map((c) => (
-                  <li key={c.spool.id}>
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => run(() => confirmClaimAction({ promptId: q.promptId, spoolId: c.spool.id }), close)}
-                      className="flex min-h-14 w-full items-center gap-3 rounded-md px-1 py-2.5 text-left hover:bg-hover active:bg-press disabled:opacity-60"
-                    >
-                      <Swatch name={c.spool.colorName} hex={c.spool.swatchHex} size="md" className="w-36 shrink-0 sm:w-44" />
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="truncate text-sm text-fg">{c.spool.productLabel}</span>
-                        <span className="flex flex-wrap gap-x-2 text-xs text-fg-muted">
-                          <span className="mono">{c.spool.code}</span>
-                          <span className="tabular">{formatGrams(c.spool.remainingG)}</span>
-                          {c.locationLabel ? <span className="truncate">{c.locationLabel}</span> : null}
-                        </span>
-                        <span className="text-xs font-medium text-success">{c.reason}</span>
-                      </span>
-                      <StatusPill status={c.spool.status} className="shrink-0" />
-                    </button>
-                  </li>
+                  <PickRow
+                    key={c.spool.id}
+                    name={c.spool.colorName}
+                    code={c.spool.code}
+                    hex={c.spool.swatchHex}
+                    drawing={chipDrawing(c.spool)}
+                    product={withoutColor(c.spool.productLabel, c.spool.colorName)}
+                    note={[c.locationLabel, c.reason].filter(Boolean).join(". ")}
+                    value={formatGrams(c.spool.remainingG)}
+                    valueSub={<StatusPill status={c.spool.status} />}
+                    disabled={pending}
+                    onPick={() => run(() => confirmClaimAction({ promptId: q.promptId, spoolId: c.spool.id }), close)}
+                  />
                 ))}
               </ul>
             )}
           </section>
-          <section aria-labelledby={`claim-new-${q.promptId}`}>
-            <h3 id={`claim-new-${q.promptId}`} className="label">
+          <section aria-labelledby={`${id}-new`}>
+            <h3 id={`${id}-new`} className="section-title mb-2">
               Or add it as a new spool
             </h3>
             {q.catalog.length > 0 ? (
-              <ul className="flex flex-col divide-y divide-line">
+              <ul className="rows">
                 {q.catalog.map((c) => (
-                  <li key={c.catalogItemId}>
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => run(() => claimNewSpoolAction({ promptId: q.promptId, catalogItemId: c.catalogItemId }), close)}
-                      className="flex min-h-14 w-full items-center gap-3 rounded-md px-1 py-2.5 text-left hover:bg-hover active:bg-press disabled:opacity-60"
-                    >
-                      <Swatch name={c.colorName} hex={c.hex} size="md" className="w-36 shrink-0 sm:w-44" />
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="truncate text-sm text-fg">{c.label}</span>
-                        <span className="text-xs text-fg-muted">
-                          {c.makerCode ? <span className="mono">{c.makerCode} · </span> : null}
-                          New spool{c.netWeightG ? `, ${formatGrams(c.netWeightG)}` : ""}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
+                  <PickRow
+                    key={c.catalogItemId}
+                    name={c.colorName}
+                    code={c.makerCode}
+                    hex={c.hex}
+                    drawing={trayDrawing(c.hex)}
+                    product={c.label}
+                    value={c.netWeightG ? formatGrams(c.netWeightG) : "New"}
+                    valueSub={c.netWeightG ? "New spool" : "spool"}
+                    disabled={pending}
+                    onPick={() => run(() => claimNewSpoolAction({ promptId: q.promptId, catalogItemId: c.catalogItemId }), close)}
+                  />
                 ))}
               </ul>
             ) : null}
-            <Button variant="secondary" className="mt-2" disabled={pending} onClick={() => {
+            <Button
+              className="mt-3"
+              disabled={pending}
+              onClick={() => {
                 onOpenChange(false);
                 setCatalogOpen(true);
-              }}>
-              <Library className="size-4" aria-hidden="true" />
+              }}
+            >
               Find it in the catalog
             </Button>
           </section>
@@ -316,65 +317,44 @@ function ClaimSheet({ q, open, onOpenChange }: { q: ClaimPromptView; open: boole
 // ---------------------------------------------------------------------------
 
 /** A spool without RFID was read in a slot: which spool is it? */
-export function AssignQuestion({ q }: { q: AssignPromptView }) {
+export function AssignQuestion({ q, lead }: { q: AssignPromptView } & Lead) {
   const { run, pending, error } = useActionRunner();
   const openSlot = useOpenSlotSheet();
   const prev = q.previousSpool;
+  const main = lead ? "primary" : "secondary";
   return (
-    <QuestionCard testId={`assign-${q.promptId}`}>
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-semibold text-fg">
-          Which spool is in {q.slotLabel}?<span className="font-normal text-fg-muted"> · {q.printerName}</span>
-        </p>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="text-xs text-fg-muted">The AMS reports</span>
-          <Swatch name="AMS color" hex={q.hex} size="md" layout="inline" />
-          {q.type ? <span className="text-sm text-fg-2">{q.type}</span> : null}
-          <span className="text-xs text-fg-muted">No RFID tag</span>
-        </div>
+    <Question
+      testId={`assign-${q.promptId}`}
+      title={`Which spool is in ${q.slotLabel}?`}
+      sub={q.printerName}
+      choices={
+        <>
+          {prev && q.locationId !== null ? (
+            <Button variant={main} size="sm" disabled={pending} onClick={() => run(() => assignSlotAction({ locationId: q.locationId!, spoolId: prev.id }))}>
+              {pending ? "Saving…" : `Still ${prev.code}`}
+            </Button>
+          ) : null}
+          {q.locationId !== null ? (
+            <Button variant={prev ? "secondary" : main} size="sm" disabled={pending} onClick={() => openSlot(q.locationId!)}>
+              Choose the spool
+            </Button>
+          ) : null}
+          <NotNow promptId={q.promptId} disabled={pending} />
+        </>
+      }
+      error={error ? <FormMessage state={error} /> : null}
+    >
+      <div className="printers-sides">
+        <Side heading="The AMS reports" picture={<SidePicture drawing={trayDrawing(q.hex)} />} name={q.type ?? "Unknown filament"} hex={q.hex}>
+          No RFID tag
+        </Side>
         {prev ? (
-          <p className="text-sm text-fg-2">
-            Before, this slot held <span className="mono">{prev.code}</span> ({prev.colorName}).
-          </p>
+          <Side heading="Before, this slot held" picture={<SidePicture drawing={chipDrawing(prev)} />} name={prev.colorName} hex={prev.swatchHex}>
+            {prev.code}, {withoutColor(prev.productLabel, prev.colorName)}, {formatGrams(prev.remainingG)}
+          </Side>
         ) : null}
       </div>
-      <div className="flex flex-wrap gap-2">
-        {prev && q.locationId !== null ? (
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={pending}
-            onClick={() => run(() => assignSlotAction({ locationId: q.locationId!, spoolId: prev.id }))}
-          >
-            <Check className="size-4" aria-hidden="true" />
-            {pending ? "Saving…" : `Still ${prev.code}`}
-          </Button>
-        ) : null}
-        {q.locationId !== null ? (
-          <Button
-            variant={prev ? "secondary" : "primary"}
-            size="sm"
-            disabled={pending}
-            onClick={() =>
-              openSlot({
-                locationId: q.locationId!,
-                title: `${q.printerName} · ${q.slotLabel}`,
-                type: q.type,
-                hex: q.hex,
-                colorName: null,
-                rfid: false,
-                current: null,
-              })
-            }
-          >
-            <Search className="size-4" aria-hidden="true" />
-            Choose the spool
-          </Button>
-        ) : null}
-        <NotNow promptId={q.promptId} disabled={pending} />
-      </div>
-      {error ? <FormMessage state={error} /> : null}
-    </QuestionCard>
+    </Question>
   );
 }
 
@@ -388,59 +368,70 @@ const RESULT_LABEL: Record<string, string> = { FINISH: "Finished", FAILED: "Fail
 export function ReviewQuestion({ job, options, now }: { job: PrintJobView; options: readonly SpoolOption[]; now: number }) {
   const { run, pending, error } = useActionRunner();
   const [picking, setPicking] = useState<PrintJobView["usage"][number] | null>(null);
+  const ended = `${job.result ? RESULT_LABEL[job.result] : "Ended"}${job.result === "FAILED" && job.lastPercent !== null ? ` at ${job.lastPercent}%` : ""}`;
 
   return (
-    <QuestionCard testId={`review-${job.jobId}`}>
-      <div className="flex flex-col gap-1">
-        <p className="text-sm font-semibold text-fg">
-          Check print &ldquo;{job.name}&rdquo;<PrintEnglish english={job.nameEnglish} className="font-normal" /><span className="font-normal text-fg-muted"> · {job.printerName}</span>
-        </p>
-        <p className="muted text-xs">
-          {job.result ? RESULT_LABEL[job.result] : "Ended"}
-          {job.result === "FAILED" && job.lastPercent !== null ? ` at ${job.lastPercent}%` : ""} · {formatClock(job.endedAt ?? job.startedAt, now)}
-          {job.cloudWeightG !== null ? ` · slicer estimate ${formatGrams(job.cloudWeightG)}` : ""}
-        </p>
-        {job.reviewReason ? <p className="text-sm leading-relaxed text-fg-2">{job.reviewReason}</p> : null}
-      </div>
+    <Question
+      testId={`review-${job.jobId}`}
+      title={
+        <>
+          Check print &ldquo;{job.name}&rdquo;
+          <PrintEnglish english={job.nameEnglish} className="font-normal" />
+        </>
+      }
+      sub={[job.printerName, ended, formatClock(job.endedAt ?? job.startedAt, now), job.cloudWeightG !== null ? `slicer estimate ${formatGrams(job.cloudWeightG)}` : null].filter(Boolean).join(", ")}
+      choices={
+        <>
+          {job.canLookup ? (
+            <Button size="sm" disabled={pending} onClick={() => run(() => lookupPrintAgainAction({ jobId: job.jobId }))}>
+              {pending ? "Looking…" : "Look it up again"}
+            </Button>
+          ) : null}
+          <ConfirmButton size="sm" variant="ghost" disabled={pending} confirmLabel="Tap again: book nothing more" onConfirm={() => run(() => dismissPrintJobAction({ jobId: job.jobId }))}>
+            {job.usage.some((u) => u.status === "booked") ? "Dismiss, book nothing more" : "Dismiss, book nothing"}
+          </ConfirmButton>
+        </>
+      }
+      error={error ? <FormMessage state={error} /> : null}
+    >
+      {job.reviewReason ? <p className="max-w-xl text-[0.9375rem] leading-[1.375rem] text-pretty">{job.reviewReason}</p> : null}
       {job.usage.length > 0 ? (
-        <ul className="flex flex-col divide-y divide-line">
+        <ul className="rows">
           {job.usage.map((u) => (
-            <li key={`${u.unit}:${u.tray}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-sm text-fg">
-                  {u.slotLabel} · <span className="tabular">{formatGrams(u.grams)}</span>
-                  {u.factor < 1 ? <span className="text-fg-muted"> (estimate, {Math.round(u.factor * 100)}%)</span> : null}
-                  {u.filamentType ? <span className="text-fg-muted"> · {u.filamentType}</span> : null}
+            <li key={`${u.unit}:${u.tray}`} className="row min-h-13 flex-wrap justify-between py-2">
+              <span className="row-text basis-48">
+                <span className="row-title">
+                  {u.slotLabel}, {formatGrams(u.grams)}
+                  <span className="printers-aside">
+                    {u.filamentType ? ` ${u.filamentType}` : ""}
+                    {u.factor < 1 ? `, scaled to ${Math.round(u.factor * 100)}%` : ""}
+                  </span>
                 </span>
-                {u.spool ? <Swatch name={`${u.spool.code} ${u.spool.colorName}`} hex={u.spool.swatchHex} size="xs" layout="inline" /> : null}
-                {u.reason ? <span className="text-xs text-fg-muted">{u.reason}</span> : null}
+                {u.spool ? <SpoolLine spool={u.spool} /> : null}
+                {u.reason ? <span className="row-sub">{u.reason}</span> : null}
               </span>
               {u.status === "unbooked" ? (
-                <Button size="sm" variant="secondary" disabled={pending} onClick={() => setPicking(u)}>
+                <Button size="sm" disabled={pending} onClick={() => setPicking(u)}>
                   Pick the spool
                 </Button>
               ) : (
-                <Pill tone={u.status === "booked" ? "green" : "zinc"}>{u.status === "booked" ? "Booked" : "Skipped"}</Pill>
+                <Pill tone={u.status === "booked" ? "neutral" : "outline"}>{u.status === "booked" ? "Booked" : "Skipped"}</Pill>
               )}
             </li>
           ))}
         </ul>
       ) : job.slotsUsed.length > 0 ? (
-        <div className="flex flex-col gap-1">
+        <div>
           <p className="label">{job.slotsUsedFrom === "timeline" ? "It printed from" : "Loaded when it started"}</p>
-          <ul className="flex flex-col divide-y divide-line">
+          <ul className="rows">
             {job.slotsUsed.map((s) => (
-              <li key={s.key} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-sm text-fg">{s.slotLabel}</span>
-                  {s.spool ? (
-                    <Swatch name={`${s.spool.code} ${s.spool.colorName}`} hex={s.spool.swatchHex} size="xs" layout="inline" />
-                  ) : (
-                    <span className="text-xs text-fg-muted">No spool on record</span>
-                  )}
+              <li key={s.key} className="row min-h-13 py-2">
+                <span className="row-text">
+                  <span className="row-title">{s.slotLabel}</span>
+                  {s.spool ? <SpoolLine spool={s.spool} /> : <span className="row-sub">No spool on record</span>}
                 </span>
                 {s.spool ? (
-                  <Link href={`/inventory/${s.spool.code}`} className="link inline-flex min-h-11 items-center text-sm lg:min-h-0">
+                  <Link href={`/inventory/${s.spool.code}?do=weigh`} className="link inline-flex min-h-11 items-center text-sm lg:min-h-6">
                     Weigh it
                   </Link>
                 ) : null}
@@ -449,23 +440,6 @@ export function ReviewQuestion({ job, options, now }: { job: PrintJobView; optio
           </ul>
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        {job.canLookup ? (
-          <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => lookupPrintAgainAction({ jobId: job.jobId }))}>
-            {pending ? "Looking…" : "Look it up again"}
-          </Button>
-        ) : null}
-        <ConfirmButton
-          size="sm"
-          variant="ghost"
-          disabled={pending}
-          confirmLabel="Tap again: book nothing more"
-          onConfirm={() => run(() => dismissPrintJobAction({ jobId: job.jobId }))}
-        >
-          {job.usage.some((u) => u.status === "booked") ? "Dismiss, book nothing more" : "Dismiss, book nothing"}
-        </ConfirmButton>
-      </div>
-      {error ? <FormMessage state={error} /> : null}
       <SpoolPickerSheet
         open={picking !== null}
         onOpenChange={(o) => {
@@ -477,6 +451,17 @@ export function ReviewQuestion({ job, options, now }: { job: PrintJobView; optio
         rankBy={{ type: picking?.filamentType ?? null, hex: null, locationId: null }}
         onPick={(spoolId) => bookUnbookedSlotAction({ jobId: job.jobId, unit: picking!.unit, tray: picking!.tray, spoolId })}
       />
-    </QuestionCard>
+    </Question>
+  );
+}
+
+function SpoolLine({ spool }: { spool: { code: string; colorName: string; swatchHex: string | readonly string[] | null } }) {
+  return (
+    <span className="row-sub printers-hexline">
+      <span>
+        {spool.code} {spool.colorName}
+      </span>{" "}
+      <SwatchHex name={spool.colorName} hex={spool.swatchHex} />
+    </span>
   );
 }

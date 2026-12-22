@@ -1,14 +1,16 @@
 "use client";
 
-import { MapPin, PackageCheck, Scale } from "lucide-react";
 import { useState } from "react";
+import { stepWord } from "@/app/(app)/inventory/[code]/action-plan";
+import { MoveTile, StepTile, WeighTile } from "@/app/(app)/inventory/[code]/action-tiles";
 import { MoveSheet, WeighInSheet } from "@/app/(app)/inventory/[code]/spool-actions";
+import { spoolScene } from "@/components/pictures/specs";
+import { StudioView } from "@/components/studio/studio-view";
 import { Swatch } from "@/components/swatch";
-import { Button } from "@/components/ui/button";
-import { ConfirmButton } from "@/components/ui/confirm-button";
 import { RemainingGauge } from "@/components/ui/gauge";
 import { Sheet } from "@/components/ui/sheet";
 import { StatusPill } from "@/components/ui/status-pill";
+import { Tiles } from "@/components/ui/tile";
 import { useToast } from "@/components/ui/toast";
 import type { SpoolStatus } from "@/db/schema/inventory";
 import { pickerSwatchHex } from "@/lib/inventory/product-search";
@@ -28,10 +30,12 @@ const OFFLINE_STEPS: readonly SpoolStatus[] = ["sealed", "open", "empty"];
  * opened, empty). Every action goes into the offline write queue and syncs later with its own time.
  */
 export function OfflineSpoolSheet({
+  open,
   spool,
   snapshotAt,
   onDismiss,
 }: {
+  open: boolean;
   spool: OfflineSnapshotSpool;
   snapshotAt: number | null;
   onDismiss: () => void;
@@ -74,70 +78,49 @@ export function OfflineSpoolSheet({
   return (
     <>
       <Sheet
-        open={panel === null}
+        open={open && panel === null}
         onOpenChange={(o) => {
           if (!o && panel === null) onDismiss();
         }}
         title={`Scanned ${spool.code}`}
         description={snapshotAt ? `Offline · as of ${whenText(snapshotAt, now)}` : "Offline"}
       >
-        <div className="flex flex-col gap-4 pb-2" data-testid="offline-spool-sheet">
-          <div className="flex items-center gap-3">
-            <Swatch name={spool.colorName} hex={pickerSwatchHex(spool)} size="lg" />
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2">
-                <span className="mono text-xs text-fg-2">{spool.code}</span>
-                <StatusPill status={spool.status} />
-              </p>
-              <p className="truncate text-sm font-medium text-fg">{spool.productLabel}</p>
-            </div>
-          </div>
-          <RemainingGauge remainingG={spool.remainingG} initialNetG={spool.initialNetG} />
-          {spool.locationLabel ? (
-            <p className="flex items-center gap-1.5 text-sm text-fg-2">
-              <MapPin className="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-              <span className="truncate">{spool.locationLabel}</span>
+        <div className="flex flex-col gap-4 pb-1" data-testid="offline-spool-sheet">
+          <div>
+            <StudioView scene={spoolScene({ ...spool, format: "spool" }, { zoom: 2.6 })} className="h-44" />
+            <Swatch name={spool.colorName} hex={pickerSwatchHex(spool)} size="lg" wrap nameClassName="text-2xl leading-7 font-bold tracking-tight" />
+            <p className="scan-box-facts">
+              <span className="min-w-0">
+                <span className="block font-semibold text-fg">{spool.productLabel}</span>
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-sm text-fg-2">
+                  <span className="mono">{spool.code}</span>
+                  <StatusPill status={spool.status} />
+                  {spool.locationLabel ? <span className="break-words">{spool.locationLabel}</span> : null}
+                </span>
+              </span>
             </p>
+          </div>
+          <RemainingGauge remainingG={spool.remainingG} initialNetG={spool.initialNetG} size="lg" tint={spool.colorHexes.length > 0 ? spool.colorHexes : (spool.storeHex ?? undefined)} />
+          {usable || steps.length > 0 ? (
+            <Tiles>
+              {usable ? <WeighTile onClick={() => setPanel("weigh")} /> : null}
+              {usable ? <MoveTile onClick={() => setPanel("move")} /> : null}
+              {steps.map((to, i) => (
+                <StepTile key={to} from={spool.status} to={to} word={stepWord(spool.status, to)} ink={!usable && i === 0} disabled={busy} onStep={(s) => void step(s)} />
+              ))}
+            </Tiles>
           ) : null}
-          {usable ? (
-            <div className="grid grid-cols-2 gap-2">
-              <Button variant="primary" onClick={() => setPanel("weigh")}>
-                <Scale className="size-[1.125rem]" aria-hidden="true" />
-                Weigh in
-              </Button>
-              <Button onClick={() => setPanel("move")}>
-                <MapPin className="size-[1.125rem]" aria-hidden="true" />
-                Move
-              </Button>
-            </div>
-          ) : null}
-          {steps.length > 0 ? (
-            <div className={steps.length > 1 ? "grid grid-cols-2 gap-2" : "grid grid-cols-1 gap-2"}>
-              {steps.map((to) =>
-                to === "empty" ? (
-                  <ConfirmButton key={to} variant="secondary" disabled={busy} confirmLabel="Tap again: mark empty" onConfirm={() => void step(to)}>
-                    {statusActionLabel(spool.status, to)}
-                  </ConfirmButton>
-                ) : (
-                  <Button key={to} disabled={busy} onClick={() => void step(to)}>
-                    {spool.status === "ordered" && to === "sealed" ? <PackageCheck className="size-[1.125rem]" aria-hidden="true" /> : null}
-                    {statusActionLabel(spool.status, to)}
-                  </Button>
-                ),
-              )}
-            </div>
-          ) : null}
-          <p className="muted text-xs">Changes are saved on this phone and sync when you&apos;re back online.</p>
+          <p className="muted text-sm">Changes are saved on this phone and sync when you&apos;re back online.</p>
         </div>
       </Sheet>
       <WeighInSheet
-        open={panel === "weigh"}
+        open={open && panel === "weigh"}
         onClose={onDismiss}
         spool={actionSpool}
         emptySpool={{ grams: spool.emptySpoolG, source: spool.emptySpoolSource, brandName: spool.brandName }}
         formIdPrefix="offline-"
       />
-      <MoveSheet open={panel === "move"} onClose={onDismiss} spool={actionSpool} locations={locations} formIdPrefix="offline-" />
+      <MoveSheet open={open && panel === "move"} onClose={onDismiss} spool={actionSpool} locations={locations} formIdPrefix="offline-" />
     </>
   );
 }

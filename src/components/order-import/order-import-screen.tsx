@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, ClipboardPaste, FileText, ImageIcon, Search, Undo2 } from "lucide-react";
+import { CircleAlert, FileText, ImageIcon, Search, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { CatalogPicker, CatalogPickRow } from "@/components/catalog-picker/catalog-picker";
@@ -12,6 +12,10 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented";
 import { Sheet } from "@/components/ui/sheet";
 import { ProductThumb } from "@/components/pictures/product-thumb";
+import { spoolScene } from "@/components/pictures/specs";
+import { Shelf } from "@/components/spools/stand";
+import { StudioView } from "@/components/studio/studio-view";
+import { SwatchHex } from "@/components/swatch";
 import { Pill, type PillTone } from "@/components/ui/status-pill";
 import type { CatalogPick, CatalogSelection } from "@/lib/catalog/types";
 import { formatMoney } from "@/lib/format";
@@ -26,7 +30,6 @@ import {
   type OrderDuplicate,
   type OrderReadResult,
 } from "@/lib/order-import/types";
-import { cn } from "@/lib/utils";
 import { uploadOrder } from "./order-import-client";
 import {
   buildSavePayload,
@@ -53,13 +56,13 @@ type Phase =
   | { kind: "input" }
   | { kind: "reading" }
   | { kind: "review"; result: OrderReadResult; draft: OrderDraft }
-  | { kind: "saved"; purchaseId: number; spoolCount: number; addedToExisting: boolean };
+  | { kind: "saved"; purchaseId: number; spoolCount: number; addedToExisting: boolean; lines: LineDraft[] };
 
 const STATE_TONE: Readonly<Record<LineState, PillTone>> = {
-  matched: "green",
-  check: "amber",
-  unmatched: "violet",
-  skipped: "muted",
+  matched: "neutral",
+  check: "hot",
+  unmatched: "outline",
+  skipped: "quiet",
 };
 
 type Props = {
@@ -143,12 +146,16 @@ export function OrderImportScreen({ currency, today }: Props) {
 
   if (phase.kind === "saved") {
     return (
-      <section className="surface flex max-w-2xl flex-col gap-3 p-4" data-testid="order-import-saved" aria-live="polite">
-        <p className="notice-success">
-          {phase.spoolCount === 1 ? "1 spool" : `${phase.spoolCount} spools`} added as ordered
-          {phase.addedToExisting ? " to the existing purchase" : ""}.
-        </p>
-        <p className="text-sm text-fg-2">When the boxes arrive, scan each one: SPOOLROOM offers to mark these spools received.</p>
+      <section className="flex flex-col gap-5" data-testid="order-import-saved" aria-live="polite">
+        <div>
+          <h2 className="headline">On the way</h2>
+          <p className="mt-1 text-fg">
+            {phase.spoolCount === 1 ? "1 spool" : `${phase.spoolCount} spools`} added as ordered
+            {phase.addedToExisting ? " to the existing purchase" : ""}.
+          </p>
+          <p className="muted mt-1 text-sm">When the boxes arrive, scan each one: SPOOLROOM offers to mark these spools received.</p>
+        </div>
+        <OrderedShelf lines={phase.lines} />
         <div className="flex flex-wrap gap-2">
           <Link href={`/purchases/${phase.purchaseId}`} className={buttonVariants({ variant: "primary" })} data-testid="order-import-open-purchase">
             Open the purchase
@@ -175,7 +182,7 @@ export function OrderImportScreen({ currency, today }: Props) {
         draft={phase.draft}
         onDraft={(draft) => setPhase({ ...phase, draft })}
         onBack={() => setPhase({ kind: "input" })}
-        onSaved={(r) => setPhase({ kind: "saved", ...r })}
+        onSaved={(r) => setPhase({ kind: "saved", ...r, lines: phase.draft.lines.filter((l) => !l.skip) })}
       />
     );
   }
@@ -185,7 +192,7 @@ export function OrderImportScreen({ currency, today }: Props) {
     <section className="flex max-w-2xl flex-col gap-4" data-testid="order-import-input">
       {block ? (
         <p className="notice-error" role="note" data-testid="order-import-blocked">
-          <CircleAlert className="size-4 shrink-0 text-danger" aria-hidden="true" />
+          <CircleAlert className="size-4 shrink-0 text-hot" aria-hidden="true" />
           <span>
             {block}{" "}
             <Link href="/settings#settings-label-photos" className="link">
@@ -194,116 +201,127 @@ export function OrderImportScreen({ currency, today }: Props) {
           </span>
         </p>
       ) : null}
-      <SegmentedControl<Source>
-        name="order-source"
-        aria-label="What to import from"
-        value={source}
-        onChange={(v) => {
-          setSource(v);
-          setError(null);
-        }}
-        disabled={reading}
-        options={[
-          { value: "text", label: "Paste email", icon: <ClipboardPaste className="size-4" aria-hidden="true" /> },
-          { value: "images", label: "Screenshots", icon: <ImageIcon className="size-4" aria-hidden="true" /> },
-          { value: "pdf", label: "PDF", icon: <FileText className="size-4" aria-hidden="true" /> },
-        ]}
-      />
-
-      {source === "text" ? (
-        <Field
-          label="Order confirmation"
-          hint="Paste the whole email: the order number, every line, shipping, tax and total."
-        >
-          <Textarea
-            rows={10}
-            value={text}
-            maxLength={ORDER_TEXT_MAX_CHARS * 4}
-            onChange={(e) => setText(e.target.value)}
-            disabled={reading}
-            placeholder="Paste the order email here"
-            data-testid="order-import-text"
-          />
-        </Field>
-      ) : null}
-
-      {source === "images" ? (
-        <div className="flex flex-col gap-2">
-          <Button className="self-start" disabled={reading} onClick={() => imagesRef.current?.click()} data-testid="order-import-choose-images">
-            <ImageIcon className="size-4" aria-hidden="true" />
-            Choose screenshots
-          </Button>
-          <p className="muted text-sm">
-            {images.length
-              ? `${images.length} screenshot${images.length === 1 ? "" : "s"} chosen, read top to bottom in this order.`
-              : `Up to ${ORDER_IMAGE_MAX_COUNT} screenshots of one order. They're shrunk on this device before sending.`}
-          </p>
-          <input
-            ref={imagesRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-            data-testid="order-import-images-input"
-            onChange={(e) => {
-              const files = [...(e.target.files ?? [])];
-              e.target.value = "";
-              setError(files.length > ORDER_IMAGE_MAX_COUNT ? `Choose at most ${ORDER_IMAGE_MAX_COUNT} screenshots.` : null);
-              setImages(files.slice(0, ORDER_IMAGE_MAX_COUNT));
-            }}
-          />
+      {reading ? (
+        <div className="flex flex-col items-start gap-3 py-6" role="status">
+          <p className="headline">Reading the order</p>
+          <p className="text-fg-2">Claude is reading it. Nothing is saved until you check the lines and confirm.</p>
+          <Button onClick={cancel}>Cancel</Button>
         </div>
-      ) : null}
-
-      {source === "pdf" ? (
-        <div className="flex flex-col gap-2">
-          <Button className="self-start" disabled={reading} onClick={() => pdfRef.current?.click()} data-testid="order-import-choose-pdf">
-            <FileText className="size-4" aria-hidden="true" />
-            Choose a PDF
-          </Button>
-          <p className="muted text-sm">{pdf ? pdf.name : `One PDF, up to ${ORDER_PDF_MAX_BYTES / (1024 * 1024)} MB and 10 pages.`}</p>
-          <input
-            ref={pdfRef}
-            type="file"
-            accept="application/pdf,.pdf"
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-            data-testid="order-import-pdf-input"
-            onChange={(e) => {
-              const file = e.target.files?.[0] ?? null;
-              e.target.value = "";
-              if (file && file.size > ORDER_PDF_MAX_BYTES) {
-                setError(`That PDF is too large (the limit is ${ORDER_PDF_MAX_BYTES / (1024 * 1024)} MB).`);
-                setPdf(null);
-                return;
-              }
+      ) : (
+        <>
+          <SegmentedControl<Source>
+            name="order-source"
+            aria-label="What to import from"
+            value={source}
+            onChange={(v) => {
+              setSource(v);
               setError(null);
-              setPdf(file);
             }}
+            options={[
+              { value: "text", label: "Paste email" },
+              { value: "images", label: "Screenshots" },
+              { value: "pdf", label: "PDF" },
+            ]}
           />
-        </div>
-      ) : null}
 
-      {error ? (
-        <p role="alert" className="notice-error" data-testid="order-import-error">
-          <CircleAlert className="size-4 shrink-0 text-danger" aria-hidden="true" />
-          <span>{error}</span>
-        </p>
-      ) : null}
+          {source === "text" ? (
+            <Field
+              label="Order confirmation"
+              hint="Paste the whole email: the order number, every line, shipping, tax and total."
+            >
+              <Textarea
+                rows={10}
+                value={text}
+                maxLength={ORDER_TEXT_MAX_CHARS * 4}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Paste the order email here"
+                data-testid="order-import-text"
+              />
+            </Field>
+          ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="primary" className="min-h-12 sm:min-h-11" disabled={!ready || reading || block !== null} onClick={() => void read()} data-testid="order-import-read">
-          {reading ? "Reading the order…" : "Read the order"}
-        </Button>
-        {reading ? <Button onClick={cancel}>Cancel</Button> : null}
-      </div>
-      <p className="muted text-xs leading-relaxed">
-        The order is sent to Anthropic to read it and is not stored by SPOOLROOM. Its estimated cost counts toward the
-        monthly limit shared with label photos. Nothing is saved until you check the lines and confirm.
-      </p>
+          {source === "images" ? (
+            <div className="flex flex-col gap-2">
+              <Button className="self-start" onClick={() => imagesRef.current?.click()} data-testid="order-import-choose-images">
+                <ImageIcon className="size-4" aria-hidden="true" />
+                Choose screenshots
+              </Button>
+              <p className="muted text-sm">
+                {images.length
+                  ? `${images.length} screenshot${images.length === 1 ? "" : "s"} chosen, read top to bottom in this order.`
+                  : `Up to ${ORDER_IMAGE_MAX_COUNT} screenshots of one order. They're shrunk on this device before sending.`}
+              </p>
+              <input
+                ref={imagesRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                data-testid="order-import-images-input"
+                onChange={(e) => {
+                  const files = [...(e.target.files ?? [])];
+                  e.target.value = "";
+                  setError(files.length > ORDER_IMAGE_MAX_COUNT ? `Choose at most ${ORDER_IMAGE_MAX_COUNT} screenshots.` : null);
+                  setImages(files.slice(0, ORDER_IMAGE_MAX_COUNT));
+                }}
+              />
+            </div>
+          ) : null}
+
+          {source === "pdf" ? (
+            <div className="flex flex-col gap-2">
+              <Button className="self-start" onClick={() => pdfRef.current?.click()} data-testid="order-import-choose-pdf">
+                <FileText className="size-4" aria-hidden="true" />
+                Choose a PDF
+              </Button>
+              <p className="muted text-sm">{pdf ? pdf.name : `One PDF, up to ${ORDER_PDF_MAX_BYTES / (1024 * 1024)} MB and 10 pages.`}</p>
+              <input
+                ref={pdfRef}
+                type="file"
+                accept="application/pdf,.pdf"
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                data-testid="order-import-pdf-input"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  if (file && file.size > ORDER_PDF_MAX_BYTES) {
+                    setError(`That PDF is too large (the limit is ${ORDER_PDF_MAX_BYTES / (1024 * 1024)} MB).`);
+                    setPdf(null);
+                    return;
+                  }
+                  setError(null);
+                  setPdf(file);
+                }}
+              />
+            </div>
+          ) : null}
+
+          {error ? (
+            <p role="alert" className="notice-error" data-testid="order-import-error">
+              <CircleAlert className="size-4 shrink-0 text-hot" aria-hidden="true" />
+              <span>{error}</span>
+            </p>
+          ) : null}
+
+          <Button
+            variant="primary"
+            className="min-h-12 self-stretch sm:min-h-11 sm:self-start"
+            disabled={!ready || block !== null}
+            onClick={() => void read()}
+            data-testid="order-import-read"
+          >
+            Read the order
+          </Button>
+          <p className="muted text-xs leading-relaxed">
+            The order is sent to Anthropic to read it and is not stored by SPOOLROOM. Its estimated cost counts toward the
+            monthly limit shared with label photos. Nothing is saved until you check the lines and confirm.
+          </p>
+        </>
+      )}
     </section>
   );
 }
@@ -339,6 +357,7 @@ function OrderReview({
   const totals = draftTotals(draft);
   const open = unresolvedLines(draft);
   const count = spoolCount(draft);
+  const kept = draft.lines.filter((l) => !l.skip).length;
 
   async function save() {
     setMessage(null);
@@ -371,9 +390,9 @@ function OrderReview({
   const pickerLine = pickerFor === null ? null : (draft.lines.find((l) => l.key === pickerFor) ?? null);
 
   return (
-    <section className="flex max-w-3xl flex-col gap-5" data-testid="order-review">
+    <section className="flex max-w-3xl flex-col gap-7" data-testid="order-review">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-fg">Check the order</h2>
+        <h2 className="headline">Check the order</h2>
         <Button variant="ghost" onClick={onBack} disabled={saving}>
           <Undo2 className="size-4" aria-hidden="true" />
           Start over
@@ -381,9 +400,9 @@ function OrderReview({
       </div>
 
       {duplicate ? (
-        <div className="surface-raised flex flex-col gap-2 p-3" role="note" data-testid="order-duplicate">
+        <div className="flex flex-col gap-2" role="note" data-testid="order-duplicate">
           <p className="flex items-start gap-2 text-sm text-fg">
-            <Pill tone="amber">Duplicate</Pill>
+            <Pill tone="hot">Duplicate</Pill>
             <span>
               Order <span className="mono">{duplicate.orderNumber}</span> from {duplicate.vendor} is already in Purchases
               {duplicate.spoolCount ? ` (${duplicate.spoolCount === 1 ? "1 spool" : `${duplicate.spoolCount} spools`})` : ""}.{" "}
@@ -394,12 +413,12 @@ function OrderReview({
               ) : null}
             </span>
           </p>
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg lg:min-h-0">
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg lg:min-h-6">
             <input
               type="checkbox"
               checked={draft.confirmDuplicate}
               onChange={(e) => onDraft({ ...draft, confirmDuplicate: e.target.checked })}
-              className="size-5 shrink-0 accent-[var(--hotend)] lg:size-4"
+              className="size-5 shrink-0 lg:size-4"
               data-testid="order-duplicate-confirm"
             />
             {duplicate.sameVendor ? "Import anyway and add these spools to that purchase" : "Import anyway as a separate purchase"}
@@ -422,11 +441,11 @@ function OrderReview({
         </Field>
       </div>
 
-      <section aria-labelledby="order-lines-title" className="flex flex-col gap-3">
-        <h3 id="order-lines-title" className="label">
+      <section aria-labelledby="order-lines-title">
+        <h3 id="order-lines-title" className="section-title mb-2">
           Lines ({draft.lines.length})
         </h3>
-        <ul className="flex flex-col gap-3" data-testid="order-lines">
+        <ul className="rows rows-closed" data-testid="order-lines">
           {draft.lines.map((l, i) => (
             <OrderLineCard
               key={l.key}
@@ -442,8 +461,8 @@ function OrderReview({
         </ul>
       </section>
 
-      <section aria-labelledby="order-totals-title" className="surface flex flex-col gap-3 p-4" data-testid="order-totals">
-        <h3 id="order-totals-title" className="label">
+      <section aria-labelledby="order-totals-title" className="flex flex-col gap-3" data-testid="order-totals">
+        <h3 id="order-totals-title" className="section-title">
           Totals
         </h3>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -460,12 +479,12 @@ function OrderReview({
             <NumberInput unit={cur === "USD" ? "$" : undefined} value={draft.header.total} onChange={(e) => setHeader({ total: e.target.value })} data-testid="order-total" />
           </Field>
         </div>
-        <p className="text-sm text-fg-2 tabular" data-testid="order-totals-sum">
+        <p className="text-base font-semibold text-fg" data-testid="order-totals-sum">
           Lines + shipping + tax − discount = {formatMoney(totals.computedCents, cur)}
         </p>
         {!totals.ok && totals.differenceCents !== null ? (
           <p className="flex items-start gap-2 text-sm text-fg" role="note" data-testid="order-totals-warning">
-            <Pill tone="amber">Check</Pill>
+            <Pill tone="hot">Check</Pill>
             <span>
               That&apos;s {formatMoney(Math.abs(totals.differenceCents), cur)} {totals.differenceCents > 0 ? "more" : "less"} than the
               order total of {formatMoney(totals.totalCents, cur)}. A misread line or price? You can still save.
@@ -480,14 +499,21 @@ function OrderReview({
 
       {message ? (
         <p role="alert" className="notice-error" data-testid="order-save-error">
-          <CircleAlert className="size-4 shrink-0 text-danger" aria-hidden="true" />
+          <CircleAlert className="size-4 shrink-0 text-hot" aria-hidden="true" />
           <span>{message}</span>
         </p>
       ) : null}
 
-      <div className="flex flex-col gap-2">
+      <p className="muted -mt-4 text-xs">
+        Read by {result.model} · estimated cost {formatMoney(Math.ceil(result.estCostCents), "USD")}
+      </p>
+
+      <div className="sticky-actions flex flex-col gap-2">
+        <p className="text-sm font-semibold text-fg">
+          {kept - open.length} of {kept} {kept === 1 ? "line" : "lines"} ready
+        </p>
         {open.length ? (
-          <p className="text-sm text-fg-2" data-testid="order-unresolved">
+          <p className="text-sm text-(--hot)" data-testid="order-unresolved">
             {open.length === 1 ? "1 line needs" : `${open.length} lines need`} a filament picked, or skip {open.length === 1 ? "it" : "them"}.
           </p>
         ) : null}
@@ -500,9 +526,6 @@ function OrderReview({
         >
           {saving ? "Saving…" : `Add ${count === 1 ? "1 spool" : `${count} spools`} as ordered`}
         </Button>
-        <p className="muted text-xs">
-          Read by {result.model} · estimated cost {formatMoney(Math.ceil(result.estCostCents), "USD")}
-        </p>
       </div>
 
       <Sheet
@@ -539,6 +562,7 @@ function PickWithThumb({ pick, pictures }: { pick: CatalogPick; pictures: Record
   return (
     <div className="flex items-start gap-3">
       <ProductThumb
+        size="md"
         product={{ storeHex: null, colorHexes: hexes, format }}
         picture={pick.kind === "product" ? pictures?.[pick.productId] : null}
       />
@@ -574,13 +598,13 @@ function OrderLineCard({
 
   return (
     <li
-      className={cn("surface flex flex-col gap-3 p-4", line.skip && "opacity-70")}
+      className="orders-line"
       data-testid="order-line"
       data-state={state}
       aria-labelledby={`${id}-title`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
+      <div className="orders-line-head">
+        <div className="min-w-0 flex-1 basis-48">
           <p id={`${id}-title`} className="text-sm font-medium break-words text-fg" data-testid="order-line-title">
             {read.title}
           </p>
@@ -595,7 +619,7 @@ function OrderLineCard({
       {!line.skip ? (
         <>
           {line.selection ? (
-            <div className="surface-raised flex flex-col gap-1.5 p-3" data-testid="order-line-selection">
+            <div className="flex flex-col gap-1.5" data-testid="order-line-selection">
               <PickWithThumb pick={line.selection.pick} pictures={pictures} />
               {line.selection.kind === "catalog" ? (
                 <p className="muted text-xs">
@@ -605,19 +629,20 @@ function OrderLineCard({
               {!line.chosen && read.match.candidates[0] ? <p className="text-xs text-fg-2">{read.match.candidates[0].matchReason}</p> : null}
             </div>
           ) : (
-            <p className="surface-raised px-3 py-2.5 text-sm text-fg-2" data-testid="order-line-unmatched">
-              Not matched. Pick it by hand, or skip it. Nothing is guessed.
-            </p>
+            <div data-testid="order-line-unmatched">
+              <p className="text-sm font-semibold text-(--hot)">Pick the filament</p>
+              <p className="text-sm text-fg-2">Not matched. Pick it by hand, or skip it. Nothing is guessed.</p>
+            </div>
           )}
           {read.match.note && !line.chosen ? <p className="text-xs text-fg-2">{read.match.note}</p> : null}
           {lineError ? <p className="field-error">{lineError}</p> : null}
 
           {others.length ? (
             <details className="text-sm">
-              <summary className="link inline-flex min-h-11 cursor-pointer items-center lg:min-h-0">Other matches ({others.length})</summary>
-              <ul className="mt-2 flex flex-col gap-2">
+              <summary className="link inline-flex min-h-11 cursor-pointer items-center lg:min-h-6">Other matches ({others.length})</summary>
+              <ul className="rows mt-1">
                 {others.map((c) => (
-                  <li key={c.kind === "product" ? `p${c.productId}` : `c${c.catalogItemId}`} className="surface-raised flex flex-col gap-2 p-3">
+                  <li key={c.kind === "product" ? `p${c.productId}` : `c${c.catalogItemId}`} className="flex flex-col gap-2 py-3">
                     <PickWithThumb pick={c} pictures={pictures} />
                     <p className="text-xs text-fg-2">{c.matchReason}</p>
                     <Button
@@ -653,7 +678,7 @@ function OrderLineCard({
             </Field>
             <div className="col-span-2 flex flex-col justify-end sm:col-span-1">
               <p className="label">Line total</p>
-              <p className="tabular flex min-h-11 items-center text-sm text-fg" data-testid="order-line-total">
+              <p className="flex min-h-11 items-center text-base font-semibold text-fg" data-testid="order-line-total">
                 {formatMoney(total, currency)}
               </p>
             </div>
@@ -673,6 +698,34 @@ function OrderLineCard({
         </Button>
       </div>
     </li>
+  );
+}
+
+/** What was just ordered, as spools on a board: one per matched color, with how many. */
+function OrderedShelf({ lines }: { lines: readonly LineDraft[] }) {
+  return (
+    <Shelf className="orders-shelf">
+      {lines.map((l) => {
+        const pick = l.selection?.pick;
+        if (!pick) return null;
+        const hexes = pick.hexes && pick.hexes.length > 1 ? pick.hexes : pick.hex ? [pick.hex] : [];
+        const format = pick.kind === "product" && (pick.format === "refill" || pick.format === "bulk") ? pick.format : "spool";
+        return (
+          <li key={l.key}>
+            <span className="stand">
+              <span className="stand-spool">
+                <StudioView scene={spoolScene({ storeHex: null, colorHexes: hexes, format }, { zoom: 3.4 })} turn="row" className="h-full" />
+              </span>
+            </span>
+            <span className="stand-text">
+              <span className="stand-name">{pick.colorName}</span>
+              <SwatchHex name={pick.colorName} hex={hexes} />
+              <span className="stand-grams">× {l.quantity}</span>
+            </span>
+          </li>
+        );
+      })}
+    </Shelf>
   );
 }
 

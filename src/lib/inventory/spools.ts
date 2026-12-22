@@ -39,6 +39,7 @@ import {
 import {
   bulkMoveSchema,
   bulkMoveUndoSchema,
+  isLowSpool,
   manualRemainingSchema,
   spoolCreateSchema,
   spoolStatusSchema,
@@ -96,6 +97,7 @@ export function listSpools(db: DbLike, filters: SpoolFilters = {}): SpoolListIte
     );
   }
   let items = selectSpoolItems(db, and(...conds));
+  if (filters.low) items = items.filter(isLowSpool);
   if (filters.colorFamily) items = items.filter((s) => s.colorFamily === filters.colorFamily);
   if (filters.material) {
     const want = filamentTypeKey(filters.material);

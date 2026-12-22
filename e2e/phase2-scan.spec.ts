@@ -327,9 +327,9 @@ test.describe("entry points", () => {
     await expect(scannerOverlay(page)).toBeHidden();
   });
 
-  test("/scan is a fallback page: Open scanner, Type a code and other ways to add", async ({ page }) => {
+  test("/scan is a fallback page: Open the camera, Type a code and other ways to add", async ({ page }) => {
     await openApp(page, "/scan");
-    await expect(page.getByRole("button", { name: "Open scanner" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open the camera" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Other ways to add spools" }).getByRole("link", { name: /Receive a delivery/ })).toHaveAttribute(
       "href",
       "/receive",

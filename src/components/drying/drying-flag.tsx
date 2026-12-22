@@ -32,7 +32,7 @@ export function DryingFlag({ spool, ctx, className }: { spool: DryingFlagSpool; 
   const running = ctx.running.get(spool.id);
   if (running) {
     return (
-      <Pill tone="blue" className={className}>
+      <Pill className={className}>
         <Droplets className="size-3" aria-hidden="true" />
         <DryingProgress startedAt={running.startedAt} plannedMinutes={running.plannedMinutes} serverNow={ctx.now} />
       </Pill>
@@ -41,7 +41,7 @@ export function DryingFlag({ spool, ctx, className }: { spool: DryingFlagSpool; 
   const flag = openTooLong(spool, ctx.openDays, ctx.now);
   if (!flag) return null;
   return (
-    <Pill tone="amber" className={className}>
+    <Pill tone="hot" className={className}>
       <Timer className="size-3" aria-hidden="true" />
       <span data-testid="open-too-long">{openTooLongText(flag)}</span>
     </Pill>

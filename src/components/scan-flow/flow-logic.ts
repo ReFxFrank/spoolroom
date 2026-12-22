@@ -43,6 +43,16 @@ export function labelsHref(spoolIds: readonly number[]): string {
   return `/labels?ids=${spoolIds.join(",")}`;
 }
 
+/** "You have 2 sealed": what is on the shelf already. Nothing to say when there is none. */
+export function sealedText(sealed: number | undefined): string | null {
+  return sealed ? `You have ${sealed} sealed` : null;
+}
+
+/** Few places with short names are all shown at once; more of them are a list to pick from. */
+export function placesFitInARow(labels: readonly string[]): boolean {
+  return labels.length > 0 && labels.length <= 2 && labels.every((l) => l.length <= 12);
+}
+
 /** How many ordered spools "Mark received" flips for a quantity: never more than are on order. */
 export function receiveCount(ordered: number, quantity: number): number {
   return Math.max(0, Math.min(ordered, Math.max(1, Math.floor(quantity))));
@@ -110,11 +120,11 @@ const SOURCE_SHORT: Record<CatalogSource, string> = {
 
 /**
  * The provenance line under a catalog match: where the barcode match comes from, plus where the
- * color comes from when that's another source. "From Open Filament Database — check it matches the box."
+ * color comes from when that's another source. "From Open Filament Database. Check it matches the box."
  */
 export function catalogProvenance(c: { gtinSource: CatalogSource; source: CatalogSource }): string {
   const colors = c.source !== c.gtinSource ? ` (color from ${SOURCE_SHORT[c.source]})` : "";
-  return `From ${SOURCE_SHORT[c.gtinSource]}${colors} — check it matches the box.`;
+  return `From ${SOURCE_SHORT[c.gtinSource]}${colors}. Check it matches the box.`;
 }
 
 /** "Bambu Lab PLA Basic" / "Testbrand PLA" heading for a catalog color. */

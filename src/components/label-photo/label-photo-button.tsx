@@ -164,33 +164,31 @@ export function LabelPhotoButton({
       <div className="flex flex-wrap gap-2">
         <Button
           variant={variant}
-          className="min-h-12 flex-1 sm:min-h-11 sm:flex-none"
           disabled={off}
           aria-describedby={block ? reasonId : undefined}
           onClick={() => cameraRef.current?.click()}
           data-testid="label-photo-button"
         >
-          <Camera className="size-4" aria-hidden="true" />
+          <Camera className="size-5" aria-hidden="true" />
           {label}
         </Button>
         {showLibrary ? (
           <Button
             variant="ghost"
-            className="min-h-12 sm:min-h-11"
             disabled={off}
             aria-describedby={block ? reasonId : undefined}
             onClick={() => libraryRef.current?.click()}
             data-testid="label-photo-library"
           >
-            <ImageIcon className="size-4" aria-hidden="true" />
+            <ImageIcon className="size-5" aria-hidden="true" />
             Choose a photo
           </Button>
         ) : null}
       </div>
       {block ? (
-        <p id={reasonId} className="muted text-xs leading-relaxed" data-testid="label-photo-reason">
+        <p id={reasonId} className="muted text-sm" data-testid="label-photo-reason">
           {block.reason}{" "}
-          <Link href={LABEL_PHOTO_SETTINGS_HREF} className="link inline-flex min-h-11 items-center lg:min-h-0">
+          <Link href={LABEL_PHOTO_SETTINGS_HREF} className="link inline-flex min-h-11 items-center lg:min-h-6">
             Settings
           </Link>
         </p>

@@ -482,7 +482,20 @@ export interface SpoolFilters {
   /** Spools in any slot of this printer. */
   printerId?: number;
   productId?: number;
+  /** Only spools that are nearly used up (isLowSpool). */
+  low?: boolean;
   sort?: SpoolSort;
+}
+
+/** Below this share of its filament an opened spool counts as low. */
+export const LOW_SHARE = 0.25;
+
+/**
+ * An open or loaded spool with less than a quarter of its filament left. A sealed one is full
+ * whatever its grams say, an empty or archived one has nothing to run out of.
+ */
+export function isLowSpool(s: { status: SpoolStatus; remainingG: number; initialNetG: number }): boolean {
+  return (s.status === "open" || s.status === "loaded") && s.initialNetG > 0 && s.remainingG < s.initialNetG * LOW_SHARE;
 }
 
 type SearchParamsLike = Record<string, string | string[] | undefined> | URLSearchParams;
@@ -526,6 +539,7 @@ export function parseSpoolFilters(params: SearchParamsLike): SpoolFilters {
   if (printerId) filters.printerId = printerId;
   const productId = posInt("product") ?? posInt("productId");
   if (productId) filters.productId = productId;
+  if (one("low") === "1") filters.low = true;
   const sort = one("sort");
   if (sort && (SPOOL_SORTS as readonly string[]).includes(sort)) filters.sort = sort as SpoolSort;
   return filters;

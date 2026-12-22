@@ -138,7 +138,7 @@ export function AttachSpoolsSheet({
                         value={c.id}
                         checked={selected.has(c.id)}
                         onChange={() => toggle(c.id)}
-                        className="size-5 shrink-0 accent-[var(--hotend)]"
+                        className="size-5 shrink-0"
                       />
                       <Swatch name={c.colorName} hex={c.swatchHex} size="md" className="w-32 shrink-0 sm:w-44" />
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">

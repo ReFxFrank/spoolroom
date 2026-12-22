@@ -1,0 +1,505 @@
+/* A spool's page and its sheets. The shared classes are in ../globals.css, the rules in docs/design-system.md. */
+@layer components {
+  /* -------------------------------------------------------------- page */
+
+  .spool-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.25rem;
+  }
+
+  .spool-main {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .spool-more-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2.25rem;
+    min-width: 0;
+  }
+
+  /* A place to jump to: clear of the phone's top bar. */
+  .spool-section {
+    scroll-margin-top: calc(var(--topbar-height) + var(--safe-top) + 0.75rem);
+  }
+
+  /* The spool stays in sight while its story scrolls past. */
+  @media (min-width: 64rem) {
+    .spool-page {
+      grid-template-columns: minmax(0, 25rem) minmax(0, 36rem);
+      align-items: start;
+      justify-content: space-between;
+      gap: 3.5rem;
+    }
+
+    .spool-main {
+      position: sticky;
+      top: 1.5rem;
+      min-height: min(calc(100dvh - 3rem), 56rem);
+      margin-top: -0.75rem;
+    }
+  }
+
+  /* -------------------------------------------------------------- hero */
+
+  .spool-stage {
+    position: relative;
+    height: min(17.5rem, 42dvh);
+    margin: -1.75rem calc(-1 * var(--gutter)) 0;
+  }
+
+  .spool-hint {
+    position: absolute;
+    right: var(--gutter);
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--fg-2);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-layout) var(--ease-out);
+  }
+
+  .spool-hint[data-on] {
+    opacity: 1;
+  }
+
+  /* An own photo leads, its spool stands beside it. */
+  .spool-stage > .spool-photo.item-picture {
+    position: absolute;
+    inset: 0.75rem 8.5rem 0.75rem var(--gutter);
+    width: auto;
+    height: auto;
+  }
+
+  .spool-photo > img {
+    /* The shared picture shows all of a store photo; an own one fills its frame. */
+    object-fit: cover !important;
+  }
+
+  .spool-beside {
+    position: absolute;
+    right: 0;
+    bottom: 1.5rem;
+    width: 8.5rem;
+    height: 9rem;
+  }
+
+  .spool-stage > .spool-official.item-picture {
+    position: absolute;
+    left: var(--gutter);
+    bottom: 0;
+    width: 4.5rem;
+    height: 4.5rem;
+    border-radius: 1rem;
+  }
+
+  @media (min-width: 64rem) {
+    /* The spool takes the height the name, the figure and the tiles leave: all of it in one window. */
+    .spool-stage {
+      flex: 1 1 0;
+      height: auto;
+      min-height: 11rem;
+      max-height: 26rem;
+      margin: 0;
+    }
+
+    .spool-hint {
+      right: 0;
+    }
+
+    .spool-stage > .spool-photo.item-picture {
+      left: 0;
+    }
+
+    .spool-stage > .spool-official.item-picture {
+      left: 0;
+    }
+  }
+
+  /* -------------------------------------------------------------- name */
+
+  .spool-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1rem;
+  }
+
+  .spool-name > .page-title {
+    flex: 1 1 0;
+    min-width: min(9rem, 100%);
+    overflow-wrap: anywhere;
+  }
+
+  .spool-code {
+    font-size: 1rem;
+    line-height: 1.5rem;
+    color: var(--fg-2);
+  }
+
+  .spool-what {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.375rem 1rem;
+    margin-top: 0.5rem;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    color: var(--fg-2);
+  }
+
+  .spool-what > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .spool-hex {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding-left: 2.5px;
+  }
+
+  .spool-place .row-value {
+    font-weight: 450;
+    color: var(--fg-2);
+  }
+
+  /* ------------------------------------------------------ what is left */
+
+  .spool-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-top: 0.75rem;
+  }
+
+  .spool-left-side {
+    display: flex;
+    flex-direction: column;
+    margin-left: auto;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--fg-2);
+    text-align: right;
+  }
+
+  .spool-percent {
+    margin-bottom: 0.125rem;
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+    font-weight: 620;
+    color: var(--fg);
+    white-space: nowrap;
+  }
+
+  .spool-percent.text-hot {
+    color: var(--hot);
+  }
+
+  /* ------------------------------------------------------------- tiles */
+
+  /* A tile that asks twice is a button of the shared kind underneath: the tile's look wins. */
+  .tiles > .spool-tile {
+    min-height: 4.625rem;
+    padding: 0.625rem 0.25rem;
+    border-radius: 1.25rem;
+    font-size: 0.8125rem;
+    line-height: 1rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .spool-tile-face {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  /* "Restore as open" takes two lines like the tiles beside it, so their icons stand level. */
+  .spool-tile-face > :last-child {
+    max-width: 5.5rem;
+  }
+
+  .tiles > .spool-tile-ink {
+    background-color: var(--ink);
+    color: var(--on-ink);
+  }
+
+  @media (hover: hover) {
+    .tiles > .spool-tile-ink:hover:not(:disabled) {
+      background-color: var(--ink-hover);
+    }
+  }
+
+  /* Large text on a phone: two rows of two. */
+  .spool-tiles {
+    grid-template-columns: repeat(auto-fit, minmax(max(3.75rem, 20%), 1fr));
+  }
+
+  .tiles.spool-tiles {
+    grid-auto-flow: row;
+  }
+
+  /* ------------------------------------------------------ more actions */
+
+  .spool-more .spool-more-item {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.875rem;
+    width: 100%;
+    min-height: 3.375rem;
+    padding: 0.75rem 0;
+    border: 0;
+    border-radius: 0.5rem;
+    background-color: transparent;
+    color: var(--fg);
+    font-size: 1rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .spool-more .spool-more-item > span {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+  }
+
+  .spool-more .spool-more-item svg {
+    flex: none;
+    width: 1.375rem;
+    height: 1.375rem;
+    stroke-width: 1.75;
+  }
+
+  .spool-more .spool-more-item:disabled {
+    opacity: 0.45;
+  }
+
+  .spool-more .spool-more-item.confirm-armed {
+    color: var(--hot);
+  }
+
+  .spool-more > :first-child {
+    border-top: 0;
+  }
+
+  /* ------------------------------------------------------------- weigh */
+
+  .spool-scale {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    padding: 1.25rem 1.25rem 1.125rem;
+    border-radius: var(--radius);
+    background-color: var(--well);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+    cursor: text;
+  }
+
+  .spool-scale:focus-within {
+    box-shadow: inset 0 0 0 2px var(--fg);
+  }
+
+  .spool-scale:has([aria-invalid="true"]) {
+    box-shadow: inset 0 0 0 2px var(--danger);
+  }
+
+  .spool-scale-input {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    height: 0.94em;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--fg);
+    font-size: min(4.5rem, 18vw);
+    line-height: 0.94;
+    font-weight: 600;
+    font-stretch: 116%;
+    letter-spacing: -0.045em;
+    outline: none;
+  }
+
+  .spool-scale-input::placeholder {
+    color: var(--line-strong);
+    opacity: 1;
+  }
+
+  .spool-scale-unit {
+    flex: none;
+    font-size: min(1.75rem, 7vw);
+    line-height: 1.2;
+    font-weight: 520;
+    color: var(--fg-2);
+  }
+
+  .spool-net-line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 1rem;
+  }
+
+  .spool-net-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--hot);
+  }
+
+  .spool-empty-weight {
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--line);
+  }
+
+  /* --------------------------------------------------------------- use */
+
+  .spool-use {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 0.75rem;
+  }
+
+  .spool-use-summary {
+    grid-column: 1 / -1;
+    margin-bottom: 1.125rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--fg-2);
+  }
+
+  /* Hairlines at full, half and nothing. */
+  .spool-use-plot {
+    position: relative;
+    height: 9.5rem;
+    background-image: linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line)), linear-gradient(var(--line-strong), var(--line-strong));
+    background-position:
+      0 0,
+      0 50%,
+      0 100%;
+    background-size: 100% 1px;
+    background-repeat: no-repeat;
+    touch-action: pan-y;
+    cursor: crosshair;
+  }
+
+  .spool-use-fill,
+  .spool-use-line {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .spool-use-line {
+    overflow: visible;
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+  }
+
+  .spool-use-cursor {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    margin-left: -0.5px;
+    background-color: var(--fg);
+    box-shadow: 0 0 0 1px var(--here);
+    pointer-events: none;
+  }
+
+  .spool-use-dot {
+    position: absolute;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin: -0.375rem 0 0 -0.375rem;
+    border-radius: 999px;
+    background-color: var(--fg);
+    box-shadow: 0 0 0 2px var(--here);
+    pointer-events: none;
+  }
+
+  .spool-use-scale {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    margin-block: -0.5rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--fg-muted);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .spool-use-dates {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 1rem;
+    margin-top: 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--fg-muted);
+  }
+
+  /* ------------------------------------------------------ small pieces */
+
+  /* A sentence and what to do about it, on one line. */
+  .spool-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding-block: 0.625rem;
+    border-block: 1px solid var(--line);
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    color: var(--fg);
+  }
+
+  /* ------------------------------------------------------------ drying */
+
+  .spool-drying-bar {
+    display: block;
+    height: 0.3125rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background-color: var(--gauge-track);
+  }
+
+  .spool-drying-bar > span {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    background-color: var(--fg);
+    transform: translateX(calc(-100% + var(--part) * 100%));
+    transition: transform var(--dur-hero) var(--ease-out);
+  }
+}

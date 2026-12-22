@@ -26,7 +26,7 @@ export function StartHoursForm({ printerId, printerName, startHours }: { printer
         <label htmlFor={id} className="text-sm text-fg-2">
           Hours before SPOOLROOM
         </label>
-        <NumberInput id={id} name="startHours" unit="h" defaultValue={startHours ? String(startHours) : ""} placeholder="0" className="w-32" aria-label={`Print hours ${printerName} had before SPOOLROOM`} />
+        <NumberInput id={id} name="startHours" unit="h" defaultValue={startHours ? String(startHours) : ""} placeholder="0" className="w-24" aria-label={`Print hours ${printerName} had before SPOOLROOM`} />
         <SubmitButton variant="secondary" size="sm">
           Save
         </SubmitButton>

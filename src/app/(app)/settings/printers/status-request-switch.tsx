@@ -2,8 +2,8 @@
 
 import { useId, useOptimistic, useState, useTransition } from "react";
 import { FormMessage } from "@/components/forms/form-message";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
-import { cn } from "@/lib/utils";
 import { setStatusRequestsAction } from "./actions";
 import type { PrinterSyncActionResult } from "./connect-types";
 
@@ -32,43 +32,28 @@ export function StatusRequestSwitch({ enabled, paused = null }: { enabled: boole
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p id={labelId} className="text-sm font-medium text-fg">
+      <div className="row settings-pad">
+        <div className="min-w-0 flex-1">
+          <p id={labelId} className="row-title">
             Ask printers for a full status
           </p>
-          <p id={descId} className="muted mt-1 text-sm leading-relaxed">
+          <p id={descId} className="row-sub">
             Off: SPOOLROOM only listens to what your printers report. On: after SPOOLROOM connects, and when you tap
             &ldquo;Refresh from printer&rdquo;, it asks each printer once for its full status (the AMS picture), at most every
             5 minutes per printer, every 10 minutes on the P1S. Nothing else is ever sent to your printers.
           </p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={optimistic}
-          aria-labelledby={labelId}
-          aria-describedby={descId}
+        <Switch
+          checked={optimistic}
           disabled={pending}
-          onClick={toggle}
-          data-testid="status-request-switch"
-          className={cn(
-            "relative inline-flex h-11 w-[3.75rem] shrink-0 items-center rounded-full border p-1 transition-colors duration-150 ease-out disabled:opacity-60 lg:h-8 lg:w-14",
-            optimistic ? "border-transparent bg-hotend" : "border-line-strong bg-sunken",
-          )}
-        >
-          <span className="sr-only">{optimistic ? "On" : "Off"}</span>
-          <span
-            aria-hidden="true"
-            className={cn(
-              "block size-8 rounded-full bg-surface shadow-sm transition-transform duration-150 ease-out lg:size-6",
-              optimistic ? "translate-x-[1.125rem] lg:translate-x-[1.375rem]" : "translate-x-0",
-            )}
-          />
-        </button>
+          onChange={toggle}
+          labelledBy={labelId}
+          describedBy={descId}
+          testId="status-request-switch"
+        />
       </div>
       {enabled && paused ? (
-        <p className="text-sm leading-relaxed text-warning" data-testid="status-request-paused">
+        <p className="text-sm leading-relaxed text-hot" data-testid="status-request-paused">
           Paused until {paused.untilText}. {paused.reason}
         </p>
       ) : null}

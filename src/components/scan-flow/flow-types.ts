@@ -75,6 +75,8 @@ export interface KnownScanView {
   /** Seeded mapping nobody confirmed yet: ask "Is this <product>?" first. */
   needsConfirmation: boolean;
   orderedSpools: OrderedSpoolView[];
+  /** Sealed spools of this product on the shelf, before this box. */
+  sealed: number;
   defaults: ConfirmDefaultsView;
   locations: LocationChoice[];
   /**
@@ -147,6 +149,9 @@ export interface OwnedCatalogProductView {
   productId: number;
   archived: boolean;
   orderedSpools: OrderedSpoolView[];
+  /** Sealed spools of it on the shelf, and its cached picture (scan sheet only). */
+  sealed?: number;
+  picture?: PictureRef | null;
 }
 
 export interface CatalogScanView {

@@ -7,6 +7,9 @@ import { Field, Input, NumberInput, Select } from "@/components/forms/field";
 import { LabelPhotoButton } from "@/components/label-photo/label-photo-button";
 import { labelBambuCode, sameBarcode, type LabelConfirmed, type LabelProductPrefill } from "@/components/label-photo/label-photo-logic";
 import { useScan, type ScanControls, type ScanDetectedHandler, type ScanHit, type ScanSource } from "@/components/scanner/scan-provider";
+import { GlideList } from "@/components/motion/glide-list";
+import { Figure } from "@/components/motion/rolling-number";
+import { ScanFrame } from "@/components/scan-flow/scan-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { useToast, type ToastTone } from "@/components/ui/toast";
@@ -453,8 +456,8 @@ export function ReceiveScreen({
       writeStoredDraft(null);
       setShowProblems(false);
       setServerErrors(null);
+      // No toast: the summary's heading says it, takes the focus and is read out.
       setSummary(result.summary);
-      toast(result.message ?? "Saved");
       window.scrollTo({ top: 0 });
       requestAnimationFrame(() => summaryTitleRef.current?.querySelector<HTMLElement>("h2")?.focus());
     }
@@ -485,166 +488,160 @@ export function ReceiveScreen({
         }}
         aria-label="Receive a delivery"
         noValidate
-        className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-8"
+        className="receive"
       >
-        <div className="flex min-w-0 flex-col gap-5">
-          <section aria-label="Delivery" className="grid gap-4 sm:grid-cols-2">
-            <Field label="Vendor" required error={formError("vendor")} className="sm:col-span-2">
-              <Input
-                name="vendor"
-                list={vendorListId}
-                value={draft.vendor}
-                onChange={(e) => update((d) => ({ ...d, vendor: e.target.value }))}
-                maxLength={120}
-                autoComplete="off"
-                autoCapitalize="words"
-                enterKeyHint="next"
-                placeholder="e.g. Bambu Lab store"
-              />
-            </Field>
-            <datalist id={vendorListId}>
-              {vendors.map((v) => (
-                <option key={v} value={v} />
-              ))}
-            </datalist>
-            <Field
-              label="Order number"
-              optional
-              hint="Matches an order you already entered, so its spools are received."
-              error={formError("orderNumber")}
-            >
-              <Input
-                name="orderNumber"
-                value={draft.orderNumber}
-                onChange={(e) => update((d) => ({ ...d, orderNumber: e.target.value }))}
-                maxLength={120}
-                autoComplete="off"
-                spellCheck={false}
-                enterKeyHint="next"
-              />
-            </Field>
-            <Field label="Received" error={formError("receivedAt")}>
-              <Input
-                type="date"
-                name="receivedAt"
-                value={draft.receivedDate}
-                max={today}
-                onChange={(e) => update((d) => ({ ...d, receivedDate: e.target.value }))}
-              />
-            </Field>
-          </section>
+        <section aria-labelledby="receive-items-title" className="min-w-0">
+          <h2 id="receive-items-title" className="section-title">
+            In this box
+          </h2>
+          <div className="receive-count" aria-live="polite">
+            {spoolCount > 0 ? (
+              <Figure value={String(spoolCount)} unit={spoolCount === 1 ? "spool" : "spools"} size="5.5rem" />
+            ) : lookups > 0 ? null : (
+              <p className="muted">Nothing scanned yet</p>
+            )}
+            {lookups > 0 ? (
+              <p className="muted">Looking up…</p>
+            ) : draft.lines.length > 1 ? (
+              <p className="muted">{plural(draft.lines.length, "product")}</p>
+            ) : null}
+          </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              onClick={startScanning}
-              className={cn(
-                buttonVariants({ variant: draft.lines.length === 0 ? "primary" : "secondary" }),
-                "min-h-14 flex-1 text-base",
-              )}
-            >
-              <ScanLine className="size-5" aria-hidden="true" />
+          <div className="receive-ways">
+            <button type="button" onClick={startScanning} className={draft.lines.length === 0 ? "scan-door press" : cn(buttonVariants({ variant: "secondary" }), "text-base")}>
+              {draft.lines.length === 0 ? <ScanFrame /> : <ScanLine className="size-5" aria-hidden="true" />}
               Scan items
             </button>
-            <Button
-              className="min-h-14 sm:min-h-11 sm:self-center"
-              onClick={() => setPicker({ mode: "add" })}
-              disabled={busyLine === ADD_KEY}
-            >
-              <Plus className="size-4" aria-hidden="true" />
+            <Button onClick={() => setPicker({ mode: "add" })} disabled={busyLine === ADD_KEY}>
+              <Plus className="size-5" aria-hidden="true" />
               {busyLine === ADD_KEY ? "Adding…" : "Add item"}
             </Button>
+            {/* A box without a barcode (or one that won't scan): read its label into a new line. */}
+            <LabelPhotoButton
+              label="Read a label"
+              disabled={busyLine === ADD_KEY || saving}
+              reviewDescription="Pick the product and it's added to this delivery. Nothing is saved until you save the delivery."
+              onConfirm={handleLabel}
+            />
           </div>
-          {/* A box without a barcode (or one that won't scan): read its label into a new line. */}
-          <LabelPhotoButton
-            label="Read a label"
-            disabled={busyLine === ADD_KEY || saving}
-            reviewDescription="Pick the product and it's added to this delivery. Nothing is saved until you save the delivery."
-            onConfirm={handleLabel}
-          />
 
-          <section aria-labelledby="receive-items-title" className="flex flex-col gap-3">
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 id="receive-items-title" className="section-title">
-                In this box
-              </h2>
-              <p className="muted text-sm tabular" aria-live="polite">
-                {lookups > 0
-                  ? "Looking up…"
-                  : spoolCount === 0
-                    ? "Nothing scanned yet"
-                    : `${plural(spoolCount, "spool")}${draft.lines.length > 1 ? `, ${plural(draft.lines.length, "product")}` : ""}`}
-              </p>
-            </div>
+          {needsProduct > 0 ? (
+            <p className="notice-error mt-5" role="status">
+              {plural(needsProduct, "code")} {needsProduct === 1 ? "needs" : "need"} a product. Pick it below; the code is
+              remembered for next time.
+            </p>
+          ) : null}
 
-            {needsProduct > 0 ? (
-              <p className="notice-error" role="status">
-                {plural(needsProduct, "code")} {needsProduct === 1 ? "needs" : "need"} a product. Pick it below; the code is
-                remembered for next time.
-              </p>
-            ) : null}
+          {draft.lines.length === 0 ? (
+            <p className="muted mt-4 text-sm">
+              The camera stays open while you scan box after box; the same box again adds one. A USB or Bluetooth scanner works here too.
+            </p>
+          ) : (
+            <GlideList as="ol" className="rows rows-closed mt-6">
+              {draft.lines.map((line, index) => (
+                <ReceiveLineRow
+                  key={line.key}
+                  line={line}
+                  index={index}
+                  session={draft}
+                  errors={lineErrors(line)}
+                  moneyUnit={moneyUnit}
+                  fresh={fresh === line.key}
+                  busy={busyLine === line.key}
+                  onQuantity={(q) => update((d) => ({ ...d, lines: setLineQuantity(d.lines, line.key, q) }))}
+                  onPrice={(priceText) => update((d) => ({ ...d, lines: updateLine(d.lines, line.key, { priceText }) }))}
+                  onBatch={(batchNumber) =>
+                    update((d) => ({ ...d, lines: updateLine(d.lines, line.key, { batchNumber }) }))
+                  }
+                  onRemove={() => update((d) => ({ ...d, lines: removeLine(d.lines, line.key) }))}
+                  onPickProduct={() => setPicker({ mode: "line", key: line.key })}
+                  onLabel={(confirmed) => handleLabel(confirmed, { mode: "line", key: line.key })}
+                  disabled={saving}
+                  onSuggestion={(p) => void applyPicked({ mode: "line", key: line.key }, p)}
+                  onConfirmBarcode={() => update((d) => ({ ...d, lines: confirmLineBarcode(d.lines, line.key) }))}
+                  onToggleOrdered={(id) => update((d) => ({ ...d, lines: toggleOrderedSpool(d.lines, line.key, id) }))}
+                  onChooseCatalog={(id) => update((d) => ({ ...d, lines: chooseLineCatalog(d.lines, line.key, id) }))}
+                  onCatalogFormat={(f) => update((d) => ({ ...d, lines: setLineCatalogFormat(d.lines, line.key, f) }))}
+                  onUseOrder={(order) => update((d) => ({ ...d, vendor: order.vendor, orderNumber: order.orderNumber }))}
+                />
+              ))}
+            </GlideList>
+          )}
 
-            {draft.lines.length === 0 ? (
-              <p className="surface muted p-4 text-sm leading-relaxed">
-                Tap Scan items and scan each spool box. The camera stays open; scanning the same box again adds one. A USB
-                or Bluetooth scanner works here too.
-              </p>
-            ) : (
-              <ol className="surface divide-y divide-line overflow-hidden">
-                {draft.lines.map((line, index) => (
-                  <ReceiveLineRow
-                    key={line.key}
-                    line={line}
-                    index={index}
-                    session={draft}
-                    errors={lineErrors(line)}
-                    moneyUnit={moneyUnit}
-                    fresh={fresh === line.key}
-                    busy={busyLine === line.key}
-                    onQuantity={(q) => update((d) => ({ ...d, lines: setLineQuantity(d.lines, line.key, q) }))}
-                    onPrice={(priceText) => update((d) => ({ ...d, lines: updateLine(d.lines, line.key, { priceText }) }))}
-                    onBatch={(batchNumber) =>
-                      update((d) => ({ ...d, lines: updateLine(d.lines, line.key, { batchNumber }) }))
-                    }
-                    onRemove={() => update((d) => ({ ...d, lines: removeLine(d.lines, line.key) }))}
-                    onPickProduct={() => setPicker({ mode: "line", key: line.key })}
-                    onLabel={(confirmed) => handleLabel(confirmed, { mode: "line", key: line.key })}
-                    disabled={saving}
-                    onSuggestion={(p) => void applyPicked({ mode: "line", key: line.key }, p)}
-                    onConfirmBarcode={() => update((d) => ({ ...d, lines: confirmLineBarcode(d.lines, line.key) }))}
-                    onToggleOrdered={(id) => update((d) => ({ ...d, lines: toggleOrderedSpool(d.lines, line.key, id) }))}
-                    onChooseCatalog={(id) => update((d) => ({ ...d, lines: chooseLineCatalog(d.lines, line.key, id) }))}
-                    onCatalogFormat={(f) => update((d) => ({ ...d, lines: setLineCatalogFormat(d.lines, line.key, f) }))}
-                    onUseOrder={(order) => update((d) => ({ ...d, vendor: order.vendor, orderNumber: order.orderNumber }))}
-                  />
-                ))}
-              </ol>
-            )}
-
-            {draft.lines.length > 0 ? (
-              <ConfirmButton
-                variant="ghost"
-                size="sm"
-                className="self-start"
-                confirmLabel="Tap again to clear the list"
-                onConfirm={() => {
-                  writeStoredDraft(null);
-                  setServerErrors(null);
-                  setShowProblems(false);
-                }}
-              >
-                Clear list
-              </ConfirmButton>
-            ) : null}
-          </section>
-        </div>
+          {draft.lines.length > 0 ? (
+            <ConfirmButton
+              variant="ghost"
+              size="sm"
+              className="mt-2 -ml-3.5"
+              confirmLabel="Tap again to clear the list"
+              onConfirm={() => {
+                writeStoredDraft(null);
+                setServerErrors(null);
+                setShowProblems(false);
+              }}
+            >
+              Clear list
+            </ConfirmButton>
+          ) : null}
+        </section>
 
         {/* On phones this wrapper is display: contents, so the sticky Save bar's containing block is the
             whole form and Save stays above the tab bar from the first item on; inside this short column
             it could only stick once the costs section scrolled into view. */}
-        <div className="flex min-w-0 flex-col gap-5 max-lg:contents">
-          <section aria-labelledby="receive-costs-title" className="surface flex flex-col gap-4 p-4 lg:p-5">
-            <h2 id="receive-costs-title" className="section-title">
+        <div className="flex min-w-0 flex-col gap-9 max-lg:contents">
+          <section aria-labelledby="receive-order-title">
+            <h2 id="receive-order-title" className="section-title mb-3">
+              The order
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Vendor" required error={formError("vendor")} className="sm:col-span-2">
+                <Input
+                  name="vendor"
+                  list={vendorListId}
+                  value={draft.vendor}
+                  onChange={(e) => update((d) => ({ ...d, vendor: e.target.value }))}
+                  maxLength={120}
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  enterKeyHint="next"
+                  placeholder="e.g. Bambu Lab store"
+                />
+              </Field>
+              <datalist id={vendorListId}>
+                {vendors.map((v) => (
+                  <option key={v} value={v} />
+                ))}
+              </datalist>
+              <Field
+                label="Order number"
+                optional
+                hint="Matches an order you already entered, so its spools are received."
+                error={formError("orderNumber")}
+              >
+                <Input
+                  name="orderNumber"
+                  value={draft.orderNumber}
+                  onChange={(e) => update((d) => ({ ...d, orderNumber: e.target.value }))}
+                  maxLength={120}
+                  autoComplete="off"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                />
+              </Field>
+              <Field label="Received" error={formError("receivedAt")}>
+                <Input
+                  type="date"
+                  name="receivedAt"
+                  value={draft.receivedDate}
+                  max={today}
+                  onChange={(e) => update((d) => ({ ...d, receivedDate: e.target.value }))}
+                />
+              </Field>
+            </div>
+          </section>
+
+          <section aria-labelledby="receive-costs-title">
+            <h2 id="receive-costs-title" className="section-title mb-3">
               Order costs
             </h2>
             <div className="grid grid-cols-2 gap-3">
@@ -686,7 +683,7 @@ export function ReceiveScreen({
               </Field>
             </div>
 
-            <dl className="flex flex-col gap-1.5 border-t border-line pt-3 text-sm" aria-label="Totals">
+            <dl className="mt-5 flex flex-col gap-1.5 text-sm" aria-label="Totals">
               <TotalRow
                 label={`Spools${preview.unpricedSpoolCount > 0 ? ` (${preview.unpricedSpoolCount} unpriced)` : ""}`}
                 value={formatMoney(preview.subtotalCents, currency)}
@@ -703,7 +700,7 @@ export function ReceiveScreen({
               />
             </dl>
             {preview.differenceCents !== null ? (
-              <p className="field-hint mt-0" role="status">
+              <p className="field-hint" role="status">
                 The receipt total is {formatMoney(Math.abs(preview.differenceCents), currency)}{" "}
                 {preview.differenceCents > 0 ? "more" : "less"} than the spools and fees add up to (
                 {formatMoney(preview.computedTotalCents, currency)}). Check the prices, or keep the receipt total.
@@ -737,11 +734,11 @@ export function ReceiveScreen({
             </p>
           ) : null}
 
-          {/* Sticky above the tab bar on phones so Save is always one tap away. */}
-          <div className="sticky-actions">
+          {/* Sticky above the tab bar on phones, so Save is always one tap away once there is something to save. */}
+          <div className={draft.lines.length > 0 ? "sticky-actions" : "max-lg:hidden"}>
             <button
               type="submit"
-              className={cn(buttonVariants({ variant: "primary", size: "block" }), "min-h-12 text-base")}
+              className={cn(buttonVariants({ variant: "primary", size: "block" }), "min-h-[3.25rem] text-base")}
               disabled={saving || spoolCount === 0}
               aria-disabled={saving || spoolCount === 0 || undefined}
             >

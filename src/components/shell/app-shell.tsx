@@ -8,6 +8,7 @@ import { SyncStatusBar } from "@/components/offline/pending-writes";
 import { ScanFlowHost } from "@/components/scan-flow/scan-flow-host";
 import { ScanProvider } from "@/components/scanner/scan-provider";
 import { buttonVariants } from "@/components/ui/button";
+import { StudioHost } from "@/components/studio/studio-host";
 import { ToastProvider } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { KeyboardShortcuts } from "./keyboard-shortcuts";
@@ -38,15 +39,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       <ScanProvider>
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-md focus:bg-hotend focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-on-hotend"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-on-ink"
       >
         Skip to content
       </a>
 
       <Sidebar />
 
-      {/* Phone top bar: solid canvas, hairline below. Back link on sub-screens, collapsed title on scroll. */}
-      <header data-topbar="" className="pt-safe sticky top-0 z-30 border-b border-line bg-canvas lg:hidden">
+      {/* Phone top bar: part of the page until it scrolls. Back link on sub-screens, collapsed title on scroll. */}
+      <header data-topbar="" className="pt-safe sticky top-0 z-30 bg-canvas lg:hidden">
         <div className="px-gutter relative flex h-[var(--topbar-height)] items-center justify-between">
           <Suspense fallback={<TopBarLeadingView pathname={null} />}>
             <TopBarLeading />
@@ -56,7 +57,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label="Search inventory"
             className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "-mr-2.5")}
           >
-            <Search className="size-5" aria-hidden="true" />
+            <Search className="size-[1.375rem]" strokeWidth={1.75} aria-hidden="true" />
           </Link>
         </div>
       </header>
@@ -66,8 +67,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         tabIndex={-1}
         className={cn(
           // px-gutter = max(gutter, safe-area inset) on each side, so the gutter never collapses.
-          "px-gutter mx-auto w-full max-w-6xl pt-5 outline-none",
-          "pb-[calc(var(--tabbar-height)+var(--safe-bottom)+2.5rem)]",
+          "px-gutter mx-auto w-full max-w-6xl pt-3 outline-none",
+          "pb-[calc(var(--tabbar-height)+var(--safe-bottom)+var(--fab-overhang)+1.5rem)]",
           "lg:pt-9 lg:pb-14",
         )}
       >
@@ -93,6 +94,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <FreshScreen />
       {/* The app-wide scan result handler: confirm, learn and message sheets for every read. */}
       <ScanFlowHost />
+      {/* 3D spools, once the page is up and where the device can draw them. */}
+      <StudioHost />
       </ScanProvider>
       </ToastProvider>
     </div>
@@ -102,19 +105,19 @@ export function AppShell({ children }: { children: ReactNode }) {
 function Sidebar() {
   return (
     <aside className="pt-safe fixed inset-y-0 left-0 z-40 hidden w-[var(--sidebar-width)] flex-col border-r border-line bg-sidebar lg:flex">
-      <div className="flex h-16 items-center px-5">
-        <Link href="/" aria-label="Spoolroom home" className="rounded-md">
+      <div className="flex h-[4.25rem] items-center px-6">
+        <Link href="/" aria-label="Spoolroom home" className="press rounded-full">
           <Wordmark />
         </Link>
       </div>
 
-      <div className="flex flex-col gap-2.5 px-3 pb-4">
+      <div className="flex flex-col gap-2 px-3.5 pb-3.5">
         <form action="/inventory" method="get" role="search" className="relative">
           <label htmlFor="sidebar-search" className="sr-only">
             Search spools
           </label>
           <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-fg-muted"
+            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-fg-muted"
             aria-hidden="true"
           />
           <input
@@ -124,24 +127,24 @@ function Sidebar() {
             placeholder="Search spools"
             autoComplete="off"
             enterKeyHint="search"
-            className="input pr-8 pl-8"
+            className="input input-search pr-9 pl-10 lg:text-sm"
             data-shortcut-search=""
           />
-          <kbd className="kbd pointer-events-none absolute top-1/2 right-2 -translate-y-1/2">/</kbd>
+          <kbd className="kbd pointer-events-none absolute top-1/2 right-3 -translate-y-1/2">/</kbd>
         </form>
         <Suspense fallback={<SidebarScanLinkView active={false} />}>
           <SidebarScanLink />
         </Suspense>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 py-1">
+      <div className="flex-1 overflow-y-auto px-3.5 pb-3">
         <Suspense fallback={<SidebarNavList pathname={null} />}>
           <SidebarNav />
         </Suspense>
       </div>
 
-      <div className="border-t border-line px-3 py-3">
-        <div className="mb-2">
+      <div className="border-t border-line px-3.5 py-3">
+        <div className="mb-1.5">
           <Suspense fallback={<SidebarSettingsLinkView pathname={null} />}>
             <SidebarSettingsLink />
           </Suspense>

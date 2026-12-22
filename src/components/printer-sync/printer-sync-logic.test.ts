@@ -103,9 +103,13 @@ describe("syncBanners", () => {
 });
 
 describe("slot texts", () => {
-  it("describes humidity by percentage or level", () => {
+  it("puts the air in an AMS in words, never the word from the percentage", () => {
+    expect(humidityText(5, 16)).toBe("Dry, 16%");
+    expect(humidityText(3, 41.6)).toBe("Moderate, 42%");
     expect(humidityText(null, 34.4)).toBe("34% humidity");
-    expect(humidityText(4, null)).toBe("Humidity 4 of 5 (damp)");
+    expect(humidityText(4, null)).toBe("Dry");
+    expect(humidityText(2, null)).toBe("Damp");
+    expect(humidityText(1, null)).toBe("Wet");
     expect(humidityText(null, null)).toBeNull();
     expect(humidityText(0, null)).toBeNull();
   });

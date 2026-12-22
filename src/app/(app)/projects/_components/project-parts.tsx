@@ -1,5 +1,5 @@
 // Shared pieces of the project screens (server components, no client JS).
-import { Swatch } from "@/components/swatch";
+import type { BandColor } from "@/components/prints/filament-band-logic";
 import { formatDuration } from "@/lib/prints/models";
 import { successRateText, type ProjectTotals } from "@/lib/projects/totals";
 import { gramsText, moneyText } from "../../prints/_lib/format";
@@ -29,34 +29,21 @@ export function ProjectSummaryLine({ totals: t }: { totals: ProjectTotals }) {
     ...(t.timeMs > 0 ? [`${formatDuration(t.timeMs)} printed`] : []),
   ];
   return (
-    <span className="flex flex-wrap gap-x-2 text-sm text-fg tabular" data-testid="project-summary">
+    <span className="row-sub" data-testid="project-summary">
       {parts.map((p, i) => (
         <span key={i}>
-          {i > 0 ? (
-            <span aria-hidden="true" className="mr-2 text-fg-muted">
-              ·
-            </span>
-          ) : null}
-          {p}
+          {i > 0 ? " · " : null}
+          <span className="whitespace-nowrap">{p}</span>
         </span>
       ))}
     </span>
   );
 }
 
-/** The most-used colors as compact chips (name and hex always shown). */
-export function ProjectColorChips({ totals, max = 4 }: { totals: ProjectTotals; max?: number }) {
-  if (totals.colors.length === 0) return null;
-  const shown = totals.colors.slice(0, max);
-  const more = totals.colors.length - shown.length;
-  return (
-    <ul aria-label="Filament colors" className="flex flex-wrap gap-x-3 gap-y-1.5">
-      {shown.map((c) => (
-        <li key={c.productId} className="min-w-0 max-w-full">
-          <Swatch name={c.colorName} hex={c.hex} size="xs" layout="inline" wrap />
-        </li>
-      ))}
-      {more > 0 ? <li className="muted text-sm">+ {more} more</li> : null}
-    </ul>
-  );
+/** Everything the project took by color; what isn't tied to a spool has none. */
+export function projectColors(t: Pick<ProjectTotals, "colors" | "unassignedG">): BandColor[] {
+  return [
+    ...t.colors.map((c) => ({ key: String(c.productId), name: c.colorName, hex: c.hex, grams: c.grams })),
+    ...(t.unassignedG > 0 ? [{ key: "unassigned", name: "Not tied to a spool", hex: null, grams: t.unassignedG }] : []),
+  ];
 }

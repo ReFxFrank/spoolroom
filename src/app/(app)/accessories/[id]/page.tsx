@@ -6,9 +6,11 @@ import { Suspense } from "react";
 import { ActionForm } from "../../locations/_components/action-form";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { KeyValueList } from "@/components/ui/key-value";
+import { Figure } from "@/components/motion/rolling-number";
+import { Row, Rows } from "@/components/ui/rows";
+import { Section } from "@/components/ui/section";
 import { PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { getDb } from "@/db/client";
@@ -62,6 +64,7 @@ async function Accessory({ params }: { params: PageProps<"/accessories/[id]">["p
   const catalog = a.catalogRef ? (visuals.catalog.get(a.catalogRef) ?? null) : null;
   const picture = pictureDetails(db, { kind: "accessory", id: a.id });
   const sourceHref = catalog ? safeExternalHref(catalog.sourceUrl) : null;
+  const hoursValue = formatHours(a.hours).replace(/\s*h$/, "");
 
   return (
     <>
@@ -76,15 +79,15 @@ async function Accessory({ params }: { params: PageProps<"/accessories/[id]">["p
           ) : null
         }
       />
-      <div className="flex flex-col gap-4">
-        <Card aria-label="Picture">
-          <PicturePanel
-            subject={{ kind: "accessory", id: a.id }}
-            details={picture}
-            picture={<AccessoryPicture a={a} visuals={visuals} size="lg" priority />}
-          />
+      <div className="flex flex-col gap-9">
+        <PicturePanel
+          subject={{ kind: "accessory", id: a.id }}
+          details={picture}
+          picture={<AccessoryPicture a={a} visuals={visuals} size="lg" priority />}
+        />
+        <div className="flex flex-col gap-5">
           {catalog ? (
-            <p className="mt-3 text-sm text-fg-2" data-testid="accessory-catalog">
+            <p className="text-sm text-fg-2" data-testid="accessory-catalog">
               {catalogTitle(catalog)}
               {sourceHref ? (
                 <>
@@ -96,44 +99,62 @@ async function Accessory({ params }: { params: PageProps<"/accessories/[id]">["p
               ) : null}
             </p>
           ) : null}
-        </Card>
-        <Card>
+          <div className="places-figure">
+            <Figure value={hoursValue} unit="h" />
+            <p className="places-figure-words">
+              print hours
+              {a.startHours ? <span className="caption block">incl. {formatHours(a.startHours)} before SPOOLROOM</span> : null}
+            </p>
+          </div>
           <KeyValueList
             columns={2}
             items={[
               { label: "Where", value: a.archivedAt ? "Archived" : a.installedPrinterName ? `On ${a.installedPrinterName} since ${formatDate(a.installedAt)}` : (a.locationName ?? "No place set") },
-              { label: "Print hours", value: `${formatHours(a.hours)}${a.startHours ? ` (incl. ${formatHours(a.startHours)} before SPOOLROOM)` : ""}` },
               { label: "Fits", value: a.fitsModels.length ? a.fitsModels.join(", ") : "Any printer" },
               { label: "Added", value: `${formatDate(a.createdAt)}${names.show ? ` by ${attributionName(names, a.createdByMemberId)}` : ""}` },
             ]}
           />
-        </Card>
+        </div>
 
         {jobs.length > 0 || offered.length > 0 ? (
-          <Card aria-labelledby="acc-jobs" data-testid="accessory-upkeep">
-            <CardTitle id="acc-jobs">Maintenance</CardTitle>
-            {jobs.length === 0 ? <p className="muted mt-1 text-sm">No upkeep jobs yet.</p> : null}
-            <ul className="mt-2 flex flex-col gap-1">
-              {jobs.map((j) => (
-                <li key={j.id} className="text-sm">
-                  <Link href={`/maintenance/${j.id}`} className="link">
-                    {j.title}
-                  </Link>{" "}
-                  <span className="text-fg-muted tabular">
-                    {formatHours(j.usedHours)} of {formatHours(j.intervalHours)}
-                  </span>{" "}
-                  <span className="text-xs text-fg-muted">{DUE_LABEL[j.state]}</span>
-                </li>
-              ))}
-            </ul>
+          <Section title="Maintenance" data-testid="accessory-upkeep">
+            {jobs.length === 0 ? (
+              <p className="muted text-sm">No upkeep jobs yet.</p>
+            ) : (
+              <Rows>
+                {jobs.map((j) => (
+                  <Row
+                    key={j.id}
+                    href={`/maintenance/${j.id}`}
+                    title={j.title}
+                    hot={j.state === "overdue"}
+                    sub={`${formatHours(j.usedHours)} of ${formatHours(j.intervalHours)} · ${DUE_LABEL[j.state]}`}
+                  />
+                ))}
+              </Rows>
+            )}
             <AccessorySuggestions accessoryId={a.id} itemName={a.title} items={offered} disclaimer={ACCESSORY_SUGGESTION_DISCLAIMER} />
-          </Card>
+          </Section>
         ) : null}
 
-        <Card aria-labelledby="acc-edit">
-          <CardTitle id="acc-edit" className="mb-4">
-            Edit
-          </CardTitle>
+        <Section title="Installed on">
+          {history.length === 0 ? (
+            <p className="muted text-sm">Never installed while SPOOLROOM was tracking it.</p>
+          ) : (
+            <Rows closed>
+              {history.map((h) => (
+                <Row
+                  key={h.id}
+                  title={h.printerName}
+                  sub={`${formatDate(h.installedAt)} to ${h.removedAt ? formatDate(h.removedAt) : "now"}${names.show ? ` · by ${attributionName(names, h.installedByMemberId)}` : ""}`}
+                  value={formatHours(h.hours)}
+                />
+              ))}
+            </Rows>
+          )}
+        </Section>
+
+        <Section title="Edit" className="max-w-xl">
           <AccessoryForm
             action={updateAccessoryAction}
             editing
@@ -143,49 +164,30 @@ async function Accessory({ params }: { params: PageProps<"/accessories/[id]">["p
             cancelHref="/accessories"
             submitLabel="Save"
           />
-        </Card>
+        </Section>
 
-        <Card aria-labelledby="acc-history">
-          <CardTitle id="acc-history">Installed on</CardTitle>
-          {history.length === 0 ? (
-            <p className="muted mt-1 text-sm">Never installed while SPOOLROOM was tracking it.</p>
-          ) : (
-            <ul className="mt-2 flex flex-col divide-y divide-line">
-              {history.map((h) => (
-                <li key={h.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2 text-sm">
-                  <span>
-                    {h.printerName}: {formatDate(h.installedAt)} – {h.removedAt ? formatDate(h.removedAt) : "now"}
-                    {names.show ? <span className="text-fg-muted"> · by {attributionName(names, h.installedByMemberId)}</span> : null}
-                  </span>
-                  <span className="text-xs text-fg-muted tabular">{formatHours(h.hours)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card>
-          {a.archivedAt ? (
-            <ActionForm action={unarchiveAccessoryAction} hidden={{ id: a.id }}>
-              <SubmitButton variant="secondary">Restore to stock</SubmitButton>
-            </ActionForm>
-          ) : a.installedPrinterId !== null ? (
-            <p className="text-sm text-fg-2">
-              To archive it, first{" "}
-              <Link href={`/accessories/install?printer=${a.installedPrinterId}&kind=${a.kind}`} className="link">
-                take it off {a.installedPrinterName}
-              </Link>
-              .
-            </p>
-          ) : (
-            <ActionForm action={archiveAccessoryAction} hidden={{ id: a.id }}>
-              <p className="muted text-sm">Worn out or gone? Archive it; it stays on record with its hours.</p>
-              <ConfirmButton submit variant="secondary" confirmLabel="Tap again to archive" className="self-start">
-                Archive
-              </ConfirmButton>
-            </ActionForm>
-          )}
-        </Card>
+        {a.archivedAt ? (
+          <ActionForm action={unarchiveAccessoryAction} hidden={{ id: a.id }}>
+            <SubmitButton variant="secondary" className="self-start">
+              Restore to stock
+            </SubmitButton>
+          </ActionForm>
+        ) : a.installedPrinterId !== null ? (
+          <p className="text-sm text-fg-2">
+            To archive it, first{" "}
+            <Link href={`/accessories/install?printer=${a.installedPrinterId}&kind=${a.kind}`} className="link">
+              take it off {a.installedPrinterName}
+            </Link>
+            .
+          </p>
+        ) : (
+          <ActionForm action={archiveAccessoryAction} hidden={{ id: a.id }}>
+            <p className="muted text-sm">Worn out or gone? Archive it; it stays on record with its hours.</p>
+            <ConfirmButton submit variant="secondary" confirmLabel="Tap again to archive" className="self-start">
+              Archive
+            </ConfirmButton>
+          </ActionForm>
+        )}
       </div>
     </>
   );

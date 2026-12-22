@@ -95,7 +95,8 @@ export async function decodeFrame(image: ImageData, opts: DecodeOptions = {}): P
   const hits: ScanHit[] = [];
   for (const r of results) {
     if (!r.isValid || !r.text) continue;
-    hits.push(toScanHit(r.text, r.format));
+    const at = r.position;
+    hits.push(toScanHit(r.text, r.format, at && [at.topLeft, at.topRight, at.bottomRight, at.bottomLeft]));
   }
   return hits;
 }
@@ -107,6 +108,7 @@ export async function decodeFrame(image: ImageData, opts: DecodeOptions = {}): P
 interface NativeDetectedBarcode {
   rawValue: string;
   format: string;
+  cornerPoints?: readonly { x: number; y: number }[];
 }
 interface NativeBarcodeDetector {
   detect(source: ImageBitmapSource): Promise<NativeDetectedBarcode[]>;
@@ -147,5 +149,5 @@ export function getNativeDetector(formats: readonly string[] = DEFAULT_SCAN_FORM
 /** Decodes with the native detector. Format names come back as zxing v3 names in the ScanHit. */
 export async function decodeNative(detector: NativeBarcodeDetector, source: ImageBitmapSource): Promise<ScanHit[]> {
   const found = await detector.detect(source);
-  return found.filter((b) => b.rawValue).map((b) => toScanHit(b.rawValue, canonicalZxingFormat(b.format) ?? b.format));
+  return found.filter((b) => b.rawValue).map((b) => toScanHit(b.rawValue, canonicalZxingFormat(b.format) ?? b.format, b.cornerPoints));
 }

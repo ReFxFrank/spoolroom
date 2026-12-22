@@ -95,7 +95,7 @@ test.describe("catalog GTIN, packaging known", () => {
     await expect(card.getByRole("img", { name: "E2E Test Coral, #F28482" })).toBeVisible();
     await expect(card).toContainText("1 kg");
     await expect(sheetEl.getByTestId("scan-catalog-provenance")).toContainText(
-      "From Open Filament Database — check it matches the box.",
+      "From Open Filament Database. Check it matches the box.",
     );
     // Packaging is known from the GTIN: no Spool/Refill switch, no extra tap.
     await expect(sheetEl.getByRole("radiogroup", { name: "Packaging" })).toHaveCount(0);
@@ -196,7 +196,7 @@ test.describe("catalog GTIN, packaging known", () => {
     await expect(card.getByRole("img", { name: "E2E Test Lagoon, #2A6F97" })).toBeVisible();
     await expect(card).toContainText("Code 99001");
     await expect(sheetEl.getByTestId("scan-catalog-provenance")).toContainText(
-      "From Open Filament Database (color from Bambu Lab's color table) — check it matches the box.",
+      "From Open Filament Database (color from Bambu Lab's color table). Check it matches the box.",
     );
     await page.getByTestId("scan-confirm-primary").click();
     const [code] = await savedCodes(page);

@@ -8,7 +8,7 @@ import { Suspense } from "react";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
 import { getSpoolByCode } from "@/lib/inventory/spools";
-import { SpoolDetailSkeleton } from "../../inventory/_components/skeletons";
+import { SpoolPageSkeleton } from "../../inventory/[code]/spool-skeleton";
 import { labelRedirectPath, labelSegmentToCode } from "./label-target";
 
 export async function generateMetadata({ params }: PageProps<"/s/[code]">): Promise<Metadata> {
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/s/[code]">): Prom
 
 export default function SpoolLabelPage({ params }: PageProps<"/s/[code]">) {
   return (
-    <Suspense fallback={<SpoolDetailSkeleton />}>
+    <Suspense fallback={<SpoolPageSkeleton />}>
       <SpoolLabelRedirect params={params} />
     </Suspense>
   );

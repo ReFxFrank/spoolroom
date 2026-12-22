@@ -4,6 +4,7 @@ How to run SPOOLROOM from source, run the tests and find your way around the cod
 
 - [Setup](#setup)
 - [Commands](#commands)
+- [The preview household](#the-preview-household)
 - [Releasing](#releasing)
 - [Tests](#tests)
 - [Project layout](#project-layout)
@@ -22,7 +23,7 @@ cp .env.example .env
 ```
 
 In `.env`, set `APP_URL=http://localhost:3000`, `WEBAUTHN_RP_ID=localhost` and a `SETUP_TOKEN`
-(`openssl rand -hex 32`). Leave the optional keys blank; those features show "Not configured".
+(`openssl rand -hex 32`). Leave the optional keys blank; those features then say what is missing.
 
 ```bash
 pnpm dev            # http://localhost:3000, then /setup with your token
@@ -43,6 +44,8 @@ Use `localhost`, not `127.0.0.1`: passkeys don't accept IP addresses. The databa
 | `pnpm test:e2e` | Playwright against the production build (run `pnpm build` first) |
 | `pnpm test:tv-contract` | The Roku channel's contract tests against the real server (after `pnpm build`) |
 | `pnpm perf` | Performance run on a 520-spool household (after `pnpm build`) |
+| `pnpm preview` | The app with a [made-up household](#the-preview-household), on port 3160 |
+| `pnpm doc-images` | The pictures in `docs/images/`, taken from the preview household (after `pnpm build`; starts a browser). The **Doc images** workflow does the same on GitHub |
 | `pnpm db:generate` | A new migration from the schema in `src/db/schema/` |
 | `node scripts/gen-icons.mjs` | Regenerate the app icons and favicon |
 
@@ -54,6 +57,25 @@ E2E_CHANNEL=chrome pnpm test:e2e
 ```
 
 CI runs the same, plus shellcheck on `ops/`, `caddy validate`, and a Docker build with a smoke test.
+
+## The preview household
+
+`pnpm preview` starts the development server on http://localhost:3160 with made-up data: 38 spools,
+orders, drying, a print queue, a year of prints and two printers in the middle of a print. Use it to
+look at a screen you are changing.
+
+- It makes a new database in the temp folder at every start and sets its own address and keys. Next.js
+  still reads anything else from a `.env` in the project folder. The printers are a stand-in for Bambu
+  Cloud on your own machine.
+- **Sign in** with the password `PREVIEW_PASSWORD` from `test/preview/seed.ts`. Leave the name empty
+  for the owner, or enter `sam` for a household member.
+- `node test/preview/printer.mjs p1s pause` changes what a printer reports, within 5 seconds. The
+  printers are `p1s` and `p2s`; the states are `run [percent]`, `idle`, `pause`, `finish`, `fail` and
+  `reset`.
+- `PORT` picks another port (set it for `printer.mjs` too). `PREVIEW_PROD=1` serves the production
+  build instead (run `pnpm build` first).
+
+The rules for screens are in the [design system](design-system.md).
 
 ## Releasing
 
@@ -114,11 +136,16 @@ signing in.
 | `src/lib/offline/` | The offline write queue (browser and server halves) |
 | `src/lib/tv/` | TV pairing and the dashboard API |
 | `src/lib/ha/` | Home Assistant tokens and the read-only state feed (`docs/home-assistant.md`) |
-| `src/components/` | UI: the shell, primitives, swatches, scanner, sheets |
+| `src/lib/home/` | What Home shows first, and its "Needs you" list |
+| `src/components/` | UI: the shell, swatches, pictures, scanner, sheets |
+| `src/components/ui/`, `src/components/spools/` | Building blocks: rows, sections, tiles, buttons, sheets; spools on racks and shelves |
+| `src/components/studio/` | The 3D spools, prints and AMS units (a web worker with WebGL2), and the drawings shown without 3D |
+| `src/components/motion/` | Rolling numbers, lists that glide, the shared timing |
+| `src/app/globals.css`, `src/app/styles/` | Design tokens and shared classes; styles for one part of the app |
 | `src/app/sw.ts` | The service worker (offline pages, push notifications) |
 | `ops/` | Dockerfile helpers, Caddy, the dedicated-server deploy tooling |
 | `roku/` | The Roku TV channel |
-| `e2e/`, `test/` | End-to-end, migration, contract and performance tests |
+| `e2e/`, `test/` | End-to-end, migration, contract and performance tests; the preview household (`test/preview/`) |
 
 ## Conventions
 
@@ -132,6 +159,7 @@ signing in.
   zod schemas and SQL CHECKs together.
 - **Third-party filament first-class:** never make a Bambu field required.
 - **Never hard-delete spools;** archive them.
+- **Screens** follow the [design system](design-system.md): read it before you change one.
 - **Swatches:** use `src/components/swatch.tsx`, solid color on a neutral ring, with name and hex.
 - **Phone first:** 44 px targets, 16 px inputs, safe-area insets.
 - **Printer integration stays read-only.** Never add an MQTT publish outside

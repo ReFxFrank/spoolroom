@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleCheck, LoaderCircle, X } from "lucide-react";
+import { LoaderCircle, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { labelsHref, viewHref } from "./flow-logic";
@@ -51,7 +51,7 @@ export function SavedNotice({
       {notice ? (
         <div
           key={notice.id}
-          className="toast pointer-events-auto flex-wrap"
+          className="toast scan-saved pointer-events-auto"
           data-tone="success"
           data-testid="scan-saved-notice"
           onMouseEnter={() => setPaused(true)}
@@ -59,13 +59,12 @@ export function SavedNotice({
           onFocus={() => setPaused(true)}
           onBlur={() => setPaused(false)}
         >
-          <CircleCheck className="toast-icon size-4 shrink-0" aria-hidden="true" />
-          <p className="min-w-0 flex-1 text-sm font-medium">{notice.message}</p>
-          <span className="flex items-center gap-1">
-            <Link href={viewHref(notice.codes)} className="link inline-flex min-h-11 items-center px-1.5 text-sm lg:min-h-8" onClick={onDismiss}>
+          <p className="min-w-0 text-sm font-semibold">{notice.message}</p>
+          <span>
+            <Link href={viewHref(notice.codes)} className="toast-action" onClick={onDismiss}>
               View
             </Link>
-            <Link href={labelsHref(notice.spoolIds)} className="link inline-flex min-h-11 items-center px-1.5 text-sm lg:min-h-8" onClick={onDismiss}>
+            <Link href={labelsHref(notice.spoolIds)} className="toast-action" onClick={onDismiss}>
               {notice.spoolIds.length === 1 ? "Print label" : "Print labels"}
             </Link>
             <button type="button" className="toast-close" aria-label="Dismiss" onClick={onDismiss}>

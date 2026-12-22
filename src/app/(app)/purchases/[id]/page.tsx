@@ -6,17 +6,18 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Figure } from "@/components/motion/rolling-number";
+import { SpoolStand, Shelf } from "@/components/spools/stand";
 import { KeyValueList, type KeyValueItem } from "@/components/ui/key-value";
 import { PageHeader } from "@/components/ui/page-header";
+import { Section } from "@/components/ui/section";
 import { Pill, StatusPill } from "@/components/ui/status-pill";
-import { ProductThumb } from "@/components/pictures/product-thumb";
-import { Swatch } from "@/components/swatch";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
 import { formatDate, formatMoney } from "@/lib/format";
 import { foldText } from "@/lib/inventory/product-search";
 import { getPurchaseDetail } from "@/lib/inventory/purchases";
+import type { SpoolListItem } from "@/lib/inventory/queries";
 import { listSpools } from "@/lib/inventory/spools";
 import { productPictures } from "@/lib/pictures/service";
 import { detachSpoolAction, receivePurchaseAction } from "../actions";
@@ -87,10 +88,7 @@ async function PurchaseDetailView({ params }: { params: PageProps<"/purchases/[i
       label: "Total",
       value:
         totals.totalCents !== null ? (
-          <span>
-            <span className="text-base font-semibold">{money(totals.totalCents)}</span>
-            {totals.totalSource ? <span className="muted block text-xs">{TOTAL_SOURCE_NOTE[totals.totalSource]}</span> : null}
-          </span>
+          <span className="font-semibold">{money(totals.totalCents)}</span>
         ) : null,
     },
   ];
@@ -98,122 +96,132 @@ async function PurchaseDetailView({ params }: { params: PageProps<"/purchases/[i
     totalItems.push({ label: "Spool prices add up to", value: money(totals.spoolsTotalCents) });
   }
 
+  const coming = spools.filter((s) => s.status === "ordered");
+  const here = spools.filter((s) => s.status !== "ordered");
+  const shelf = (list: SpoolListItem[]) => (
+    <Shelf className="orders-shelf">
+      {list.map((s) => (
+        <li key={s.id}>
+          <Link href={`/inventory/${s.code}`} className="stand-cell">
+            <SpoolStand
+              spool={s}
+              picture={pictures.get(s.productId)}
+              turn="row"
+              facts={
+                <>
+                  <span className="stand-grams">
+                    {money(s.pricePaidCents)} <span className="stand-code">{s.code}</span>
+                  </span>
+                  <span>{s.productLabel}</span>
+                  <StatusPill status={s.status} />
+                </>
+              }
+            />
+          </Link>
+          <ActionForm action={detachSpoolAction} hidden={{ purchaseId: purchase.id, spoolId: s.id }} className="orders-stand-action">
+            <SubmitButton variant="ghost" size="sm" pendingLabel="…" aria-label={`Remove ${s.code} from this order`}>
+              Remove
+            </SubmitButton>
+          </ActionForm>
+        </li>
+      ))}
+    </Shelf>
+  );
+
   return (
-    <>
+    <div className="flex flex-col gap-9">
       <PageHeader
         title={purchase.vendor}
+        className="mb-0 lg:mb-0"
         description={
           <>
-            {purchase.orderNumber ? <span className="mono mr-2">{purchase.orderNumber}</span> : null}
-            {orderedCount > 0 ? <Pill tone="violet">Awaiting delivery</Pill> : null}
+            {[
+              purchase.orderNumber,
+              purchase.orderedAt ? `Ordered ${formatDate(purchase.orderedAt)}` : null,
+              purchase.receivedAt ? `Received ${formatDate(purchase.receivedAt)}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}{" "}
+            {orderedCount > 0 ? <Pill tone="outline">Awaiting delivery</Pill> : null}
           </>
         }
         actions={
           <>
-          {spools.length > 0 ? (
-            <Link href={`/reorder?purchase=${purchase.id}`} className={buttonVariants({ variant: "primary", size: "sm" })} data-testid="reorder-link">
-              <ShoppingCart className="size-4" aria-hidden="true" />
-              Reorder
+            {spools.length > 0 ? (
+              <Link
+                href={`/reorder?purchase=${purchase.id}`}
+                className={buttonVariants({ variant: orderedCount > 0 ? "secondary" : "primary", size: "sm" })}
+                data-testid="reorder-link"
+              >
+                <ShoppingCart className="size-4" aria-hidden="true" />
+                Reorder
+              </Link>
+            ) : null}
+            <Link href={`/purchases/${purchase.id}/edit`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              <Pencil className="size-4" aria-hidden="true" />
+              Edit
             </Link>
-          ) : null}
-          <Link href={`/purchases/${purchase.id}/edit`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-            <Pencil className="size-4" aria-hidden="true" />
-            Edit
-          </Link>
           </>
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
-        <div className="flex flex-col gap-4">
-          {orderedCount > 0 ? (
-            <Card aria-labelledby="receive-title">
-              <CardTitle id="receive-title">
-                {orderedCount === 1 ? "1 spool on the way" : `${orderedCount} spools on the way`}
-              </CardTitle>
-              <p className="muted mt-1 mb-3 text-sm">
-                When the box arrives, receive the order: its spools become sealed, and today becomes the received date unless one is set.
-              </p>
-              <ActionForm action={receivePurchaseAction} hidden={{ id: purchase.id }}>
-                <SubmitButton size="block" pendingLabel="Receiving…" className="sm:w-auto">
-                  <PackageCheck className="size-[1.125rem]" aria-hidden="true" />
-                  Receive order
-                </SubmitButton>
-              </ActionForm>
-            </Card>
-          ) : null}
+      {totals.totalCents !== null ? (
+        <p className="orders-figure">
+          <Figure value={money(totals.totalCents)} />
+          {totals.totalSource ? <span className="caption">{TOTAL_SOURCE_NOTE[totals.totalSource]}</span> : null}
+        </p>
+      ) : null}
 
-          <Card aria-labelledby="totals-title">
-            <CardHeader>
-              <CardTitle id="totals-title">Totals</CardTitle>
-              <span className="muted text-xs">{purchase.currency}</span>
-            </CardHeader>
-            <KeyValueList items={totalItems} />
-          </Card>
+      {coming.length > 0 ? (
+        <Section title={orderedCount === 1 ? "1 spool on the way" : `${orderedCount} spools on the way`}>
+          {shelf(coming)}
+          <p className="caption mt-3 mb-3 max-w-prose">
+            When the box arrives, receive the order: its spools become sealed, and today becomes the received date unless one is set.
+          </p>
+          <ActionForm action={receivePurchaseAction} hidden={{ id: purchase.id }}>
+            <SubmitButton pendingLabel="Receiving…" className="w-full sm:w-auto sm:self-start">
+              <PackageCheck className="size-[1.125rem]" aria-hidden="true" />
+              Receive order
+            </SubmitButton>
+          </ActionForm>
+        </Section>
+      ) : null}
 
-          <Card aria-labelledby="order-title">
-            <CardHeader>
-              <CardTitle id="order-title">Order</CardTitle>
-            </CardHeader>
-            <KeyValueList
-              items={[
-                { label: "Vendor", value: purchase.vendor },
-                { label: "Order number", value: purchase.orderNumber, mono: true },
-                { label: "Ordered", value: purchase.orderedAt ? formatDate(purchase.orderedAt) : null },
-                { label: "Received", value: purchase.receivedAt ? formatDate(purchase.receivedAt) : null },
-                { label: "Notes", value: purchase.notes ? <span className="whitespace-pre-line">{purchase.notes}</span> : null },
-              ]}
-            />
-          </Card>
+      <Section title={here.length > 0 || coming.length === 0 ? "Spools" : "Add to this order"} count={here.length > 0 ? here.length : undefined}>
+        {spools.length === 0 ? (
+          <p className="muted mb-3 text-sm">No spools on this order yet. Add new ones, or attach spools you already entered.</p>
+        ) : here.length > 0 ? (
+          shelf(here)
+        ) : null}
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <Link href={`/inventory/new?purchase=${purchase.id}`} className={buttonVariants({ variant: "secondary" })}>
+            <Plus className="size-4" aria-hidden="true" />
+            Add spools to this order
+          </Link>
+          <AttachSpoolsSheet purchaseId={purchase.id} candidates={candidates} currency={purchase.currency} />
         </div>
+      </Section>
 
-        <Card aria-labelledby="spools-title">
-          <CardHeader className="flex-wrap">
-            <CardTitle id="spools-title">
-              Spools <span className="muted tabular font-normal">({spools.length})</span>
-            </CardTitle>
-          </CardHeader>
-          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <Link href={`/inventory/new?purchase=${purchase.id}`} className={buttonVariants({ variant: "primary" })}>
-              <Plus className="size-4" aria-hidden="true" />
-              Add spools to this order
-            </Link>
-            <AttachSpoolsSheet purchaseId={purchase.id} candidates={candidates} currency={purchase.currency} />
-          </div>
-          {spools.length === 0 ? (
-            <p className="muted text-sm">
-              No spools on this order yet. Add new ones, or attach spools you already entered.
-            </p>
-          ) : (
-            <ul className="divide-y divide-line">
-              {spools.map((s) => (
-                <li key={s.id} className="flex items-center gap-2 py-2">
-                  <Link
-                    href={`/inventory/${s.code}`}
-                    className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-1.5 transition-colors duration-150 ease-out hover:bg-hover active:bg-press"
-                  >
-                    <ProductThumb product={s} picture={pictures.get(s.productId)} />
-                    <Swatch name={s.colorName} hex={swatchHexOf(s)} size="md" className="w-32 shrink-0 sm:w-44" />
-                    <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="truncate text-sm text-fg">{s.productLabel}</span>
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
-                        <span className="mono">{s.code}</span>
-                        <StatusPill status={s.status} />
-                      </span>
-                    </span>
-                    <span className="tabular shrink-0 text-sm text-fg">{money(s.pricePaidCents)}</span>
-                  </Link>
-                  <ActionForm action={detachSpoolAction} hidden={{ purchaseId: purchase.id, spoolId: s.id }} className="shrink-0">
-                    <SubmitButton variant="ghost" size="sm" pendingLabel="…" aria-label={`Remove ${s.code} from this order`}>
-                      Remove
-                    </SubmitButton>
-                  </ActionForm>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+      <div className="grid gap-9 lg:grid-cols-2 lg:items-start lg:gap-12">
+        <Section title="Totals" action={<span className="muted text-sm">{purchase.currency}</span>}>
+          <KeyValueList items={totalItems} />
+        </Section>
+        <Section title="Order">
+          <KeyValueList
+            items={[
+              { label: "Vendor", value: purchase.vendor },
+              { label: "Order number", value: purchase.orderNumber, mono: true },
+              { label: "Ordered", value: purchase.orderedAt ? formatDate(purchase.orderedAt) : null },
+              { label: "Received", value: purchase.receivedAt ? formatDate(purchase.receivedAt) : null },
+              {
+                label: "Notes",
+                value: purchase.notes ? <span className="whitespace-pre-line">{purchase.notes}</span> : null,
+                wide: Boolean(purchase.notes),
+              },
+            ]}
+          />
+        </Section>
       </div>
-    </>
+    </div>
   );
 }

@@ -5,6 +5,8 @@ import {
   catalogDetail,
   catalogHeading,
   catalogProvenance,
+  placesFitInARow,
+  sealedText,
   codeRange,
   continuousSavedCaption,
   defaultPackFormat,
@@ -93,9 +95,9 @@ describe("scan flow decisions", () => {
 
 describe("catalog matches", () => {
   it("says where the match comes from", () => {
-    expect(catalogProvenance({ gtinSource: "ofd", source: "ofd" })).toBe("From Open Filament Database — check it matches the box.");
+    expect(catalogProvenance({ gtinSource: "ofd", source: "ofd" })).toBe("From Open Filament Database. Check it matches the box.");
     expect(catalogProvenance({ gtinSource: "ofd", source: "bambustudio" })).toBe(
-      "From Open Filament Database (color from Bambu Lab's color table) — check it matches the box.",
+      "From Open Filament Database (color from Bambu Lab's color table). Check it matches the box.",
     );
   });
 
@@ -171,5 +173,20 @@ describe("catalog sheet packaging helpers", () => {
     expect(otherPackFormat("refill")).toBe("spool");
     expect(packagingSwitchLabel("spool")).toBe("It's a refill, not a spool");
     expect(packagingSwitchLabel("refill")).toBe("It's a spool, not a refill");
+  });
+});
+
+describe("the confirm sheet's small texts", () => {
+  it("says what is sealed on the shelf, and nothing when there is nothing", () => {
+    expect(sealedText(2)).toBe("You have 2 sealed");
+    expect(sealedText(0)).toBeNull();
+    expect(sealedText(undefined)).toBeNull();
+  });
+
+  it("shows places at once only when they fit", () => {
+    expect(placesFitInARow(["Shelf A", "Dry box"])).toBe(true);
+    expect(placesFitInARow([])).toBe(false);
+    expect(placesFitInARow(["Shelf A", "Shelf B", "Dry box"])).toBe(false);
+    expect(placesFitInARow(["Garage › Dry box 2"])).toBe(false);
   });
 });

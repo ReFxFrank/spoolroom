@@ -6,6 +6,46 @@ All notable changes to SPOOLROOM are listed here, newest first. The format follo
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-22
+
+### Changed
+
+- A new look for every screen: your spools in 3D, in their real colors and as full as they are, on a
+  grey ground, light and dark. The running print and the AMS units are shown the same way, and
+  changes are animated. Where a device can't show 3D you see drawn spools in the same colors, and
+  with reduced motion nothing is animated. Settings › General › "3D spools on this device" turns 3D
+  off.
+- Home opens with the print that is running, or the last one; with several printers you pick which
+  one. Without synced printers it opens with the kilograms on hand and your newest spools. What waits
+  for you (run-out warnings, questions about printers, low staples, maintenance, drying) is one list,
+  "Needs you".
+- Inventory: spools stand on shelves on a phone. Elsewhere you can switch between Table and
+  Shelf. Brand, material and the other filters are behind the filter button in the search field.
+- A spool's page: Weigh, Move, Dry and the next step are buttons with an icon, the rest is under
+  "More actions". You can turn the 3D spool with a finger.
+- Stats opens with the grams used and a chart of grams per month in the filament's own colors.
+- Shopping opens with the number of pieces to buy. An alert mentions push or Discord only when sending
+  it failed.
+- Settings opens with a list of its sections, most of them with their state.
+- Pictures: your own photo comes first everywhere (on Printers it is in the slot's sheet). Store
+  pictures of filament show only on the spool's and the product's page. Hotends and plates keep
+  theirs in lists too.
+- Printers: whether a spool has an RFID tag, its percent and where its grams come from are in the
+  sheet that opens when you tap a slot.
+- Maintenance: jobs that aren't due yet are folded behind "All jobs".
+
+### Added
+
+- Inventory: a Low filter for open and loaded spools with less than a quarter left.
+- A spool's page: Use, a chart of the grams left over time.
+- Pages of their own for an address that doesn't exist and for a screen that fails to load.
+
+### Known issues
+
+- When the graphics process of Chrome crashes while 3D spools are shown, Chrome can close the page
+  too. This is rare; reload the page if it does. If it keeps happening on a device, turn off
+  Settings › General › "3D spools on this device" there.
+
 ## [0.6.1] - 2026-12-14
 
 ### Changed

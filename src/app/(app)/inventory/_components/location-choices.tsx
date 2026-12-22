@@ -119,7 +119,7 @@ function LocationRadio({
         value={value}
         defaultChecked={preselect && value === current}
         disabled={disabled}
-        className="size-5 shrink-0 accent-[var(--hotend)]"
+        className="size-5 shrink-0"
       />
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-base text-fg lg:text-sm">

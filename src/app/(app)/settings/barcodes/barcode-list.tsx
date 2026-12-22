@@ -41,7 +41,7 @@ export function BarcodeList({ rows, items }: { rows: BarcodeRow[]; items: Produc
   const [editRun, setEditRun] = useState(0);
   return (
     <>
-      <ul className="flex flex-col divide-y divide-line" aria-label="Saved barcodes">
+      <ul className="rows rows-closed" aria-label="Saved barcodes">
         {rows.map((row) => (
           <BarcodeItem
             key={row.id}
@@ -68,21 +68,21 @@ function BarcodeItem({ row, onEdit }: { row: BarcodeRow; onEdit: () => void }) {
   const meta = BARCODE_SOURCE_META[row.source];
 
   return (
-    <li className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between" data-testid="barcode-row">
+    <li className="settings-barcode flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between" data-testid="barcode-row">
       <div className="flex min-w-0 flex-col gap-1.5">
         <p className="flex flex-wrap items-center gap-2">
-          <span className="mono text-sm text-fg">{row.display}</span>
+          <span className="mono settings-barcode-digits">{row.display}</span>
           <Pill tone={meta.tone}>{meta.label}</Pill>
         </p>
-        <p className="truncate text-sm text-fg-2">
+        <p className="row-title">
           {row.productTitle}
           {row.productArchived ? <span className="text-fg-muted"> (archived product)</span> : null}
         </p>
-        <Swatch name={row.colorName} hex={row.hex} size="sm" layout="inline" />
+        <Swatch name={row.colorName} hex={row.hex} size="sm" layout="inline" wrap />
         <p className="text-xs text-fg-muted">{row.seenLabel}</p>
       </div>
       <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-        <div className="grid grid-cols-2 gap-2 sm:flex">
+        <div className="settings-item-actions">
           <Button size="sm" onClick={onEdit}>
             <PencilLine className="size-4" aria-hidden="true" />
             Change product

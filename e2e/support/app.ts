@@ -65,17 +65,47 @@ export function savedNotice(page: Page): Locator {
   return page.getByTestId("scan-saved-notice");
 }
 
+/** One key as a scanner sends it: digits and letters by their place on the keyboard, the rest by name. */
+function scannerKey(char: string) {
+  if (char === "\r") return { key: "Enter", code: "Enter", text: char, windowsVirtualKeyCode: 13 };
+  const upper = char.toUpperCase();
+  const code = /[0-9]/.test(char) ? `Digit${char}` : /[A-Z]/.test(upper) ? `Key${upper}` : "";
+  return { key: char, code, text: char, windowsVirtualKeyCode: code ? upper.charCodeAt(0) : 0 };
+}
+
 /**
  * Types a code the way a USB/Bluetooth scanner does: every key well under the wedge detector's
  * 50 ms gap, then Enter. Focus must not be in a text field.
+ *
+ * The keys carry their own times. keyboard.type() waits for the page after every key, so on a busy
+ * computer a gap could pass 50 ms and the detector rightly dropped what came before it; a real
+ * scanner's keys are stamped by the system, however busy the page is.
  */
 export async function wedgeScan(page: Page, code: string, delayMs = 15): Promise<void> {
   await page.evaluate(() => {
     const active = document.activeElement;
     if (active instanceof HTMLElement && active !== document.body) active.blur();
   });
-  await page.keyboard.type(code, { delay: delayMs });
-  await page.keyboard.press("Enter");
+  const chars = [...code, "\r"];
+  const start = Date.now();
+  await page.waitForTimeout(chars.length * delayMs);
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    // Sent in one go, in order; not one by one, or the page's own pace would come back in.
+    await Promise.all(
+      chars.flatMap((char, i) => {
+        const { text, ...key } = scannerKey(char);
+        const timestamp = (start + i * delayMs) / 1000;
+        return [
+          cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...key, text, unmodifiedText: text, timestamp }),
+          cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...key, timestamp: timestamp + delayMs / 2000 }),
+        ];
+      }),
+    );
+  } finally {
+    // The scan may have taken the page elsewhere.
+    await cdp.detach().catch(() => {});
+  }
 }
 
 /**

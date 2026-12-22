@@ -2,19 +2,24 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { INITIAL_ACTION_STATE, type ActionState } from "@/components/forms/action-state";
 import { FormMessage } from "@/components/forms/form-message";
 import { Input } from "@/components/forms/field";
 import { Sheet } from "@/components/ui/sheet";
 import { StatusPill } from "@/components/ui/status-pill";
 import { useToast } from "@/components/ui/toast";
-import { SlotPicture } from "@/components/printer-sync/slot-picture";
-import { Swatch } from "@/components/swatch";
+import { RollingNumber } from "@/components/motion/rolling-number";
+import { filamentScene } from "@/components/pictures/specs";
+import { AmsPicture, SWAP_MS } from "@/components/printer-sync/ams-picture";
+import { amsScene, type AmsPictureSlot } from "@/components/printer-sync/ams-scene";
+import { sceneText } from "@/components/studio/scene";
+import { StudioView } from "@/components/studio/studio-view";
+import { cleanHexes, Swatch, SwatchDisc, SwatchHex } from "@/components/swatch";
 import { formatGrams } from "@/lib/format";
 import { foldText } from "@/lib/inventory/product-search";
 import { percentRemaining } from "@/lib/inventory/weights";
-import { cn } from "@/lib/utils";
+import { pictureUrl } from "@/lib/pictures/types";
 import { loadSpoolIntoSlotAction, unloadSpoolAction } from "../actions";
 import type { AmsSlotItem, AmsUnitItem, SlotCandidate } from "./types";
 
@@ -26,6 +31,8 @@ type AmsMapProps = {
   candidates: SlotCandidate[];
   /** Show an "Unload" button under occupied slots (printer page). */
   allowUnload?: boolean;
+  /** The heading level of a unit's name. */
+  unitAs?: "h3" | "h4";
 };
 
 /**
@@ -33,7 +40,7 @@ type AmsMapProps = {
  * sheet to pick the spool that went in. This is the manual slot assignment that works for any
  * brand (no RFID needed); Bambu sync fills the same slots automatically in a later phase.
  */
-export function AmsMap({ units, candidates, allowUnload }: AmsMapProps) {
+export function AmsMap({ units, candidates, allowUnload, unitAs: UnitHeading = "h3" }: AmsMapProps) {
   const [slot, setSlot] = useState<AmsSlotItem | null>(null);
   const [query, setQuery] = useState("");
   const { toast } = useToast();
@@ -63,21 +70,18 @@ export function AmsMap({ units, candidates, allowUnload }: AmsMapProps) {
 
   return (
     <>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-5">
         {units.map((unit) => (
-          <section key={unit.id} aria-label={unit.displayName}>
-            <div className="mb-2 flex items-baseline justify-between gap-3">
-              <h3 className="text-sm font-semibold text-fg">{unit.displayName}</h3>
-              <span className="muted text-xs">{unit.kindLabel}</span>
+          <section key={unit.id} aria-label={unit.displayName} className="min-w-0">
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+              <UnitHeading className="row-title">{unit.displayName}</UnitHeading>
+              <span className="caption">{unit.kindLabel}</span>
             </div>
-            <ul className={cn("grid gap-2", unit.trayCount > 1 ? "grid-cols-2 md:grid-cols-4" : "grid-cols-1 sm:max-w-[50%] md:max-w-[25%]")}>
-              {unit.slots.map((s) => (
-                <li key={s.locationId} className="flex min-w-0 flex-col gap-1">
-                  {s.spool ? <FilledSlot slot={s} /> : <EmptySlot slot={s} onOpen={() => openSlot(s)} />}
-                  {allowUnload && s.spool ? <UnloadButton spoolId={s.spool.id} code={s.spool.code} /> : null}
-                </li>
-              ))}
-            </ul>
+            {unit.trayCount > 1 ? (
+              <Tray unit={unit} allowUnload={allowUnload} onOpen={openSlot} />
+            ) : (
+              unit.slots.map((s) => <Holder key={s.locationId} slot={s} allowUnload={allowUnload} onOpen={() => openSlot(s)} />)
+            )}
           </section>
         ))}
       </div>
@@ -154,46 +158,124 @@ export function AmsMap({ units, candidates, allowUnload }: AmsMapProps) {
   );
 }
 
-function FilledSlot({ slot }: { slot: AmsSlotItem }) {
-  const s = slot.spool!;
+type UnitProps = { unit: AmsUnitItem; allowUnload?: boolean; onOpen: (slot: AmsSlotItem) => void };
+
+function Tray({ unit, allowUnload, onOpen }: UnitProps) {
+  const next = unit.slots.map((s): AmsPictureSlot => ({ drawing: s.drawing }));
+  const bays = useOnceSeen(next, sceneText(amsScene(next)));
   return (
-    <Link
-      href={`/inventory/${s.code}`}
-      className="surface-raised flex min-h-[6.5rem] min-w-0 flex-col gap-2 p-3 transition-colors duration-150 ease-out hover:bg-hover active:bg-press"
-      aria-label={`${slot.shortName}: ${s.colorName}, ${s.code}. Open spool`}
-    >
-      <span className="muted flex items-center justify-between gap-2 text-xs">
-        <span className="truncate">{slot.shortName}</span>
-        {slot.extraCount > 0 ? <span className="text-warning">+{slot.extraCount} more</span> : null}
-      </span>
-      <span className="flex min-w-0 items-center gap-2.5">
-        <SlotPicture picture={slot.picture} drawing={slot.drawing} size="sm" className="md:size-[4.5rem] md:rounded-[0.625rem]" />
-        <span className="flex min-w-0 flex-col gap-0.5 text-xs text-fg-muted">
-          <span className="mono truncate">{s.code}</span>
-          <span className="tabular">{formatGrams(s.remainingG)}</span>
-        </span>
-      </span>
-      <Swatch name={s.colorName} hex={s.swatchHex} size="md" />
-    </Link>
+    <AmsPicture slots={bays}>
+      {unit.slots.map((s) => (
+        <li key={s.locationId}>
+          <Slot slot={s} className="printers-bay" onOpen={() => onOpen(s)}>
+            <span className="printers-lamp" aria-hidden="true">
+              {s.trayIndex + 1}
+            </span>
+            <SlotText slot={s} />
+          </Slot>
+          {allowUnload && s.spool ? <UnloadButton spoolId={s.spool.id} code={s.spool.code} /> : null}
+        </li>
+      ))}
+    </AmsPicture>
   );
 }
 
-function EmptySlot({ slot, onOpen }: { slot: AmsSlotItem; onOpen: () => void }) {
+/** A place for one spool: the spool on its holder with its text beside it. */
+function Holder({ slot, allowUnload, onOpen }: { slot: AmsSlotItem; allowUnload?: boolean; onOpen: () => void }) {
+  const scene = slot.drawing?.kind === "filament" ? filamentScene(slot.drawing) : null;
+  const shown = useOnceSeen(scene, scene ? sceneText(scene) : "");
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex min-h-[6.5rem] min-w-0 flex-col justify-between gap-2 rounded-[var(--radius-control)] border border-dashed border-line-strong p-3 text-left transition-colors duration-150 ease-out hover:bg-hover active:bg-press"
-      aria-label={`${slot.name}: empty. Load a spool`}
-    >
-      <span className="muted truncate text-xs">{slot.shortName}</span>
-      <span className="text-sm text-fg-2">Empty slot</span>
-      <span className="flex items-center gap-1 text-xs font-medium text-hotend-text">
-        <Plus className="size-3.5" aria-hidden="true" />
-        Load a spool
-      </span>
+    <>
+      <Slot slot={slot} className="printers-holder" onOpen={onOpen}>
+        {shown ? <StudioView scene={shown} ms={SWAP_MS} className="printers-holder-scene" /> : null}
+        <span className="printers-holder-text">
+          <SlotText slot={slot} />
+        </span>
+      </Slot>
+      {allowUnload && slot.spool ? <UnloadButton spoolId={slot.spool.id} code={slot.spool.code} /> : null}
+    </>
+  );
+}
+
+/** A filled slot leads to its spool; an empty one opens the sheet that fills it. */
+function Slot({ slot, className, onOpen, children }: { slot: AmsSlotItem; className: string; onOpen: () => void; children: ReactNode }) {
+  const s = slot.spool;
+  if (s) {
+    return (
+      <Link href={`/inventory/${s.code}`} className={className} aria-label={`${slot.shortName}: ${s.colorName}, ${s.code}. Open spool`}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" onClick={onOpen} className={className} aria-label={`${slot.name}: empty. Load a spool`}>
+      {children}
     </button>
   );
+}
+
+function SlotText({ slot }: { slot: AmsSlotItem }) {
+  const s = slot.spool;
+  if (!s) {
+    return (
+      <>
+        <span className="printers-color" data-quiet>
+          Empty
+        </span>
+        <span className="printers-color inline-flex flex-wrap items-center justify-center gap-0.5">
+          <Plus className="size-3.5" aria-hidden="true" />
+          Load a spool
+        </span>
+      </>
+    );
+  }
+  const hexes = cleanHexes(s.swatchHex);
+  return (
+    <>
+      <span className="printers-grams">
+        <RollingNumber value={formatGrams(s.remainingG)} />
+      </span>
+      <span className="printers-color">{s.colorName}</span>
+      {hexes.length < 2 ? (
+        <SwatchHex name={s.colorName} hex={s.swatchHex} />
+      ) : (
+        <span className="swatch-hex">
+          <SwatchDisc name={s.colorName} hex={hexes} size="dot" />
+          <span className="printers-hexes">
+            {hexes.map((h, i) => (
+              <span key={i}>{h} </span>
+            ))}
+          </span>
+        </span>
+      )}
+      <span className="printers-code">{s.code}</span>
+      {slot.extraCount > 0 ? <span className="places-bay-more">+{slot.extraCount} more</span> : null}
+      {slot.picture?.source === "own" ? (
+        // eslint-disable-next-line @next/next/no-img-element -- authenticated, pre-sized WebP
+        <img src={pictureUrl(slot.picture.key, "thumb")} alt="" width={32} height={32} loading="lazy" className="places-own" />
+      ) : null}
+    </>
+  );
+}
+
+/** A sheet is off the screen this long after it closes (components/ui/sheet.tsx). */
+const SHEET_GONE_MS = 260;
+
+/** The newest picture, but not while a sheet is over it, so a spool goes into its bay in view. */
+function useOnceSeen<T>(next: T, key: string): T {
+  const [seen, setSeen] = useState({ key, value: next });
+  useEffect(() => {
+    if (key === seen.key) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const look = (wasFree: boolean) => {
+      const free = document.querySelector("dialog[open]") === null;
+      if (free && wasFree) setSeen({ key, value: next });
+      else timer = setTimeout(look, free ? SHEET_GONE_MS : 100, free);
+    };
+    look(false);
+    return () => clearTimeout(timer);
+  }, [key, next, seen.key]);
+  return seen.value;
 }
 
 function UnloadButton({ spoolId, code }: { spoolId: number; code: string }) {
@@ -211,7 +293,7 @@ function UnloadButton({ spoolId, code }: { spoolId: number; code: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="btn btn-ghost min-h-11 w-full px-2 text-[0.8125rem] lg:min-h-8"
+        className="btn btn-ghost min-h-11 px-2 text-[0.8125rem] lg:min-h-8"
         aria-label={`Unload ${code}`}
       >
         {pending ? "Unloading…" : "Unload"}

@@ -19,10 +19,10 @@ export function EmptyState({ icon: Icon, title, description, actions, titleId, c
       <div className="mb-4 grid size-12 place-items-center rounded-full bg-sunken text-fg-muted">
         <Icon className="size-[1.375rem]" aria-hidden="true" strokeWidth={1.75} />
       </div>
-      <h2 id={titleId} className="text-base font-semibold tracking-[-0.01em] text-fg text-balance">
+      <h2 id={titleId} className="headline text-balance">
         {title}
       </h2>
-      {description ? <p className="muted mt-1.5 max-w-sm text-sm leading-relaxed text-pretty">{description}</p> : null}
+      {description ? <p className="mt-1.5 max-w-sm text-[0.9375rem] leading-[1.375rem] text-pretty text-fg-2">{description}</p> : null}
       {actions ? <div className="mt-5 flex flex-col items-center gap-3 sm:flex-row sm:gap-4">{actions}</div> : null}
     </div>
   );

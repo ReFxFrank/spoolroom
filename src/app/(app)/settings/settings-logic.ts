@@ -76,14 +76,12 @@ export function interpretRestoreResponse(status: number, body: unknown): Restore
 /** Barcode sources (mirrors BARCODE_SOURCES in the schema; kept as a literal so this module stays light). */
 export type BarcodeSourceKey = "seeded-unverified" | "seeded" | "learned" | "manual";
 
-/** How each source reads in Settings, and its pill tone. */
-export const BARCODE_SOURCE_META: Readonly<
-  Record<BarcodeSourceKey, { label: string; plural: string; tone: "violet" | "blue" | "green" | "zinc" | "amber" }>
-> = {
-  learned: { label: "Learned", plural: "learned from scans", tone: "green" },
-  manual: { label: "Added by hand", plural: "added by hand", tone: "blue" },
-  seeded: { label: "Catalog", plural: "from the catalog", tone: "zinc" },
-  "seeded-unverified": { label: "Unconfirmed", plural: "from the catalog, not confirmed yet", tone: "amber" },
+/** How each source reads in Settings, and its pill tone (an outline until someone has confirmed it). */
+export const BARCODE_SOURCE_META: Readonly<Record<BarcodeSourceKey, { label: string; plural: string; tone: "neutral" | "outline" }>> = {
+  learned: { label: "Learned", plural: "learned from scans", tone: "neutral" },
+  manual: { label: "Added by hand", plural: "added by hand", tone: "neutral" },
+  seeded: { label: "Catalog", plural: "from the catalog", tone: "neutral" },
+  "seeded-unverified": { label: "Unconfirmed", plural: "from the catalog, not confirmed yet", tone: "outline" },
 };
 
 /** Display order for source filters and the summary. */
@@ -164,4 +162,17 @@ export function describeCatalogState(sources: readonly { importedAt: number | nu
 /** True for the "Update now" answers that mean the refresh goes on in the background. */
 export function refreshStarted(message: string | null | undefined): boolean {
   return Boolean(message && (message.startsWith("Update started") || message.startsWith("An update is already running")));
+}
+
+/** Who is in the household, for the section index: "Alex and Sam". The owner comes first. */
+export function peopleState(ownerName: string, memberNames: readonly string[]): string {
+  if (memberNames.length === 0) return "Only you";
+  if (memberNames.length === 1) return `${ownerName} and ${memberNames[0]}`;
+  return `${memberNames.length + 1} people`;
+}
+
+/** "2 devices", "1 passkey", "No devices". */
+export function countState(count: number, one: string, many = `${one}s`): string {
+  if (count === 0) return `No ${many}`;
+  return `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;
 }

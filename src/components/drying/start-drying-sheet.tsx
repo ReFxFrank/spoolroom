@@ -102,7 +102,7 @@ export function StartDryingSheet({
       open={open}
       onOpenChange={(o) => (o ? null : onClose())}
       title={title}
-      description="Everything below is optional. Finish the session when they come out, and each spool's dried date is set."
+      description="Everything here is optional. Tap Done drying when it comes out."
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
@@ -121,7 +121,7 @@ export function StartDryingSheet({
               <label key={s.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-1 hover:bg-hover">
                 <input
                   type="checkbox"
-                  className="size-5 shrink-0 cursor-pointer accent-[var(--hotend)]"
+                  className="size-5 shrink-0 cursor-pointer"
                   checked={!unticked.has(s.id)}
                   onChange={(e) =>
                     setUnticked((prev) => {

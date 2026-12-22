@@ -3,7 +3,9 @@
 import { ChevronLeft, ChevronRight, CircleAlert, Pencil, Search, X } from "lucide-react";
 import { useEffect, useId, useReducer, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Field, NumberInput } from "@/components/forms/field";
-import { Swatch } from "@/components/swatch";
+import { StudioView } from "@/components/studio/studio-view";
+import { finishFromName } from "@/components/studio/scene";
+import { cleanHexes, Swatch, SwatchDisc } from "@/components/swatch";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -161,6 +163,9 @@ export function CatalogPicker({
   const [search, searchDispatch] = useReducer(searchReducer, initialQuery, initSearchState);
   const seq = useRef(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // The step slides in from the side it lies on; the color that was chosen stays ringed on the way back.
+  const [goingBack, setGoingBack] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = useId();
   const statusId = `${inputId}-status`;
@@ -210,12 +215,15 @@ export function CatalogPicker({
 
   function choose(pick: CatalogPick) {
     if (busy) return;
+    setGoingBack(false);
+    setChosen(pickKey(pick));
     if (pick.kind === "product") onSelect(productSelection(pick), pick);
     else if (formatPrompt) dispatch({ type: "confirm", pick });
     else onSelect(catalogSelection(pick), pick);
   }
 
   function chooseBrand(name: string) {
+    setGoingBack(false);
     searchDispatch({ type: "input", query: "" });
     dispatch({ type: "brand", brandName: name });
   }
@@ -231,7 +239,7 @@ export function CatalogPicker({
   if (state.confirm) {
     const c = state.confirm;
     return (
-      <div className={cn("flex flex-col gap-4", className)}>
+      <div className={cn("catalog-slide flex flex-col gap-4", className)}>
         <CatalogPickConfirm
           headingRef={headingRef}
           pick={c.pick}
@@ -240,7 +248,10 @@ export function CatalogPicker({
           busy={busy}
           onFormat={(format) => dispatch({ type: "format", format })}
           onWeight={(weight) => dispatch({ type: "weight", weight })}
-          onBack={() => dispatch({ type: "back" })}
+          onBack={() => {
+            setGoingBack(true);
+            dispatch({ type: "back" });
+          }}
           onConfirm={() => onSelect(catalogSelection(c.pick, c), c.pick)}
         />
       </div>
@@ -261,7 +272,7 @@ export function CatalogPicker({
           ref={inputRef}
           id={inputId}
           type="search"
-          className="input pr-12 pl-10"
+          className="input input-search pr-12 pl-10"
           placeholder="Color, line, 5-digit code or hex"
           autoComplete="off"
           autoCorrect="off"
@@ -306,8 +317,24 @@ export function CatalogPicker({
           onBrand={chooseBrand}
         />
       ) : (
-        <section aria-labelledby={`${inputId}-step`} className="flex flex-col gap-3">
-          <StepNav state={state.browse} disabled={busy} onBack={() => dispatch({ type: "back" })} onCrumb={(level) => dispatch({ type: "crumb", level })} />
+        <section
+          key={currentStep}
+          aria-labelledby={`${inputId}-step`}
+          className="catalog-slide flex flex-col gap-3"
+          data-back={goingBack || undefined}
+        >
+          <StepNav
+            state={state.browse}
+            disabled={busy}
+            onBack={() => {
+              setGoingBack(true);
+              dispatch({ type: "back" });
+            }}
+            onCrumb={(level) => {
+              setGoingBack(true);
+              dispatch({ type: "crumb", level });
+            }}
+          />
           <h3 id={`${inputId}-step`} ref={headingRef} tabIndex={-1} className="section-title outline-none">
             {b.step === "brand" ? "Pick a brand" : b.step === "line" ? `${b.brandName}: pick a line` : `${b.brandName} ${lineLabel(b.line, b.material)}: pick a color`}
           </h3>
@@ -330,11 +357,14 @@ export function CatalogPicker({
               failed={lines.failed}
               onRetry={lines.retry}
               disabled={busy}
-              onLine={(line, material) => dispatch({ type: "line", line, material })}
+              onLine={(line, material) => {
+                setGoingBack(false);
+                dispatch({ type: "line", line, material });
+              }}
             />
           ) : (
             <ColorStep
-              key={currentStep}
+              chosen={chosen}
               colors={colors.data}
               loading={colors.loading}
               failed={colors.failed}
@@ -404,12 +434,11 @@ function StepNav({
 // Steps
 // ---------------------------------------------------------------------------
 
-const rowButton =
-  "flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-hover active:bg-press focus-visible:relative focus-visible:z-10 disabled:opacity-60";
+const rowButton = "row-main w-full cursor-pointer text-left disabled:opacity-60";
 
 function ListSkeleton({ rows = 5, label }: { rows?: number; label: string }) {
   return (
-    <div role="status" aria-label={label} className="surface-raised flex flex-col gap-3 p-3">
+    <div role="status" aria-label={label} className="flex flex-col gap-5 py-3">
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className="h-6 w-full" />
       ))}
@@ -431,7 +460,7 @@ function LoadFailed({ onRetry, what }: { onRetry: () => void; what: string }) {
 
 function NoCatalogNote({ text }: { text: string }) {
   return (
-    <p className="surface-raised px-3 py-2.5 text-sm text-fg-2" role="note">
+    <p className="caption" role="note">
       {text}
     </p>
   );
@@ -495,16 +524,18 @@ function BrandList({
       <h4 id={id} className="label text-fg-muted">
         {title}
       </h4>
-      <ul aria-labelledby={id} className="surface-raised divide-y divide-line overflow-hidden">
+      <ul aria-labelledby={id} className="rows catalog-list">
         {brands.map((b) => (
           <li key={b.name}>
-            <button type="button" className={rowButton} disabled={disabled} onClick={() => onBrand(b.name)}>
-              <span className="min-w-0 truncate text-[0.9375rem] font-medium text-fg">{b.name}</span>
-              <span className="flex shrink-0 items-center gap-1.5 text-xs text-fg-muted tabular">
-                {brandCountText(b)}
-                <ChevronRight className="size-4" aria-hidden="true" />
-              </span>
-            </button>
+            <div className="row">
+              <button type="button" className={rowButton} disabled={disabled} onClick={() => onBrand(b.name)}>
+                <span className="row-text">
+                  <span className="row-title">{b.name}</span>
+                </span>
+                <span className="row-sub">{brandCountText(b)}</span>
+                <ChevronRight className="row-chevron" aria-hidden="true" />
+              </button>
+            </div>
           </li>
         ))}
       </ul>
@@ -533,16 +564,18 @@ function LineStep({
   if (loading || !lines) return <ListSkeleton label="Loading lines" />;
   if (lines.length === 0) return <NoCatalogNote text={note} />;
   return (
-    <ul aria-label="Lines and materials" className="surface-raised divide-y divide-line overflow-hidden">
+    <ul aria-label="Lines and materials" className="rows catalog-list">
       {lines.map((l) => (
         <li key={`${l.line ?? ""}\u0000${l.material}`}>
-          <button type="button" className={rowButton} disabled={disabled} onClick={() => onLine(l.line, l.material)}>
-            <span className="min-w-0 truncate text-[0.9375rem] font-medium text-fg">{lineLabel(l.line, l.material)}</span>
-            <span className="flex shrink-0 items-center gap-1.5 text-xs text-fg-muted tabular">
-              {lineCountText(l)}
-              <ChevronRight className="size-4" aria-hidden="true" />
-            </span>
-          </button>
+          <div className="row">
+            <button type="button" className={rowButton} disabled={disabled} onClick={() => onLine(l.line, l.material)}>
+              <span className="row-text">
+                <span className="row-title">{lineLabel(l.line, l.material)}</span>
+              </span>
+              <span className="row-sub">{lineCountText(l)}</span>
+              <ChevronRight className="row-chevron" aria-hidden="true" />
+            </button>
+          </div>
         </li>
       ))}
     </ul>
@@ -555,8 +588,10 @@ function ColorStep({
   failed,
   onRetry,
   disabled,
+  chosen,
   onPick,
 }: {
+  chosen: string | null;
   colors: CatalogPick[] | null;
   loading: boolean;
   failed: boolean;
@@ -570,7 +605,7 @@ function ColorStep({
   if (failed) return <LoadFailed onRetry={onRetry} what="colors" />;
   if (loading || !colors) return <ListSkeleton rows={6} label="Loading colors" />;
   if (colors.length === 0) {
-    return <p className="surface-raised px-3 py-2.5 text-sm text-fg-2">No colors for this line in the catalog yet.</p>;
+    return <p className="caption">No colors for this line in the catalog yet.</p>;
   }
   const filtered = filterPicks(colors, filter);
   const page = pageOf(filtered, shown);
@@ -584,7 +619,7 @@ function ColorStep({
           <input
             id={filterId}
             type="search"
-            className="input"
+            className="input input-search"
             placeholder={`Filter ${colors.length} colors by name, code or hex`}
             autoComplete="off"
             spellCheck={false}
@@ -599,10 +634,10 @@ function ColorStep({
         </div>
       ) : null}
       {filtered.length === 0 ? <p className="muted text-sm">No color matches “{filter.trim()}”.</p> : null}
-      <ul aria-label="Colors" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <ul aria-label="Colors" className="catalog-wall">
         {page.visible.map((pick) => (
           <li key={pickKey(pick)}>
-            <ColorButton pick={pick} disabled={disabled} onPick={onPick} />
+            <ColorButton pick={pick} chosen={pickKey(pick) === chosen} disabled={disabled} onPick={onPick} />
           </li>
         ))}
       </ul>
@@ -621,13 +656,13 @@ function PickMeta({ pick, showSource = false }: { pick: CatalogPick; showSource?
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {pick.makerCode ? <span className="mono text-xs text-fg-2">{pick.makerCode}</span> : null}
-      {diameter ? <Pill tone="amber">{diameter}</Pill> : null}
+      {diameter ? <Pill tone="outline">{diameter}</Pill> : null}
       {pick.kind === "product" ? (
-        <Pill tone="green">In your catalog</Pill>
+        <Pill>In your catalog</Pill>
       ) : showSource ? (
-        <Pill tone={pick.source === "spoolmandb" ? "muted" : "zinc"}>{SOURCE_SHORT[pick.source]}</Pill>
+        <Pill tone={pick.source === "spoolmandb" ? "quiet" : "neutral"}>{SOURCE_SHORT[pick.source]}</Pill>
       ) : pick.source === "spoolmandb" ? (
-        <Pill tone="muted">Community</Pill>
+        <Pill tone="quiet">Community</Pill>
       ) : null}
     </span>
   );
@@ -643,17 +678,39 @@ function pickAriaLabel(pick: CatalogPick): string {
   return parts.join(", ");
 }
 
-function ColorButton({ pick, disabled, onPick }: { pick: CatalogPick; disabled: boolean; onPick: (pick: CatalogPick) => void }) {
+function ColorButton({
+  pick,
+  chosen,
+  disabled,
+  onPick,
+}: {
+  pick: CatalogPick;
+  chosen: boolean;
+  disabled: boolean;
+  onPick: (pick: CatalogPick) => void;
+}) {
+  const hex = pickHexes(pick);
+  const diameter = diameterTag(pick);
   return (
     <button
       type="button"
       aria-label={pickAriaLabel(pick)}
+      data-chosen={chosen || undefined}
       disabled={disabled}
       onClick={() => onPick(pick)}
-      className="flex min-h-14 w-full flex-col items-start justify-center gap-1.5 rounded-md border border-line bg-surface px-3 py-2 text-left transition-colors hover:bg-hover active:bg-press disabled:opacity-60"
+      className="catalog-chip"
     >
-      <Swatch name={pick.colorName} hex={pickHexes(pick)} size="md" wrap className="max-w-full" />
-      <PickMeta pick={pick} />
+      <SwatchDisc name={pick.colorName} hex={hex} size="xl" />
+      <span className="catalog-chip-name">{pick.colorName}</span>
+      <span className="catalog-chip-fact">{cleanHexes(hex).join(" / ") || "No hex"}</span>
+      {pick.makerCode || diameter ? (
+        <span className="catalog-chip-fact">{[pick.makerCode, diameter].filter(Boolean).join(" · ")}</span>
+      ) : null}
+      {pick.kind === "product" ? (
+        <span className="catalog-chip-fact font-semibold text-fg">In your catalog</span>
+      ) : pick.source === "spoolmandb" ? (
+        <span className="catalog-chip-fact">Community</span>
+      ) : null}
     </button>
   );
 }
@@ -725,13 +782,15 @@ function SearchResults({
       {results.length > 0 ? (
         <ul
           aria-label="Matching colors"
-          className={cn("surface-raised divide-y divide-line overflow-hidden", status === "searching" && "opacity-70")}
+          className={cn("rows", status === "searching" && "opacity-70")}
         >
           {results.map((pick) => (
             <li key={pickKey(pick)}>
-              <button type="button" className={rowButton} aria-label={pickAriaLabel(pick)} disabled={busy} onClick={() => onPick(pick)}>
-                <CatalogPickRow pick={pick} />
-              </button>
+              <div className="row">
+                <button type="button" className={rowButton} aria-label={pickAriaLabel(pick)} disabled={busy} onClick={() => onPick(pick)}>
+                  <CatalogPickRow pick={pick} />
+                </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -793,17 +852,29 @@ export function CatalogPickConfirm({
       <h3 id={`${formatName}-h`} ref={headingRef} tabIndex={-1} className="section-title outline-none">
         Spool or refill?
       </h3>
-      <div className="surface-raised flex flex-col gap-2 p-3">
-        <p className="text-sm font-medium text-fg">
-          {pickTitle(pick)}
-          {diameter ? <span className="font-normal text-fg-muted"> · {diameter}</span> : null}
-        </p>
-        <div className="flex items-center justify-between gap-3">
-          <Swatch name={pick.colorName} hex={pickHexes(pick)} size="lg" wrap className="min-w-0" />
-          {pick.makerCode ? <span className="mono shrink-0 text-sm text-fg-2">{pick.makerCode}</span> : null}
+      <div className="catalog-preview">
+        <StudioView
+          scene={{
+            kind: "spool",
+            hexes: cleanHexes(pickHexes(pick)),
+            finish: finishFromName(pick.line, pick.material),
+            fill: 1,
+            bare: format === "refill",
+            zoom: 3.4,
+          }}
+          turn="drag"
+          className="catalog-preview-spool"
+        />
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Swatch name={pick.colorName} hex={pickHexes(pick)} size="md" wrap className="max-w-full" />
+          <p className="text-sm font-semibold break-words text-fg">
+            {pickTitle(pick)}
+            {diameter ? <span className="font-normal text-fg-muted"> · {diameter}</span> : null}
+          </p>
+          {pick.makerCode ? <span className="caption">{pick.makerCode}</span> : null}
         </div>
-        <p className="muted text-xs leading-relaxed">{sourceNote(pick.source)}</p>
       </div>
+      <p className="caption -mt-2">{sourceNote(pick.source)}</p>
       {/* A div, not a form: the picker may render inside another form (the Sheet renders in place). */}
       <div className="flex flex-col gap-4">
         <Field label="Packaging">

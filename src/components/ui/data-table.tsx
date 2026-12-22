@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 export { hrefWithParam } from "./data-table-logic";
 
 /**
- * Dense table primitives for desktop lists (inventory, purchases). Numbers
- * use tabular figures. Phones should render a card list instead.
+ * Dense table primitives for desktop lists (inventory, purchases), straight on
+ * the page. Phones should render a list of rows instead.
  *
  *   <Table aria-label="Spools">
  *     <THead><TRow><SortHeader label="Remaining" href={hrefWithParam(...)} active direction="asc" /></TRow></THead>
@@ -19,7 +19,7 @@ export { hrefWithParam } from "./data-table-logic";
  */
 export function Table({ className, children, ...props }: ComponentProps<"table">) {
   return (
-    <div className="surface relative overflow-x-auto">
+    <div className="data-table-wrap">
       <table className={cn("data-table", className)} {...props}>
         {children}
       </table>

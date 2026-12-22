@@ -23,8 +23,9 @@ async function snap(page: Page, testInfo: TestInfo, name: string): Promise<void>
 }
 
 async function dismissToasts(page: Page): Promise<void> {
-  const close = page.locator(".toast-region .toast-close");
-  while ((await close.count()) > 0) await close.first().click();
+  const close = page.locator(".toast-region .toast:not([data-leaving]) .toast-close");
+  // One may leave by itself just then.
+  while ((await close.count()) > 0) await close.first().click({ timeout: 1000 }).catch(() => {});
 }
 
 /** Every visible button in `scope` is at least 44 px tall (phone tap targets). */

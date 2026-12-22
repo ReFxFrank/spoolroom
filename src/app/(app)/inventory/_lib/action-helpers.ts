@@ -8,11 +8,11 @@ import { isInventoryError, logUnexpectedError } from "@/lib/inventory/errors";
 /** ActionState plus a destination the client navigates to after showing its toast. */
 export type NavigatingActionState = ActionState & { redirectTo?: string };
 
-/** Maps a thrown error to ActionState: InventoryError messages are written for the owner; anything else is a bug. */
+/** Maps a thrown error to ActionState: InventoryError messages are written for people; anything else is a bug. */
 export function failureState(error: unknown, formData?: FormData): ActionState {
   const values = formData ? formValues(formData) : undefined;
   if (isInventoryError(error)) return actionFail(error.message, error.fieldErrors, values);
-  // No form values or SQL parameters in the log: they may hold notes the owner typed.
+  // No form values or SQL parameters in the log: they may hold someone's notes.
   logUnexpectedError("inventory", error);
   return actionFail("Something went wrong and nothing was saved. Try again.", undefined, values);
 }

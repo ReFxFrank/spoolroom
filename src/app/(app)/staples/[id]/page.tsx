@@ -8,7 +8,7 @@ import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { groupStockText } from "@/components/staples/any-brand-card";
 import { StapleGroupForm } from "@/components/staples/staple-group-form";
 import { Swatch } from "@/components/swatch";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Section } from "@/components/ui/section";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pill } from "@/components/ui/status-pill";
 import { getDb } from "@/db/client";
@@ -49,18 +49,17 @@ async function StapleGroupView({
       <PageHeader
         title={`${g.typeLabel} ${g.colorLabel}`}
         description={`Any brand. ${stapleRuleText(g)}.`}
-        actions={g.low ? <Pill tone="amber">Low</Pill> : null}
+        actions={g.low ? <Pill tone="hot">Low</Pill> : null}
       />
       {created ? (
-        <p role="status" className="surface-raised mb-4 p-3 text-sm text-fg">
+        <p role="status" className="mb-4 text-sm font-semibold text-fg">
           Saved. Every {g.typeLabel} {g.colorLabel} counts now, whichever brand.
         </p>
       ) : null}
-      <div className="flex flex-col gap-4">
-        <Card aria-labelledby="group-rule">
-          <CardTitle id="group-rule">Rule</CardTitle>
-          <p className="muted mt-1 mb-3 text-sm tabular" data-testid="group-now">
-            {g.low ? <span className="font-medium text-fg">Low now: </span> : "Now: "}
+      <div className="flex flex-col gap-9">
+        <Section title="Rule">
+          <p className="muted mb-3 text-sm tabular" data-testid="group-now">
+            {g.low ? <span className="font-semibold text-hot">Low now: </span> : "Now: "}
             {groupStockText(g)}
           </p>
           <p className="muted -mt-2 mb-3 text-sm tabular" data-testid="group-forecast">
@@ -72,24 +71,23 @@ async function StapleGroupView({
             minGrams={g.minGrams}
             minDays={g.minDays ?? null}
           />
-        </Card>
+        </Section>
 
-        <Card aria-labelledby="group-products">
-          <CardTitle id="group-products">Matching products</CardTitle>
-          <p className="muted mt-1 text-sm">
+        <Section title="Matching products">
+          <p className="muted text-sm">
             Every product of type {g.typeLabel} named &ldquo;{g.colorLabel}&rdquo; (archived ones don&apos;t count). The shopping list
             suggests the one you bought last.
           </p>
           {g.products.length === 0 ? (
             <p className="mt-3 text-sm text-fg">No product matches yet. Add one in the Catalog and it counts here.</p>
           ) : (
-            <ul className="mt-2 flex flex-col divide-y divide-line" data-testid="group-products">
+            <ul className="rows mt-2" data-testid="group-products">
               {g.products.map((p, i) => (
                 <li key={p.productId} className="flex items-center justify-between gap-3 py-2.5">
                   <Link href={`/catalog/${p.productId}`} className="-mx-2 flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-1 rounded-md px-2 hover:bg-hover">
                     <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
                       {p.label}
-                      {i === 0 ? <Pill tone="blue">Bought last</Pill> : null}
+                      {i === 0 ? <Pill tone="quiet">Bought last</Pill> : null}
                     </span>
                     <Swatch name={p.colorName} hex={p.swatchHex} size="sm" layout="inline" />
                     <span className="text-xs text-fg-muted tabular">
@@ -113,7 +111,7 @@ async function StapleGroupView({
               ))}
             </ul>
           )}
-        </Card>
+        </Section>
       </div>
     </div>
   );

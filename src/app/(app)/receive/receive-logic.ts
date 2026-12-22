@@ -220,9 +220,9 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/** The scanner overlay caption: "Receiving — 3 items", plus what the last read did. */
+/** The scanner overlay caption: "Receiving 3 items", plus what the last read did. */
 export function scanCaption(lines: readonly ReceiveLine[], last?: string | null): string {
-  const base = `Receiving — ${plural(draftSpoolCount(lines), "item")}`;
+  const base = `Receiving ${plural(draftSpoolCount(lines), "item")}`;
   return last ? `${base} · ${last}` : base;
 }
 

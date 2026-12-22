@@ -22,8 +22,9 @@
  * - Third-party and Bambu filament are counted the same way: nothing here reads Bambu fields.
  */
 import "server-only";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { brands, products, purchases, spools, usageEvents } from "@/db/schema/inventory";
+import { printerSyncPrintJobs } from "@/db/schema/printer-sync";
 import type { DbLike } from "@/lib/inventory/db";
 import { foldText, pickerSwatchHex, productLabel } from "@/lib/inventory/product-search";
 import { computeTotalCents } from "@/lib/inventory/purchases";
@@ -360,6 +361,60 @@ export function mostUsedColors(db: DbLike, range: StatsRange, uses = usageEntrie
   return { colors, productCount: ranked.length };
 }
 
+export interface ColorMonths extends Omit<ColorUse, "grams" | "material"> {
+  months: { month: string; grams: number }[];
+  totalG: number;
+}
+
+export interface ColorUseByMonth {
+  /** The most used first, at most TOP_COLORS: the same ones as mostUsedColors. */
+  colors: ColorMonths[];
+  /** Everything else together; null when there is nothing else. */
+  other: { months: { month: string; grams: number }[]; totalG: number } | null;
+  totals: { month: string; grams: number }[];
+  totalG: number;
+}
+
+/**
+ * Grams used per month by color in the range. By product: the same name and hex from two brands
+ * stay two entries.
+ */
+export function gramsByColorMonth(db: DbLike, range: StatsRange, uses = usageEntries(db), top = mostUsedColors(db, range, uses)): ColorUseByMonth {
+  const index = new Map(range.months.map((m, i) => [m, i]));
+  const rows = new Map<number | "other", number[]>();
+  const kept = new Set(top.colors.map((c) => c.productId));
+  const sums = range.months.map(() => 0);
+  for (const u of uses) {
+    const i = index.get(u.month);
+    if (i === undefined) continue;
+    const key = kept.has(u.productId) ? u.productId : "other";
+    const row = rows.get(key) ?? range.months.map(() => 0);
+    row[i] += u.grams;
+    sums[i] += u.grams;
+    rows.set(key, row);
+  }
+  const series = (row: readonly number[]) => ({
+    months: range.months.map((month, i) => ({ month, grams: round1(row[i]) })),
+    totalG: round1(row.reduce((a, b) => a + b, 0)),
+  });
+  const rest = rows.get("other");
+  const other = rest ? series(rest) : null;
+  const all = series(sums);
+  return {
+    colors: top.colors.map((c) => ({
+      productId: c.productId,
+      label: c.label,
+      brandName: c.brandName,
+      colorName: c.colorName,
+      hex: c.hex,
+      ...series(rows.get(c.productId)!),
+    })),
+    other: other && other.totalG > 0 ? other : null,
+    totals: all.months,
+    totalG: all.totalG,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Summary row
 // ---------------------------------------------------------------------------
@@ -424,10 +479,24 @@ export interface StatsData {
   materials: MaterialUseByMonth;
   brands: BrandCost[];
   colors: TopColors;
+  /** The same colors month by month. */
+  colorMonths: ColorUseByMonth;
+  /** Prints started this calendar month (print history). */
+  printsThisMonth: number;
   /** Prints started in the range (print history): count, grams and filament cost. */
   prints: PrintsSummary;
   /** Nothing to show anywhere: no spools on hand, no dated spend and no use ever. */
   empty: boolean;
+}
+
+/** How many prints started in [start, end). */
+export function printsStartedIn(db: DbLike, window: { start: Date; end: Date }): number {
+  const row = db
+    .select({ n: sql<number>`count(*)` })
+    .from(printerSyncPrintJobs)
+    .where(and(gte(printerSyncPrintJobs.startedAt, window.start.getTime()), lt(printerSyncPrintJobs.startedAt, window.end.getTime())))
+    .get();
+  return Number(row?.n ?? 0);
 }
 
 /** Oldest dated purchase, priced spool or non-initial usage event (epoch ms), for "All time". */
@@ -450,13 +519,16 @@ export function buildStats(db: DbLike, rangeKey: StatsRangeKey, now: Date = new 
   const earliest = earliestActivity(db, money);
   const range = resolveStatsRange(rangeKey, now, earliest);
   const summary = statsSummary(db, now, money, uses);
+  const colors = mostUsedColors(db, range, uses);
   return {
     range,
     summary,
     spend: spendByMonth(db, range, money),
     materials: gramsByMaterialMonth(db, range, uses),
     brands: costPerKgByBrand(db, range, money),
-    colors: mostUsedColors(db, range, uses),
+    colors,
+    colorMonths: gramsByColorMonth(db, range, uses, colors),
+    printsThisMonth: printsStartedIn(db, { start: monthStart(now), end: monthStart(now, 1) }),
     prints: printsSummary(db, range, summary.currency),
     empty: earliest === null && summary.spoolsOnHand === 0,
   };

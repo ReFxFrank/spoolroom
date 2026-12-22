@@ -14,17 +14,7 @@ export function SetupForm() {
 
   return (
     <div className="space-y-6">
-      <ol className="flex items-center gap-2 text-xs" aria-label="Setup steps">
-        <li className="flex items-center gap-1.5 font-medium" aria-current="step">
-          <span className="grid size-5 place-items-center rounded-full bg-hotend text-[11px] font-semibold text-on-hotend">1</span>
-          Password
-        </li>
-        <li aria-hidden className="h-px flex-1 bg-line" />
-        <li className="muted flex items-center gap-1.5">
-          <span className="grid size-5 place-items-center rounded-full border border-line-strong text-[11px] font-semibold">2</span>
-          Passkey
-        </li>
-      </ol>
+      <p className="muted text-sm">1 of 2: password, then a passkey</p>
 
       <form action={formAction} className="space-y-4" noValidate>
         <input type="text" name="username" value="spoolroom" autoComplete="username" readOnly hidden />

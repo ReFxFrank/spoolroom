@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 /** Light canvas (--canvas in globals.css); the layout adds a dark theme-color for dark mode. */
-const BACKGROUND = "#f6f6f4";
+const BACKGROUND = "#e4e5e5";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

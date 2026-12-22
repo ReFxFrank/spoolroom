@@ -40,7 +40,9 @@ export function GeneralForm({ currency, defaultVendor }: { currency: string; def
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
+        <SubmitButton variant="secondary" pendingLabel="Saving…">
+          Save
+        </SubmitButton>
         <FormMessage state={state} />
       </div>
     </form>

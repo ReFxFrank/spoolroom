@@ -5,7 +5,6 @@
  */
 import { defaultWeightText, parseNetWeight, type CatalogColorPick } from "@/components/catalog-picker/catalog-picker-logic";
 import { normalizeHexInput } from "@/components/forms/hex";
-import type { PillTone } from "@/components/ui/status-pill";
 import type { CatalogFormat, CatalogPick, CatalogSelection } from "@/lib/catalog/types";
 import { worstCaseReservationCents } from "@/lib/label-photo/cost";
 import {
@@ -38,12 +37,6 @@ export const CONFIDENCE_LABEL: Readonly<Record<ConfidenceLevel, string>> = {
   high: "High",
   check: "Check",
   none: "Not found",
-};
-
-export const CONFIDENCE_TONE: Readonly<Record<ConfidenceLevel, PillTone>> = {
-  high: "green",
-  check: "amber",
-  none: "muted",
 };
 
 // ---------------------------------------------------------------------------

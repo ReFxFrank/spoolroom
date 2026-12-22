@@ -1,0 +1,761 @@
+/* Printers. The shared classes are in ../globals.css, the rules in docs/design-system.md. */
+@layer components {
+  .printers {
+    display: flex;
+    flex-direction: column;
+    gap: 2.75rem;
+  }
+
+  /* As many printers side by side as have room for their AMS. */
+  .printers-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+    gap: 3.25rem 1.5rem;
+  }
+
+  .printers-one {
+    min-width: 0;
+    container-type: inline-size;
+  }
+
+  /* Two lists side by side where there is room. */
+  .printers-below {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 2.75rem 1.5rem;
+  }
+
+  /* A word after a name that isn't part of it: a spool's code, a printer's model. */
+  .printers-aside {
+    font-weight: 450;
+    color: var(--fg-2);
+  }
+
+  /* A dot, its hex and what it is, on one line while there is room. */
+  .printers-hexline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+  }
+
+  .printers-hexline .swatch-hex {
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .printers-hexline .swatch-dot {
+    margin-block: 0.28125rem;
+  }
+
+  /* ----------------------------------------------------------- the print */
+
+  .printers-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+  }
+
+  .printers-head-text {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+
+  .printers-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.5rem;
+  }
+
+  .printers-print {
+    display: block;
+    width: fit-content;
+    margin-top: 0.125rem;
+    color: var(--fg);
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  @media (hover: hover) {
+    a.printers-print:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+  }
+
+  /* A line of text, but a finger's height to tap. */
+  a.printers-print {
+    position: relative;
+  }
+
+  a.printers-print::after {
+    content: "";
+    position: absolute;
+    inset: -0.75rem -0.25rem;
+  }
+
+  .printers-when {
+    margin-top: 0.1875rem;
+  }
+
+  .printers-when > strong {
+    font-weight: 640;
+    color: var(--fg);
+  }
+
+  .printers-when > span {
+    white-space: nowrap;
+  }
+
+  /* A state in a word stands where the percent would, and may wrap. */
+  .printers-big > .figure[data-word] {
+    --figure: 2rem;
+    line-height: 1;
+    font-stretch: 108%;
+    letter-spacing: -0.035em;
+  }
+
+  /* Where it was when it last answered. */
+  .printers-big[data-stale] > .figure {
+    color: var(--fg-muted);
+  }
+
+  .printers-bar {
+    margin-top: 0.875rem;
+  }
+
+  /* The percent rolls up and the bar fills once: not again when a kept page comes back. */
+  @starting-style {
+    .printers-list:not([data-opened]) .printers-bar .gauge-fill {
+      width: 0 !important;
+    }
+
+    .printers-list[data-opened] .reel-strip[data-roll] {
+      transform: translateY(calc(var(--digit, 0) * -10%));
+    }
+  }
+
+  /* --------------------------------------------- the AMS and what is beside it */
+
+  .printers-body {
+    display: grid;
+    gap: 1.625rem;
+  }
+
+  .printers-units {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    min-width: 0;
+  }
+
+  .printers-unit:first-child {
+    margin-top: 1.25rem;
+  }
+
+  @container (width >= 48rem) {
+    .printers-body {
+      grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
+      gap: 3.5rem;
+    }
+
+    .printers-beside {
+      padding-top: 2.5rem;
+    }
+  }
+
+  .printers-beside {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    min-width: 0;
+    container-type: inline-size;
+  }
+
+  /*
+   * As wide as its block, and everything else in hundredths of that (cqi): the --ams- figures come
+   * from ams-picture.tsx.
+   */
+  .printers-ams {
+    width: 100%;
+    max-width: 30rem;
+    container-type: inline-size;
+  }
+
+  .printers-ams-in {
+    display: grid;
+  }
+
+  .printers-ams-in > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  /* Reaches above the spools: one that comes or goes fades there instead of being cut off. */
+  .printers-ams-scene {
+    height: var(--ams-box);
+    margin: calc(-1 * var(--ams-over)) calc(-1 * var(--ams-side)) calc(var(--ams-high) + var(--ams-over) - var(--ams-box));
+    pointer-events: none;
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--ams-over));
+  }
+
+  .printers-bays {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, var(--ams-bay));
+    justify-content: center;
+  }
+
+  .printers-bays > li {
+    display: grid;
+    min-width: 0;
+  }
+
+  .printers-bay {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    padding: calc(var(--ams-high) + 0.625rem) 0.125rem 0.5rem;
+    border-radius: 1rem;
+    color: inherit;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    text-align: center;
+  }
+
+  button.printers-bay {
+    cursor: pointer;
+  }
+
+  .printers-bay:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* The slot's number on the front of the tray: lit while the printer feeds from it. */
+  .printers-lamp {
+    --lamp: #ffffff;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 999px;
+    background-color: var(--spool-tray-dark);
+    color: var(--lamp);
+    font-size: 0.75rem;
+    line-height: 1;
+    font-weight: 640;
+    transition:
+      background-color var(--dur) var(--ease-out),
+      box-shadow var(--dur) var(--ease-out),
+      transform var(--dur-fast) var(--ease-out);
+  }
+
+  .printers-bay > .printers-lamp {
+    position: absolute;
+    top: var(--ams-lamp);
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .printers-lamp[data-on] {
+    background-color: var(--lamp);
+    color: var(--spool-tray-dark);
+  }
+
+  /* Its filament is still in the hotend, but nothing is printing. */
+  .printers-lamp[data-loaded] {
+    box-shadow: inset 0 0 0 1.5px var(--lamp);
+  }
+
+  .printers-grams {
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    font-weight: 640;
+    letter-spacing: -0.005em;
+    color: var(--fg);
+    white-space: nowrap;
+  }
+
+  /* Digits this small need air between the strip's lines, or the next one's top edge shows. */
+  .printers-grams .rolling-line {
+    line-height: 1;
+  }
+
+  .printers-grams .reel {
+    height: 1em;
+  }
+
+  .printers-grams .reel-strip {
+    height: 10em;
+  }
+
+  .printers-grams[data-hot] {
+    color: var(--hot);
+  }
+
+  .printers-color {
+    font-size: 0.8125rem;
+    line-height: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--fg);
+    hyphens: auto;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  .printers-color[data-quiet] {
+    font-weight: 450;
+    color: var(--fg-2);
+  }
+
+  /* A hex stays in one piece; on the narrowest phones it moves together to fit its column. */
+  .printers-bay .swatch-hex,
+  .printers-holder .swatch-hex {
+    white-space: nowrap;
+  }
+
+  @container (18.5rem <= width < 21rem) {
+    .printers-bay .swatch-hex {
+      gap: 0.125rem;
+      letter-spacing: -0.02em;
+    }
+  }
+
+  .printers-hexes {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .printers-holder .printers-hexes {
+    flex-flow: row wrap;
+    gap: 0 0.375rem;
+  }
+
+  .printers-code {
+    color: var(--fg-2);
+    overflow-wrap: anywhere;
+  }
+
+  /* Too narrow for four columns of text (a watch, 200 % text): the slots become rows under the AMS. */
+  @container (width < 18.5rem) {
+    .printers-bays {
+      grid-template-columns: minmax(0, 1fr);
+      padding-top: calc(var(--ams-high) + 0.75rem);
+    }
+
+    .printers-bays > li {
+      border-top: 1px solid var(--line);
+    }
+
+    .printers-bay {
+      flex-flow: row wrap;
+      align-items: baseline;
+      gap: 0 0.5rem;
+      min-height: 2.75rem;
+      padding: 0.625rem 0 0.625rem 1.875rem;
+      border-radius: 0.5rem;
+      text-align: left;
+    }
+
+    .printers-bay > .printers-lamp {
+      --lamp: var(--on-ink);
+      top: 1.25rem;
+      left: 0.6875rem;
+      background-color: var(--sunken);
+      color: var(--fg);
+    }
+
+    .printers-bay > .printers-lamp[data-on] {
+      background-color: var(--ink);
+      color: var(--on-ink);
+    }
+
+    .printers-bay > .printers-lamp[data-loaded] {
+      box-shadow: inset 0 0 0 1.5px var(--ink);
+    }
+  }
+
+  /* ------------------------------------------- one place: a spool on its holder */
+
+  .printers-holder {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    width: 100%;
+    max-width: 30rem;
+    min-height: 2.75rem;
+    padding-block: 0.625rem;
+    border-top: 1px solid var(--line);
+    color: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    text-align: left;
+  }
+
+  button.printers-holder {
+    cursor: pointer;
+  }
+
+  .printers-holder-scene {
+    flex: none;
+    width: 5.5rem;
+    height: 5.5rem;
+  }
+
+  .printers-holder-text {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.625rem;
+    min-width: 0;
+  }
+
+  .printers-holder-name {
+    flex: 1 0 auto;
+    max-width: 100%;
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    color: var(--fg);
+  }
+
+  .printers-holder-scene ~ .printers-holder-text .printers-holder-name {
+    flex-basis: 100%;
+    font-size: inherit;
+    line-height: inherit;
+    font-weight: 450;
+    color: var(--fg-2);
+  }
+
+  .printers-break {
+    display: none;
+  }
+
+  .printers-holder-scene ~ .printers-holder-text .printers-break {
+    display: block;
+    flex-basis: 100%;
+  }
+
+  .printers-holder .printers-color {
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+  }
+
+  .printers-holder .swatch-hex,
+  .printers-holder .printers-code {
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  /* ----------------------------------------------- what is wrong with a slot */
+
+  .printers-notes {
+    max-width: 30rem;
+    margin-top: 0.75rem;
+  }
+
+  .printers-note {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-block: 0.75rem;
+  }
+
+  /* The line over it is thick under the bay it is about. */
+  .printers-note[data-points]::before {
+    content: "";
+    position: absolute;
+    top: -2px;
+    left: calc(50% + (var(--bay) - 1.5) * var(--ams-bay));
+    width: 2.25rem;
+    height: 3px;
+    border-radius: 2px;
+    background-color: var(--fg);
+    transform: translateX(-50%);
+  }
+
+  @container (width < 18.5rem) {
+    .printers-note {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .printers-note[data-points]::before {
+      content: none;
+    }
+  }
+
+  /* --------------------------------------------------------------- facts */
+
+  .printers-facts {
+    display: grid;
+    grid-template-columns: minmax(6.75rem, auto) minmax(0, 1fr);
+    gap: 1.25rem 1.5rem;
+  }
+
+  @container (width < 18.5rem) {
+    .printers-facts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @container (width < 26rem) {
+    .printers-facts[data-several] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .printers-fact-title {
+    margin-bottom: 0.25rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    font-weight: 600;
+    color: var(--fg);
+  }
+
+  .printers-fact-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    margin-block: -0.8125rem;
+    padding-block: 0.8125rem;
+  }
+
+  .printers-fact {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4375rem;
+    padding-block: 0.1875rem;
+    color: var(--fg-2);
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+
+  .printers-fact > svg {
+    flex: none;
+    width: 0.9375rem;
+    height: 0.9375rem;
+    margin-top: 0.09375rem;
+    stroke-width: 1.75;
+  }
+
+  /* A finger needs more room than a line of text. */
+  @media (max-width: 63.99rem) {
+    .printers-fact {
+      align-items: center;
+      min-height: 2.75rem;
+      padding-block: 0;
+    }
+
+    .printers-fact > svg {
+      margin-top: 0;
+    }
+
+    .printers-fact-title {
+      margin-bottom: 0;
+    }
+
+    .printers-fact > a {
+      display: flex;
+      align-items: center;
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
+
+    .printers-fact > .printers-fact-change {
+      justify-content: flex-end;
+    }
+  }
+
+  @media (hover: hover) {
+    .printers-fact > a:hover {
+      color: var(--fg);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+  }
+
+  .printers-fact-change {
+    flex: none;
+    color: var(--fg);
+    font-weight: 600;
+  }
+
+  .printers-fact-main {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  /* ---------------------------------------------------------- the last line */
+
+  .printers-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 1rem;
+    border-top: 1px solid var(--line);
+    padding-top: 0.125rem;
+  }
+
+  .printers-foot-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+  }
+
+  .printers-foot-links .more-link {
+    margin-right: 0;
+    font-size: 0.8125rem;
+  }
+
+  .printers-foot-links button.more-link:disabled {
+    color: var(--fg-muted);
+  }
+
+  /* ----------------------------------------------------------- questions */
+
+  .printers-question {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    padding-block: 1.125rem;
+  }
+
+  .printers-choices {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  /* What the AMS saw, next to what it may be. */
+  .printers-sides {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 24rem));
+    gap: 0.5rem 2rem;
+  }
+
+  .printers-side {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .printers-radio {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    cursor: pointer;
+  }
+
+  .printers-radio > input {
+    flex: none;
+  }
+
+  /* ------------------------------------------------------------- banners */
+
+  .printers-banner {
+    --here: var(--surface);
+    --control: var(--raised);
+    display: flex;
+    gap: 0.75rem;
+    padding: 1rem 1.125rem;
+    border-radius: var(--radius);
+    background-color: var(--surface);
+  }
+
+  .printers-banner[data-tone="danger"] {
+    background-color: var(--hot-soft);
+  }
+
+  .printers-banner > svg {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-top: 0.0625rem;
+  }
+
+  /* -------------------------------------------------------------- sheets */
+
+  .printers-pick-value[data-hot] {
+    color: var(--hot);
+  }
+
+  .printers-sheet-spool {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+
+  .printers-sheet-spool > :last-child {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+
+  .printers-sheet-spool .item-picture {
+    width: 6.5rem;
+    height: 6.5rem;
+  }
+
+  /* -------------------------------------------------- nothing here, not yet */
+
+  .printers-none {
+    display: grid;
+    gap: 1.5rem;
+    max-width: 30rem;
+    padding-top: 1rem;
+  }
+
+  /* No spools, so no room for them above the tray. */
+  .printers-none .printers-ams {
+    margin-top: -24%;
+  }
+
+  @media (min-width: 64rem) {
+    .printers-none {
+      grid-template-columns: 26rem minmax(0, 1fr);
+      gap: 4rem;
+      align-items: center;
+      max-width: none;
+    }
+  }
+
+  .printers-skeleton-ams {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    width: 100%;
+    max-width: 30rem;
+    aspect-ratio: 100 / 67.2;
+    margin-top: 1.25rem;
+  }
+
+  .printers-skeleton-bays {
+    display: grid;
+    grid-template-columns: repeat(4, 22.24%);
+    justify-content: center;
+    max-width: 30rem;
+    margin-top: 1rem;
+  }
+}

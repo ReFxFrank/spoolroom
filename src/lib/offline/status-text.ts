@@ -15,6 +15,11 @@ function changes(n: number): string {
   return n === 1 ? "1 change" : `${n} changes`;
 }
 
+/** Only passing by ("Syncing…", "Synced"): shown over the page, so it never pushes it down. */
+export function isPassing(text: string): boolean {
+  return text === "Syncing…" || text === "Synced";
+}
+
 /** The status line, or null when there is nothing to say (online, nothing waiting). */
 export function syncStatusText(
   s: Pick<OfflineState, "ready" | "online" | "entries" | "syncing" | "needsSignIn" | "snapshotAt" | "syncedAt">,

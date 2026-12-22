@@ -1,11 +1,11 @@
 "use client";
 
-import { AlertTriangle, BookOpenCheck, Check, PackageSearch, X } from "lucide-react";
+import { AlertTriangle, Check, PackageSearch, X } from "lucide-react";
 import { LabelPhotoButton } from "@/components/label-photo/label-photo-button";
 import type { LabelConfirmed } from "@/components/label-photo/label-photo-logic";
 import { catalogDetail, catalogHeading, catalogProvenance, packagingHint } from "@/components/scan-flow/flow-logic";
 import { ProductThumb } from "@/components/pictures/product-thumb";
-import { Swatch } from "@/components/swatch";
+import { cleanHexes, Swatch, SwatchDisc } from "@/components/swatch";
 import { Field, Input, NumberInput } from "@/components/forms/field";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented";
@@ -108,23 +108,19 @@ export function ReceiveLineRow({
     <li
       aria-labelledby={titleId}
       data-line-key={line.key}
-      className={cn(
-        "flex flex-col gap-3 px-4 py-4 transition-colors duration-700",
-        fresh && "bg-hotend-soft duration-150",
-        !shown && "bg-sunken",
-      )}
+      className={cn("receive-line", fresh && "receive-line-fresh")}
       data-testid={catalog ? "receive-catalog-line" : undefined}
     >
-      <div className="flex items-start gap-3">
+      <div className="receive-item">
         {product ? (
-          <ProductThumb product={product} picture={product.picture} />
+          <ProductThumb product={product} picture={product.picture} size="md" />
         ) : chosen ? (
-          <ProductThumb product={{ storeHex: null, colorHexes: chosen.hexes.length ? chosen.hexes : chosen.hex ? [chosen.hex] : [], format: chosen.format }} picture={null} />
+          <ProductThumb product={{ storeHex: null, colorHexes: chosen.hexes.length ? chosen.hexes : chosen.hex ? [chosen.hex] : [], format: chosen.format ?? catalog?.packFormat, line: chosen.line, material: chosen.material }} picture={null} size="md" />
         ) : null}
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="receive-item-text flex min-w-0 flex-col gap-1.5">
           <p id={titleId} className="flex min-w-0 items-baseline gap-2">
-            <span className="shrink-0 text-xs text-fg-muted tabular">{index + 1}.</span>
-            <span className="truncate text-sm font-medium text-fg">
+            <span className="shrink-0 text-sm text-fg-muted tabular">{index + 1}.</span>
+            <span className={cn("min-w-0 font-semibold break-words text-fg", !shown && "text-lg")}>
               {shown ? name : catalog ? "Which color is it?" : "Needs a product"}
             </span>
             {!shown && line.quantity > 1 ? (
@@ -132,16 +128,16 @@ export function ReceiveLineRow({
             ) : null}
           </p>
           {product ? (
-            <Swatch name={product.colorName} hex={pickerSwatchHex(product)} size="sm" layout="inline" />
+            <ColorOf name={product.colorName} hex={pickerSwatchHex(product)} />
           ) : chosen ? (
             <>
-              <Swatch name={chosen.colorName} hex={choiceHex(chosen)} size="sm" layout="inline" />
-              <p className="muted text-xs">{catalogDetail(chosen, chosen.netWeightG, catalogPackFormat(line))}</p>
+              <ColorOf name={chosen.colorName} hex={choiceHex(chosen)} />
+              <p className="muted text-sm">{catalogDetail(chosen, chosen.netWeightG, catalogPackFormat(line))}</p>
             </>
           ) : null}
           {barcode ? (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
-              <span className="mono">{barcode.display}</span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted">
+              <span className="mono break-all">{barcode.display}</span>
               <BarcodeNote line={line} />
             </div>
           ) : null}
@@ -185,19 +181,18 @@ export function ReceiveLineRow({
                   <input
                     type="radio"
                     name={`catalog-${line.key}`}
-                    className="size-5 shrink-0 accent-[var(--hotend)]"
+                    className="size-5 shrink-0"
                     checked={catalog.chosenId === c.catalogItemId}
                     onChange={() => onChooseCatalog(c.catalogItemId)}
                   />
                   <Swatch name={c.colorName} hex={choiceHex(c)} size="xs" layout="inline" />
-                  <span className="muted min-w-0 truncate text-xs">{catalogHeading(c)}</span>
+                  <span className="muted min-w-0 text-sm break-words">{catalogHeading(c)}</span>
                 </label>
               ))}
             </fieldset>
           ) : null}
-          <p className="flex items-start gap-2 text-xs text-fg-2" data-testid="receive-catalog-provenance">
-            <BookOpenCheck className="mt-0.5 size-3.5 shrink-0 text-fg-muted" aria-hidden="true" />
-            <span>{catalogProvenance(chosen ?? catalog.candidates[0])} Saved as a product when you save.</span>
+          <p className="text-sm text-fg-2" data-testid="receive-catalog-provenance">
+            {catalogProvenance(chosen ?? catalog.candidates[0])} Saved as a product when you save.
           </p>
           {chosen && chosen.format === null ? (
             <Field label="Packaging" hint={packagingHint(chosen, "receive")}>
@@ -210,7 +205,7 @@ export function ReceiveLineRow({
               />
             </Field>
           ) : null}
-          <Button size="sm" variant="ghost" className="self-start" onClick={onPickProduct} disabled={busy}>
+          <Button size="sm" variant="ghost" className="-ml-3 self-start" onClick={onPickProduct} disabled={busy}>
             <PackageSearch className="size-4" aria-hidden="true" />
             Not this? Pick the product
           </Button>
@@ -229,12 +224,12 @@ export function ReceiveLineRow({
                   <button
                     key={s.id}
                     type="button"
-                    className="chip max-w-full gap-2 pl-2.5"
+                    className="chip max-w-full flex-wrap gap-x-2 gap-y-1 rounded-[1.375rem] py-2 text-left whitespace-normal"
                     onClick={() => onSuggestion(s)}
                     disabled={busy}
                   >
                     <span className="shrink-0">{s.line?.trim() || s.material}</span>
-                    <Swatch name={s.colorName} hex={pickerSwatchHex(s)} size="xs" layout="inline" />
+                    <Swatch name={s.colorName} hex={pickerSwatchHex(s)} size="xs" layout="inline" wrap />
                   </button>
                 ))}
               </div>
@@ -258,42 +253,44 @@ export function ReceiveLineRow({
           <p className="field-hint mt-0">The code is saved with the product, so the next box scans instantly.</p>
         </div>
       ) : !shown ? null : (
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3">
-          <Field
-            label="Spools"
-            error={errors.quantity}
-            hint={ticked > 0 ? `${ticked} from the order, ${line.quantity - ticked} new` : undefined}
-          >
+        <div className="flex flex-col gap-1">
+          <div className="receive-figures">
             <QuantityStepper
               name={`quantity-${line.key}`}
+              aria-label={`Spools of ${name}`}
               value={line.quantity}
               onChange={onQuantity}
               min={1}
               max={MAX_LINE_QUANTITY}
             />
-          </Field>
-          <Field label="Price per spool" optional error={errors.pricePaidCents}>
-            <NumberInput
-              name={`price-${line.key}`}
-              unit={moneyUnit}
-              value={line.priceText}
-              onChange={(e) => onPrice(e.target.value)}
-              placeholder="0.00"
-              enterKeyHint="done"
-            />
-          </Field>
-          <Field label="Batch number" optional error={errors.batchNumber} className="col-span-2">
-            <Input
-              name={`batch-${line.key}`}
-              value={line.batchNumber}
-              onChange={(e) => onBatch(e.target.value)}
-              maxLength={120}
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              enterKeyHint="done"
-            />
-          </Field>
+            <Field label="Price per spool" optional error={errors.pricePaidCents} className="receive-price">
+              <NumberInput
+                name={`price-${line.key}`}
+                unit={moneyUnit}
+                value={line.priceText}
+                onChange={(e) => onPrice(e.target.value)}
+                placeholder="0.00"
+                enterKeyHint="done"
+              />
+            </Field>
+          </div>
+          {errors.quantity ? <p className="field-error mt-0">{errors.quantity}</p> : null}
+          {ticked > 0 ? <p className="field-hint mt-0">{`${ticked} from the order, ${line.quantity - ticked} new`}</p> : null}
+          <details open={line.batchNumber !== "" || Boolean(errors.batchNumber) || undefined}>
+            <summary className="scan-more">Batch number</summary>
+            <Field label="Batch number" optional error={errors.batchNumber} className="pb-2">
+              <Input
+                name={`batch-${line.key}`}
+                value={line.batchNumber}
+                onChange={(e) => onBatch(e.target.value)}
+                maxLength={120}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                enterKeyHint="done"
+              />
+            </Field>
+          </details>
         </div>
       )}
 
@@ -305,15 +302,15 @@ export function ReceiveLineRow({
             const checked = line.markOrderedSpoolIds.includes(s.id);
             const blocked = checked ? orderedSpoolBlocker(s, session) : null;
             return (
-              <label key={s.id} className="flex min-h-11 cursor-pointer items-center gap-3 lg:min-h-9">
+              <label key={s.id} className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 lg:min-h-9">
                 <input
                   type="checkbox"
-                  className="size-5 shrink-0 accent-[var(--hotend)]"
+                  className="size-5 shrink-0"
                   checked={checked}
                   onChange={() => onToggleOrdered(s.id)}
                 />
-                <span className="mono text-xs text-fg-2">{s.code}</span>
-                <span className="truncate text-sm text-fg-muted">
+                <span className="mono shrink-0 text-xs text-fg-2">{s.code}</span>
+                <span className="min-w-0 text-sm break-words text-fg-muted">
                   {s.orderNumber ? `Order ${s.orderNumber}` : s.purchaseId ? "On a purchase" : "No order"}
                   {s.vendor ? ` · ${s.vendor}` : ""}
                 </span>
@@ -344,19 +341,29 @@ export function ReceiveLineRow({
   );
 }
 
+/** Disc and hex; the line's title just above ends with the color's name. */
+function ColorOf({ name, hex }: { name: string; hex: string | readonly string[] | null }) {
+  return (
+    <span className="flex items-center gap-2 text-sm text-fg-2">
+      <SwatchDisc name={name} hex={hex} size="sm" />
+      <span className="mono min-w-0 [overflow-wrap:anywhere]">{cleanHexes(hex).join(" / ") || "No hex"}</span>
+    </span>
+  );
+}
+
 function BarcodeNote({ line }: { line: ReceiveLine }) {
   switch (line.barcodeStatus) {
     case "learn":
-      return <Pill tone="blue">{line.product ? "New code, saved with this product" : "New code"}</Pill>;
+      return <Pill>{line.product ? "New code, saved with this product" : "New code"}</Pill>;
     case "unverified":
-      return <Pill tone="amber">Catalog match</Pill>;
+      return <Pill tone="outline">Catalog match</Pill>;
     case "confirmed":
-      return <Pill tone="green">Confirmed</Pill>;
+      return <Pill>Confirmed</Pill>;
     case "catalog":
-      return <Pill tone="blue">Catalog match, saved with this color</Pill>;
+      return <Pill>Catalog match, saved with this color</Pill>;
     case "known":
       return line.product && line.barcodeProductId !== line.product.id ? (
-        <Pill tone="amber">Saved for another product</Pill>
+        <Pill tone="hot">Saved for another product</Pill>
       ) : null;
     default:
       return null;

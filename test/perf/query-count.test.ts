@@ -9,6 +9,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { products, purchases, SPOOL_STATUSES } from "@/db/schema/inventory";
 import { createStapleGroup } from "@/lib/inventory/staple-groups";
+import { loadMenuFacts } from "@/app/(app)/more/_lib/load-menu-facts";
 import { reorderAlerts } from "@/lib/accessories/service";
 import {
   alertDeliverySettled,
@@ -26,6 +27,8 @@ import { getPurchaseDetail } from "@/lib/inventory/purchases";
 import { listSpools } from "@/lib/inventory/spools";
 import { listUnlabeledSpools } from "@/lib/labels/data";
 import { homeSummary, listLowStock } from "@/lib/inventory/summary";
+import { lastPrints } from "@/lib/home/last-prints";
+import { onSaleProductIds } from "@/lib/sale-watch/service";
 import { dueSummary } from "@/lib/maintenance/service";
 import { productPictures } from "@/lib/pictures/service";
 import { getHomeStripView, getPrintersView } from "@/lib/printer-sync/view";
@@ -34,6 +37,8 @@ import { buildStats } from "@/lib/stats/service";
 import { buildHaState } from "@/lib/ha/state";
 import { dryingCardContext, finishDrying, listDryingHistory, listRunningSessions, needsDrying, recentDryingMethods, startDrying } from "@/lib/drying/service";
 import { spools } from "@/db/schema/inventory";
+import { loadReorderScreen } from "@/lib/reorder/service";
+import { stockSpools } from "@/lib/shopping/stock";
 import { inArray } from "drizzle-orm";
 import { getPrintDetail, listPrintModels, listPrints, printsForSpool } from "@/lib/prints/service";
 import { listFitModels, loadFitScreen } from "@/lib/prints/fit-service";
@@ -73,14 +78,33 @@ const SCREENS: Record<string, (t: TestDb) => unknown> = {
     listSpools(db, { q: "pla ivory", sort: "remaining_asc" }),
   // src/app/(app)/page.tsx
   home: ({ db }) => {
-    homeSummary(db, NOW);
-    getHomeStripView(db);
+    const summary = homeSummary(db, NOW);
+    lastPrints(
+      db,
+      getHomeStripView(db).printers.map((p) => p.serial),
+    );
+    productPictures(
+      db,
+      summary.recentSpools.map((s) => s.productId),
+    );
+    onSaleProductIds(db, NOW.getTime());
+    loadUpNext(db);
     dueSummary(db, NOW.getTime());
     reorderAlerts(db, NOW.getTime());
     openNozzleChecks(db);
     dryingCardContext(db, NOW.getTime());
     listRunningSessions(db);
     needsDrying(db, NOW.getTime());
+  },
+  // src/app/(app)/more/page.tsx
+  more: ({ db }) => loadMenuFacts(db, NOW),
+  // src/app/(app)/reorder/page.tsx
+  reorder: ({ db }) => {
+    const productIds = db.select({ id: products.id }).from(products).orderBy(products.id).limit(30).all().map((p) => p.id);
+    const screen = loadReorderScreen(db, { kind: "products", productIds });
+    stockSpools(db, productIds);
+    productPictures(db, productIds);
+    return screen;
   },
   // src/app/(app)/drying/page.tsx
   drying: ({ db }) => {

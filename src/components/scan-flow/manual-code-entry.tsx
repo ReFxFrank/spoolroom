@@ -29,9 +29,9 @@ export function ManualCodeEntry() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate aria-label="Type a code">
+    <form onSubmit={handleSubmit} noValidate aria-label="Type a code">
       <Field label="Code" htmlFor={id} hint="Digits under the barcode, or a spool ID like S-0042." error={error}>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Input
             id={id}
             name="code"
@@ -43,7 +43,7 @@ export function ManualCodeEntry() {
             autoCapitalize="characters"
             spellCheck={false}
             enterKeyHint="search"
-            className="flex-1"
+            className="min-w-32 flex-1"
           />
           <Button
             variant="secondary"
@@ -53,11 +53,11 @@ export function ManualCodeEntry() {
           >
             {mode === "numeric" ? "ABC" : "123"}
           </Button>
+          <Button type="submit" variant="primary" className="max-lg:w-full">
+            Look up code
+          </Button>
         </div>
       </Field>
-      <Button type="submit" variant="secondary" size="block">
-        Look up code
-      </Button>
     </form>
   );
 }

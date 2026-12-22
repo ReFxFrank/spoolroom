@@ -52,7 +52,9 @@ export function TaskForm({ action, task, targets, defaultTarget, submitLabel }: 
         <Input name="title" required maxLength={120} autoComplete="off" placeholder="Clean the nozzle wiper" defaultValue={fieldValue(state, "title") ?? task?.title ?? ""} />
       </Field>
       <Field label="Every" required hint="In print hours." error={fieldError(state, "intervalHours")}>
-        <NumberInput name="intervalHours" unit="h" defaultValue={fieldValue(state, "intervalHours") ?? (task ? String(task.intervalHours) : "")} placeholder="200" className="max-w-40" />
+        <div className="max-w-40">
+          <NumberInput name="intervalHours" unit="h" defaultValue={fieldValue(state, "intervalHours") ?? (task ? String(task.intervalHours) : "")} placeholder="200" />
+        </div>
       </Field>
       <Field
         label="Hours since it was last done"
@@ -60,7 +62,9 @@ export function TaskForm({ action, task, targets, defaultTarget, submitLabel }: 
         hint={task ? `Now ${Math.round(task.usedHours * 10) / 10} h. Fill in only to correct it; blank keeps counting.` : "0 or blank if you just did it."}
         error={fieldError(state, "hoursSinceDone")}
       >
-        <NumberInput name="hoursSinceDone" unit="h" defaultValue={fieldValue(state, "hoursSinceDone") ?? ""} className="max-w-40" />
+        <div className="max-w-40">
+          <NumberInput name="hoursSinceDone" unit="h" defaultValue={fieldValue(state, "hoursSinceDone") ?? ""} />
+        </div>
       </Field>
       <Field label="Notes" optional error={fieldError(state, "notes")}>
         <Textarea name="notes" maxLength={2000} defaultValue={fieldValue(state, "notes") ?? task?.notes ?? ""} />

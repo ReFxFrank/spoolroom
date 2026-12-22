@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { AMS_UNIT_KINDS, PRINTER_MODELS } from "@/db/schema/inventory";
 import { requireSession } from "@/lib/auth/session";
@@ -32,8 +31,6 @@ export default function NewPrinterPage() {
 async function NewPrinter() {
   await requireSession();
   return (
-    <Card>
-      <PrinterForm action={createPrinterAction} models={MODEL_SUGGESTIONS} amsKinds={AMS_CHOICES} submitLabel="Add printer" />
-    </Card>
+    <PrinterForm action={createPrinterAction} models={MODEL_SUGGESTIONS} amsKinds={AMS_CHOICES} submitLabel="Add printer" />
   );
 }

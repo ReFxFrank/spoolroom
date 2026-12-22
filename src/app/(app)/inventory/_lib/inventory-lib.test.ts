@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { centsToInput, currencyUnit } from "./currency";
 import {
+  clearFiltersHref,
+  clearRefineHref,
   countRefineFilters,
   hasAnyFilter,
   hrefWith,
   isGrouped,
+  isShelfView,
   remainingSortParam,
   statusParam,
+  toggleLowHref,
   toggleStatusHref,
   toggleValueHref,
 } from "./filter-links";
@@ -48,6 +52,21 @@ describe("filter links", () => {
     expect(toggleStatusHref({ status: "all" }, "archived")).toBe(
       "/inventory?status=ordered%2Csealed%2Copen%2Cloaded%2Cempty",
     );
+  });
+
+  it("low is a view of its own: it replaces the statuses and they replace it", () => {
+    expect(toggleLowHref({ status: "sealed", brand: "3" })).toBe("/inventory?low=1&brand=3");
+    expect(toggleLowHref({ low: "1", sort: "code" })).toBe("/inventory?sort=code");
+    expect(toggleStatusHref({ low: "1" }, "sealed")).toBe("/inventory?status=sealed");
+    expect(hasAnyFilter({ low: true })).toBe(true);
+  });
+
+  it("clears every filter, or only those of the filter sheet", () => {
+    const params = { q: "x", status: "open", low: "1", brand: "3", product: "4", sort: "code", group: "product", view: "shelf" };
+    expect(clearFiltersHref(params)).toBe("/inventory?sort=code&group=product&view=shelf");
+    expect(clearRefineHref(params)).toBe("/inventory?q=x&status=open&low=1&sort=code&group=product&view=shelf");
+    expect(isShelfView(params)).toBe(true);
+    expect(isShelfView({ view: "table" })).toBe(false);
   });
 
   it("cycles the remaining sort low to high, then high to low", () => {

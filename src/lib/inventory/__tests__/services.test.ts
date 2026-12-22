@@ -534,6 +534,8 @@ describe("spools", () => {
     expect(listSpools(t.db, { status: ["open"] }).map((s) => s.code)).toEqual(["S-0003"]);
     expect(listSpools(t.db, { sort: "remaining_asc" })[0].code).toBe("S-0003");
     expect(listSpools(t.db, { sort: "code" }).map((s) => s.code)).toEqual(["S-0001", "S-0002", "S-0003"]);
+    expect(listSpools(t.db, { low: true }).map((s) => s.code)).toEqual(["S-0003"]);
+    expect(listSpools(t.db, { low: true, status: ["sealed"] })).toHaveLength(0);
 
     const item = listSpools(t.db, { sort: "code" })[0];
     expect(item.locationLabel).toBe("Garage › Dry box 2");

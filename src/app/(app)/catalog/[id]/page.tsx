@@ -6,18 +6,21 @@ import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
-import { Swatch } from "@/components/swatch";
+import { Swatch, SwatchHex } from "@/components/swatch";
+import { Figure } from "@/components/motion/rolling-number";
+import { Shelf, SpoolStand } from "@/components/spools/stand";
+import { StudioView } from "@/components/studio/studio-view";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import { RemainingGauge } from "@/components/ui/gauge";
 import { KeyValueList, type KeyValueItem } from "@/components/ui/key-value";
 import { PageHeader } from "@/components/ui/page-header";
+import { Row, Rows } from "@/components/ui/rows";
+import { MoreLink, Section } from "@/components/ui/section";
 import { Pill, StatusPill } from "@/components/ui/status-pill";
 import { getDb } from "@/db/client";
 import type { SpoolStatus } from "@/db/schema/inventory";
 import { requireSession } from "@/lib/auth/session";
-import { formatDate, formatGrams, formatMoney } from "@/lib/format";
+import { formatDate, formatGrams, formatMoney, formatPercent } from "@/lib/format";
 import { getProductDetail, type ProductDetail } from "@/lib/inventory/products";
 import { getSettings } from "@/lib/inventory/settings";
 import {
@@ -32,6 +35,7 @@ import {
   formatTempRange,
   parsePositiveId,
   firstParam,
+  productSubtitle,
   swatchHexes,
 } from "../_components/catalog-helpers";
 import { DuplicateSheet } from "../_components/duplicate-sheet";
@@ -42,11 +46,13 @@ import { StapleForm } from "../_components/staple-form";
 import { AnyBrandCard } from "@/components/staples/any-brand-card";
 import { stapleGroupForProduct } from "@/lib/inventory/staple-groups";
 import { safeExternalHref } from "@/lib/safe-url";
+import { cn } from "@/lib/utils";
 import { ItemPicture } from "@/components/pictures/item-picture";
 import { PicturePanel } from "@/components/pictures/picture-panel";
-import { filamentDrawing } from "@/components/pictures/specs";
+import { filamentDrawing, filamentScene } from "@/components/pictures/specs";
 import { pictureDetails } from "@/lib/pictures/service";
 import type { PictureDetails } from "@/lib/pictures/types";
+import type { SpoolListItem } from "@/lib/inventory/queries";
 import { capitalize, daysLeftText, forecastBasisText, type Forecast } from "@/lib/forecast/logic";
 import { productForecast } from "@/lib/forecast/service";
 import { PriceWatchCard } from "@/components/sale-watch/price-watch-card";
@@ -101,44 +107,63 @@ async function ProductView({
   // Price watch: staples and the product an any-brand staple suggests (src/lib/sale-watch).
   const { view: priceWatch, now } = productPriceWatch(db, { id: p.id, storeUrl: p.storeUrl, archived }, detail.isStaple || anyBrand?.item?.suggested?.productId === p.id);
 
+  const hexes = swatchHexes(p);
+  const subtitle = productSubtitle(p);
+
   return (
     <>
       <Flash message={flash} />
-      <PageHeader
-        title={title}
-        description={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            <Link href={`/catalog?brand=${brand.id}`} className="link">
-              {brand.name}
-            </Link>
-            {p.dataSource !== "manual" ? (
-              <Pill tone="blue">
-                <span className="sr-only">Source: </span>
-                {DATA_SOURCE_BADGE[p.dataSource]}
-              </Pill>
+      <div className="catalog-product">
+        <div className="catalog-lead">
+          <Stage detail={detail} picture={picture} />
+          <div className="flex flex-col gap-3">
+            <PageHeader
+              title={title}
+              description={
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <SwatchHex name={p.colorName} hex={hexes} />
+                  <span>
+                    <Link href={`/catalog?brand=${brand.id}`} className="link">
+                      {brand.name}
+                    </Link>{" "}
+                    {subtitle}
+                  </span>
+                  {p.dataSource !== "manual" ? (
+                    <Pill tone="quiet">
+                      <span className="sr-only">Source: </span>
+                      {DATA_SOURCE_BADGE[p.dataSource]}
+                    </Pill>
+                  ) : null}
+                  {archived ? <Pill tone="quiet">Archived</Pill> : null}
+                </span>
+              }
+            />
+            {p.colorHexes.length > 1 ? (
+              <ul className="flex flex-wrap gap-x-4 gap-y-2" aria-label="All colors">
+                {p.colorHexes.map((hex, i) => (
+                  <li key={`${hex}-${i}`}>
+                    <Swatch name={`Color ${i + 1}`} hex={hex} size="xs" layout="inline" />
+                  </li>
+                ))}
+              </ul>
             ) : null}
-            {archived ? <Pill tone="muted">Archived</Pill> : null}
-          </span>
-        }
-      />
-
-      <div className="grid gap-4 lg:grid-cols-3 lg:items-start">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
-          <OverviewCard detail={detail} picture={picture} forecast={forecast} />
-          <SpoolsCard detail={detail} />
-          <Card>
-            <CardHeader>
-              <CardTitle>Details</CardTitle>
-              <Link href={`/catalog/${p.id}/edit`} className="link inline-flex min-h-11 items-center text-sm lg:min-h-0">
+            <div className="flex flex-wrap gap-2">
+              <Link href={`/inventory/new?product=${p.id}`} className={cn(buttonVariants({ variant: "primary" }), "flex-1")}>
+                <Plus className="size-[1.125rem]" aria-hidden="true" />
+                Add spools
+              </Link>
+              <Link href={`/catalog/${p.id}/edit`} className={buttonVariants()}>
+                <Pencil className="size-4" aria-hidden="true" />
                 Edit
               </Link>
-            </CardHeader>
-            <KeyValueList items={detailItems(detail)} columns={2} />
-          </Card>
+            </div>
+          </div>
+          <Stock detail={detail} forecast={forecast} currency={currency} />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4">
-          <Card>
+        <div className="catalog-story">
+          <Spools detail={detail} picture={picture} />
+          <div className="flex flex-col gap-6">
             <StapleForm
               productId={p.id}
               isStaple={detail.isStaple}
@@ -151,20 +176,29 @@ async function ProductView({
               gramsOnHand={stock.gramsOnHand}
               orderedCount={stock.counts.ordered}
             />
-          </Card>
-          {anyBrand ? <AnyBrandCard productId={p.id} keys={anyBrand.keys} item={anyBrand.item} /> : null}
-          <Card>
-            <CardTitle>Picture</CardTitle>
-            <div className="mt-3">
-              <PicturePanel subject={{ kind: "product", id: p.id }} details={picture} />
-            </div>
-          </Card>
-          <PriceCard detail={detail} currency={currency} />
+            {anyBrand ? <AnyBrandCard productId={p.id} keys={anyBrand.keys} item={anyBrand.item} /> : null}
+          </div>
           <PriceWatchCard productId={p.id} view={priceWatch} now={now} />
-          <BarcodesCard detail={detail} />
-          <Card>
-            <CardTitle>Manage</CardTitle>
-            <div className="mt-3 flex flex-col gap-3">
+          <Prices detail={detail} currency={currency} />
+          <Section
+            title="Details"
+            action={
+              <Link href={`/catalog/${p.id}/edit`} className="more-link">
+                Edit
+              </Link>
+            }
+          >
+            <KeyValueList items={detailItems(detail)} />
+          </Section>
+          <Barcodes detail={detail} />
+          <div>
+            <div className="section-head">
+              <h2 className="section-title">Picture</h2>
+            </div>
+            <PicturePanel subject={{ kind: "product", id: p.id }} details={picture} />
+          </div>
+          <Section title="Manage">
+            <div className="flex flex-col gap-3">
               {p.dataSource === "manual" && !p.sourceRef && !archived ? (
                 <LinkToCatalog productId={p.id} brandName={brand.name} />
               ) : null}
@@ -191,115 +225,98 @@ async function ProductView({
                   <p className="field-hint">No spools use it, so it can be deleted for good.</p>
                 </InlineActionForm>
               ) : (
-                <p className="field-hint">
-                  Products with spools on record can&apos;t be deleted. Archive it instead.
-                </p>
+                <p className="field-hint">Products with spools on record can&apos;t be deleted. Archive it instead.</p>
               )}
             </div>
-          </Card>
+          </Section>
         </div>
       </div>
     </>
   );
 }
 
-function OverviewCard({ detail, picture, forecast }: { detail: ProductDetail; picture: PictureDetails; forecast: Forecast }) {
-  const { product: p, stock } = detail;
-  const hexes = swatchHexes(p);
-  const tiles: { status: SpoolStatus; label: string }[] = [
+/** The filament large: its picture when there is one, else its spool, to be turned. */
+function Stage({ detail, picture }: { detail: ProductDetail; picture: PictureDetails }) {
+  const drawing = filamentDrawing(detail.product);
+  return (
+    <div className="catalog-stage">
+      {picture.shown ? (
+        <ItemPicture picture={picture.shown} drawing={drawing} alt={detail.label} size="lg" priority />
+      ) : (
+        <span className="catalog-stage-spool" data-picture="drawn" role="img" aria-label={`${detail.label} (drawing)`}>
+          <StudioView scene={filamentScene(drawing, { zoom: 3.4 })} turn="drag" className="size-full" />
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Grams on hand, how long they last, and the spools by state. */
+function Stock({ detail, forecast, currency }: { detail: ProductDetail; forecast: Forecast; currency: string }) {
+  const { product: p, stock, priceHistory } = detail;
+  const last = priceHistory[0];
+  const states: { status: SpoolStatus; label: string }[] = [
     { status: "sealed", label: "Sealed" },
     { status: "open", label: "Open" },
     { status: "loaded", label: "Loaded" },
     { status: "ordered", label: "Ordered" },
   ];
+  const grams = formatGrams(stock.inStock > 0 ? stock.gramsOnHand : 0).replace(/\s*g$/, "");
 
   return (
-    <Card>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-3">
-          <ItemPicture
-            picture={picture.shown}
-            drawing={filamentDrawing(p)}
-            alt={detail.label}
-            size="lg"
-            priority
-          />
-          <Swatch name={p.colorName} hex={hexes} size="xl" />
-          {p.colorHexes.length > 1 ? (
-            <ul className="flex flex-wrap gap-x-4 gap-y-2" aria-label="All colors">
-              {p.colorHexes.map((hex, i) => (
-                <li key={`${hex}-${i}`}>
-                  <Swatch name={`Color ${i + 1}`} hex={hex} size="xs" layout="inline" />
-                </li>
-              ))}
-            </ul>
+    <section aria-labelledby="catalog-stock" className="flex flex-col gap-3">
+      <h2 id="catalog-stock" className="sr-only">
+        Stock
+      </h2>
+      <div className="catalog-amount">
+        <Figure value={grams} unit="g" size="min(4rem, 20vw)" />
+        <div className="catalog-amount-side">
+          <p className="font-semibold text-fg">
+            {stock.inStock > 0 ? `on hand in ${stock.inStock} spool${stock.inStock === 1 ? "" : "s"}` : "None in stock"}
+          </p>
+          <ForecastLine forecast={forecast} gramsOnHand={stock.gramsOnHand} ordered={stock.counts.ordered} />
+          {last ? (
+            <p>
+              Last paid {formatMoney(last.cents, last.currency ?? currency)}
+            </p>
           ) : null}
         </div>
-        <div className="flex flex-col gap-2 sm:w-48 sm:shrink-0">
-          <Link href={`/inventory/new?product=${p.id}`} className={buttonVariants({ variant: "primary", size: "block" })}>
-            <Plus className="size-[1.125rem]" aria-hidden="true" />
-            Add spools
-          </Link>
-          <Link href={`/catalog/${p.id}/edit`} className={buttonVariants({ size: "block" })}>
-            <Pencil className="size-4" aria-hidden="true" />
-            Edit
-          </Link>
-        </div>
       </div>
-
-      <div className="mt-5 border-t border-line pt-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="section-title">Stock</h2>
-          <p className="text-sm tabular text-fg-2">
-            {stock.inStock > 0
-              ? `${formatGrams(stock.gramsOnHand)} on hand in ${stock.inStock} spool${stock.inStock === 1 ? "" : "s"}`
-              : "None in stock"}
-          </p>
-        </div>
-        <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {tiles.map((t) => (
-            <li key={t.status}>
-              <Link
-                href={`/inventory?product=${p.id}&status=${t.status}`}
-                className="surface-raised flex min-h-16 flex-col justify-center px-3 py-2 transition-colors hover:border-line-strong"
-              >
-                <span className="text-xs font-medium text-fg-muted">{t.label}</span>
-                <span className="text-xl font-semibold tabular text-fg">{stock.counts[t.status]}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <ForecastLine forecast={forecast} gramsOnHand={stock.gramsOnHand} ordered={stock.counts.ordered} />
-        <Link
-          href={`/inventory?product=${p.id}&status=all`}
-          className="link mt-3 inline-flex min-h-11 items-center gap-0.5 text-sm lg:min-h-0"
-        >
-          All spools of this product
-          <ChevronRight className="size-4" aria-hidden="true" />
-        </Link>
-      </div>
-    </Card>
+      <ul className="catalog-states">
+        {states.map((t) => (
+          <li key={t.status}>
+            <Link href={`/inventory?product=${p.id}&status=${t.status}`} className="catalog-state">
+              {t.label} <b>{stock.counts[t.status]}</b>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link href={`/inventory?product=${p.id}&status=all`} className="more-link self-start">
+        All spools of this product
+        <ChevronRight className="row-chevron" aria-hidden="true" />
+      </Link>
+    </section>
   );
 }
 
 /**
- * Runs-out forecast under the stock tiles: "About 3 weeks left at your pace · + 1 on order" and
- * "Based on 320 g used in the last 60 days." Never a guess: without enough history it says so.
- * Hidden for a product with nothing on hand and no use in the window (nothing to say).
+ * Runs-out forecast: "About 3 weeks left at your pace · + 1 on order" and what it is based on.
+ * Never a guess: without enough history it says so. Hidden for a product with nothing on hand and
+ * no use in the window (nothing to say).
  */
 function ForecastLine({ forecast, gramsOnHand, ordered }: { forecast: Forecast; gramsOnHand: number; ordered: number }) {
   const { rate, daysLeft } = forecast;
   if (gramsOnHand <= 0 && rate.usedG <= 0) return null;
   const onOrder = ordered > 0 ? ` · + ${ordered} on order` : "";
   return (
-    <div className="mt-3 text-sm" data-testid="product-forecast">
+    <div data-testid="product-forecast">
       {daysLeft !== null ? (
-        <p className="font-medium text-fg tabular">
+        <p className="text-fg">
           {gramsOnHand > 0 ? `${capitalize(daysLeftText(daysLeft))} at your pace` : "None on hand"}
           {onOrder}
         </p>
       ) : null}
-      <p className={daysLeft !== null ? "muted mt-0.5 tabular" : "muted tabular"}>
+      <p>
         {forecastBasisText(rate)}
         {daysLeft === null && ordered > 0 ? ` ${ordered} on order.` : null}
       </p>
@@ -307,7 +324,8 @@ function ForecastLine({ forecast, gramsOnHand, ordered }: { forecast: Forecast; 
   );
 }
 
-function SpoolsCard({ detail }: { detail: ProductDetail }) {
+/** The product's shelf: the spools still in play, standing. */
+function Spools({ detail, picture }: { detail: ProductDetail; picture: PictureDetails }) {
   const active = detail.spools
     .filter((s) => ACTIVE.includes(s.status))
     .sort((a, b) => ACTIVE.indexOf(a.status) - ACTIVE.indexOf(b.status) || a.seq - b.seq);
@@ -315,36 +333,35 @@ function SpoolsCard({ detail }: { detail: ProductDetail }) {
   const shown = active.slice(0, SPOOL_PREVIEW);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Spools</CardTitle>
-        {active.length > shown.length ? (
-          <Link href={`/inventory?product=${detail.product.id}`} className="link text-sm">
-            See all {active.length}
-          </Link>
-        ) : null}
-      </CardHeader>
-      <ul className="-mx-4 divide-y divide-line border-t border-line lg:-mx-5">
-        {shown.map((s) => (
+    <Section
+      title="Spools"
+      count={active.length}
+      action={active.length > shown.length ? <MoreLink href={`/inventory?product=${detail.product.id}`}>See all {active.length}</MoreLink> : null}
+    >
+      <Shelf aria-label="Spools of this product">
+        {shown.map((s: SpoolListItem) => (
           <li key={s.id}>
-            <Link
-              href={`/inventory/${s.code}`}
-              className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-hover active:bg-press lg:px-5"
-            >
-              <span className="mono w-14 shrink-0 text-xs text-fg-muted">{s.code}</span>
-              <StatusPill status={s.status} className="shrink-0" />
-              <span className="muted hidden min-w-0 flex-1 truncate text-sm sm:block">{s.locationLabel ?? "No location"}</span>
-              <RemainingGauge
-                remainingG={s.remainingG}
-                initialNetG={s.initialNetG}
-                size="sm"
-                className="ml-auto w-32 shrink-0 sm:w-40"
+            <Link href={`/inventory/${s.code}`} className="stand-cell">
+              <SpoolStand
+                spool={s}
+                picture={picture.shown}
+                turn="row"
+                facts={
+                  <>
+                    <span className="stand-grams">
+                      {formatGrams(s.remainingG)} <span className="stand-code">{s.code}</span>
+                    </span>
+                    <span>{formatPercent(s.percentRemaining)} left</span>
+                    <StatusPill status={s.status} />
+                    <span>{s.placeLabel ?? "No location"}</span>
+                  </>
+                }
               />
             </Link>
           </li>
         ))}
-      </ul>
-    </Card>
+      </Shelf>
+    </Section>
   );
 }
 
@@ -423,22 +440,19 @@ function detailItems(detail: ProductDetail): KeyValueItem[] {
   return items.filter((i): i is KeyValueItem => i !== null);
 }
 
-function PriceCard({ detail, currency }: { detail: ProductDetail; currency: string }) {
+function Prices({ detail, currency }: { detail: ProductDetail; currency: string }) {
   const { product: p, priceHistory } = detail;
   const last = priceHistory[0];
   if (!last && p.defaultPriceCents === null) {
     return (
-      <Card>
-        <CardTitle>Price</CardTitle>
-        <p className="muted mt-1 text-sm">No price yet. Prices you enter when adding spools show here.</p>
-      </Card>
+      <Section title="Price">
+        <p className="muted text-sm">No price yet. Prices you enter when adding spools show here.</p>
+      </Section>
     );
   }
   return (
-    <Card>
-      <CardTitle>Price</CardTitle>
+    <Section title="Price">
       <KeyValueList
-        className="mt-3"
         items={[
           {
             label: "Last paid",
@@ -448,19 +462,19 @@ function PriceCard({ detail, currency }: { detail: ProductDetail; currency: stri
         ]}
       />
       {priceHistory.length > 1 ? (
-        <ul className="mt-3 flex flex-col divide-y divide-line border-t border-line text-sm">
+        <ul className="flex flex-col divide-y divide-line border-t border-line text-sm">
           {priceHistory.slice(0, 5).map((pt) => (
             <li key={pt.spoolId} className="flex items-baseline justify-between gap-3 py-2">
-              <span className="min-w-0 truncate text-fg-2">
+              <span className="min-w-0 text-fg-2">
                 {formatDate(pt.date)}
                 {pt.vendor ? ` · ${pt.vendor}` : ""}
               </span>
-              <span className="shrink-0 tabular text-fg">{formatMoney(pt.cents, pt.currency ?? currency)}</span>
+              <span className="shrink-0 text-fg">{formatMoney(pt.cents, pt.currency ?? currency)}</span>
             </li>
           ))}
         </ul>
       ) : null}
-    </Card>
+    </Section>
   );
 }
 
@@ -473,25 +487,22 @@ const SYMBOLOGY_LABEL: Record<string, string> = {
   other: "Other",
 };
 
-function BarcodesCard({ detail }: { detail: ProductDetail }) {
+function Barcodes({ detail }: { detail: ProductDetail }) {
   return (
-    <Card>
-      <CardTitle>Barcodes</CardTitle>
+    <Section title="Barcodes">
       {detail.barcodes.length === 0 ? (
-        <p className="muted mt-1 text-sm">No barcodes linked yet.</p>
+        <p className="muted text-sm">No barcodes linked yet.</p>
       ) : (
-        <ul className="mt-2 flex flex-col divide-y divide-line">
+        <Rows>
           {detail.barcodes.map((b) => (
-            <li key={b.id} className="flex items-baseline justify-between gap-3 py-2">
-              <span className="mono min-w-0 truncate text-sm text-fg">{b.code}</span>
-              <span className="shrink-0 text-xs text-fg-muted">
-                {SYMBOLOGY_LABEL[b.symbology] ?? b.symbology}
-                {b.source === "seeded-unverified" ? " · unverified" : ""}
-              </span>
-            </li>
+            <Row
+              key={b.id}
+              title={<span className="mono break-all">{b.code}</span>}
+              sub={`${SYMBOLOGY_LABEL[b.symbology] ?? b.symbology}${b.source === "seeded-unverified" ? " · unverified" : ""}`}
+            />
           ))}
-        </ul>
+        </Rows>
       )}
-    </Card>
+    </Section>
   );
 }

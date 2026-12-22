@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
-import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
@@ -40,13 +39,8 @@ async function NewTask({ searchParams }: { searchParams: PageProps<"/maintenance
   ];
   const wanted = typeof sp.accessory === "string" ? `a:${sp.accessory}` : typeof sp.printer === "string" ? `p:${sp.printer}` : undefined;
   const defaultTarget = targets.some((t) => t.value === wanted) ? wanted : undefined;
-  return (
-    <Card>
-      {targets.length === 0 ? (
-        <p className="text-sm text-fg-2">Add a printer or a hotend first; a job belongs to one of them.</p>
-      ) : (
-        <TaskForm action={createTaskAction} targets={targets} defaultTarget={defaultTarget} submitLabel="Add job" />
-      )}
-    </Card>
-  );
+  if (targets.length === 0) {
+    return <p className="text-sm text-fg-2">Add a printer or a hotend first; a job belongs to one of them.</p>;
+  }
+  return <TaskForm action={createTaskAction} targets={targets} defaultTarget={defaultTarget} submitLabel="Add job" />;
 }

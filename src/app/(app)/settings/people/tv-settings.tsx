@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Pencil, Search, Tv, X } from "lucide-react";
+import { Check, Pencil, Search, X } from "lucide-react";
 import { useActionState, useState, useSyncExternalStore } from "react";
 import { INITIAL_ACTION_STATE, fieldError, fieldValue, type ActionState } from "@/components/forms/action-state";
 import { Field, Input } from "@/components/forms/field";
@@ -49,11 +49,10 @@ export function TvSettings({ tvs, pendingCodes = 0 }: { tvs: TvSummary[]; pendin
   const [notice, setNotice] = useState<string | null>(null);
   return (
     <section aria-labelledby="people-tvs" className="flex flex-col gap-3" data-testid="tv-settings">
-      <h3 id="people-tvs" className="label flex items-center gap-1.5">
-        <Tv className="size-4" aria-hidden="true" />
+      <h3 id="people-tvs" className="settings-sub">
         TVs
       </h3>
-      <p className="muted text-xs leading-relaxed">
+      <p className="settings-note">
         Show printers, AMS slots and low stock on a Roku TV with the SPOOLROOM channel. The TV gets a view-only key that you
         can revoke here; it never sees your password or passkeys.
       </p>
@@ -68,7 +67,7 @@ export function TvSettings({ tvs, pendingCodes = 0 }: { tvs: TvSummary[]; pendin
       />
       {pendingCodes > 0 ? <CancelWaitingCodes count={pendingCodes} onDone={setNotice} /> : null}
       {tvs.length > 0 ? (
-        <ul className="surface-raised divide-y divide-line" aria-label="Paired TVs">
+        <ul className="rows rows-closed" aria-label="Paired TVs">
           {tvs.map((tv) => (
             <TvRow key={tv.id} tv={tv} onRevoked={setNotice} />
           ))}
@@ -78,6 +77,7 @@ export function TvSettings({ tvs, pendingCodes = 0 }: { tvs: TvSummary[]; pendin
           No TVs paired yet.
         </p>
       )}
+      {tvs.length > 0 ? <p className="muted text-xs">A revoked TV stops showing the dashboard and has to be paired again.</p> : null}
     </section>
   );
 }
@@ -95,8 +95,10 @@ function CancelWaitingCodes({ count, onDone }: { count: number; onDone: (message
         {count === 1 ? "1 TV code is" : `${count} TV codes are`} waiting for approval. Didn&apos;t start them? Cancel them all.
       </p>
       <ConfirmButton submit size="sm" variant="ghost" confirmLabel="Tap again to cancel them" pendingLabel="Cancelling…">
-        <X className="size-4" aria-hidden="true" />
-        Cancel all waiting codes
+        <span className="inline-flex items-center gap-2">
+          <X className="size-4" aria-hidden="true" />
+          Cancel all waiting codes
+        </span>
       </ConfirmButton>
       {!state.ok && state.message ? <FormMessage state={state} /> : null}
     </form>
@@ -112,12 +114,12 @@ function PairTv({ onDone, onStart }: { onDone: (message: string) => void; onStar
 
   if (!pairing) {
     return (
-      <form action={lookupAction} onSubmit={onStart} className="flex flex-col gap-3 sm:flex-row sm:items-end" data-testid="tv-pair-form">
+      <form action={lookupAction} onSubmit={onStart} className="flex flex-col items-start gap-3" data-testid="tv-pair-form">
         <Field
           label="Code on the TV"
           hint="Open SPOOLROOM on the TV; it shows a 6-character code like ACD 479."
           error={fieldError(found, "code")}
-          className="flex-1 sm:max-w-xs"
+          className="w-full sm:max-w-xs"
         >
           <Input
             name="code"
@@ -129,12 +131,12 @@ function PairTv({ onDone, onStart }: { onDone: (message: string) => void; onStar
             spellCheck={false}
             enterKeyHint="go"
             placeholder="ACD 479"
-            className="mono uppercase tracking-widest"
+            className="code uppercase tracking-widest"
             required
           />
         </Field>
         <div className="flex flex-wrap items-center gap-3">
-          <SubmitButton pendingLabel="Looking…">
+          <SubmitButton variant="secondary" pendingLabel="Looking…">
             <Search className="size-4" aria-hidden="true" />
             Find TV
           </SubmitButton>
@@ -145,10 +147,10 @@ function PairTv({ onDone, onStart }: { onDone: (message: string) => void; onStar
   }
 
   return (
-    <form className="surface-raised flex flex-col gap-3 p-3" data-testid="tv-pair-confirm">
+    <form className="flex flex-col gap-3" data-testid="tv-pair-confirm">
       <input type="hidden" name="code" value={pairing.pairCode} />
       <p className="text-sm text-fg">
-        The TV showing <span className="mono font-medium">{formatPairCode(pairing.pairCode)}</span> is{" "}
+        The TV showing <span className="code font-semibold">{formatPairCode(pairing.pairCode)}</span> is{" "}
         <span className="font-medium" data-testid="tv-pair-device-name">
           {pairing.deviceName}
         </span>
@@ -164,7 +166,7 @@ function PairTv({ onDone, onStart }: { onDone: (message: string) => void; onStar
         <Input name="name" defaultValue={fieldValue(approved, "name") ?? pairing.deviceName} maxLength={60} autoComplete="off" required />
       </Field>
       <div className="flex flex-wrap items-center gap-2">
-        <SubmitButton formAction={approveAction} pendingLabel="Approving…">
+        <SubmitButton formAction={approveAction} variant="secondary" pendingLabel="Approving…">
           <Check className="size-4" aria-hidden="true" />
           Approve
         </SubmitButton>
@@ -197,15 +199,15 @@ function TvRow({ tv, onRevoked }: { tv: TvSummary; onRevoked: (message: string) 
   const error = (!renamed.ok && renamed.message && !renamed.fieldErrors ? renamed : null) ?? (!revoked.ok && revoked.message ? revoked : null);
 
   return (
-    <li className="flex flex-col gap-2 px-3 py-3" data-testid="tv-row">
+    <li className="flex flex-col gap-2" data-testid="tv-row">
       {editing ? (
-        <form action={renameAction} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <form action={renameAction} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-end">
           <input type="hidden" name="tvId" value={tv.id} />
           <Field label="TV name" error={fieldError(renamed, "name")} className="flex-1 sm:max-w-xs">
             <Input name="name" defaultValue={fieldValue(renamed, "name") ?? tv.name} maxLength={60} autoComplete="off" required autoFocus />
           </Field>
           <div className="flex flex-wrap items-center gap-2">
-            <SubmitButton size="sm" pendingLabel="Saving…">
+            <SubmitButton variant="secondary" size="sm" pendingLabel="Saving…">
               Save
             </SubmitButton>
             <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
@@ -214,21 +216,21 @@ function TvRow({ tv, onRevoked }: { tv: TvSummary; onRevoked: (message: string) 
           </div>
         </form>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
-              <span className="truncate" data-testid="tv-name">
+        <div className="settings-item">
+          <div className="settings-item-text">
+            <p className="row-title flex flex-wrap items-center gap-2">
+              <span className="min-w-0" data-testid="tv-name">
                 {tv.name}
               </span>
-              {tv.status === "waiting" ? <Pill tone="amber">Waiting for the TV</Pill> : null}
+              {tv.status === "waiting" ? <Pill tone="outline">Waiting for the TV</Pill> : null}
             </p>
-            <p className="muted flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <p className="row-sub settings-meta">
               {tv.model ? <span>{tv.model}</span> : null}
               <span>Paired {formatDate(new Date(tv.pairedAt))}</span>
               <span data-testid="tv-last-seen">{tv.lastSeenAt ? `Last seen ${when(tv.lastSeenAt)}` : "Not seen yet"}</span>
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="settings-item-actions">
             <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
               <Pencil className="size-4" aria-hidden="true" />
               Rename

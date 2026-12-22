@@ -17,6 +17,7 @@ import { pickerSwatchHex, productLabel } from "@/lib/inventory/product-search";
 import { isHttpUrl, safeExternalHref } from "@/lib/safe-url";
 import { productPictures } from "@/lib/pictures/service";
 import type { ShoppingListItem, ShoppingSuggestion } from "./logic";
+import { stockSpools } from "./stock";
 
 // ---------------------------------------------------------------------------
 // Automatic items
@@ -110,13 +111,14 @@ export function listShopping(
     .leftJoin(brands, eq(products.brandId, brands.id))
     .where(and(isNull(shoppingItems.doneAt), isNull(shoppingItems.dismissedAt)))
     .all();
-  // One query for every product item's picture.
-  const pictures = productPictures(
-    db,
-    rows.flatMap(({ product }) => (product ? [product.id] : [])),
-  );
+  // One query for every product item's picture, two for the stock.
+  const productIds = rows.flatMap(({ product }) => (product ? [product.id] : []));
+  const pictures = productPictures(db, productIds);
+  const stock = stockSpools(db, productIds);
   return rows
-    .map(({ item, product }): ShoppingListItem => {
+    .map(({ item, product, brandName }): ShoppingListItem => {
+      const spool = product ? stock.get(product.id) : undefined;
+      const label = product ? { brandName: brandName ?? "", line: product.line, material: product.material } : null;
       const own = safeExternalHref(item.storeUrl);
       return {
         id: item.id,
@@ -128,9 +130,11 @@ export function listShopping(
         checked: item.checkedAt !== null,
         productId: item.productId,
         swatch: product ? { colorName: product.colorName, hex: pickerSwatchHex(product) } : null,
-        thumb: product
-          ? { storeHex: product.storeHex, colorHexes: product.colorHexes, format: product.format, picture: pictures.get(product.id) ?? null }
-          : null,
+        product: product && label ? { label: productLabel({ ...label, colorName: product.colorName }), line: productLabel({ ...label, colorName: "" }) } : null,
+        thumb: product && spool ? { ...spool, picture: pictures.get(product.id) ?? null } : null,
+        part: null,
+        accessorySpecKey: item.accessorySpecKey,
+        price: null,
         detail: item.subjectKey ? (details?.get(item.subjectKey) ?? null) : null,
         suggestion: item.subjectKey ? (suggestions?.get(item.subjectKey) ?? null) : null,
         createdAt: item.createdAt,

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Pill } from "@/components/ui/status-pill";
 import { formatDate, formatMoney } from "@/lib/format";
 import { agoText, inText } from "@/lib/sale-watch/logic";
@@ -14,13 +13,15 @@ import { CheckPriceNow } from "./check-now";
  */
 export function PriceWatchCard({ productId, view, now }: { productId: number; view: PriceWatchView; now: number }) {
   return (
-    <Card aria-labelledby="price-watch-title" data-testid="price-watch">
-      <CardHeader>
-        <CardTitle id="price-watch-title">Price watch</CardTitle>
-        {view.state === "watched" && view.onSale ? <Pill tone="green">On sale</Pill> : null}
-      </CardHeader>
+    <section aria-labelledby="price-watch-title" data-testid="price-watch">
+      <div className="section-head">
+        <h2 id="price-watch-title" className="section-title">
+          Price watch
+        </h2>
+        {view.state === "watched" && view.onSale ? <Pill tone="strong">On sale</Pill> : null}
+      </div>
       <Body productId={productId} view={view} now={now} />
-    </Card>
+    </section>
   );
 }
 
@@ -71,14 +72,14 @@ function Watched({ productId, view, now }: { productId: number; view: Extract<Pr
       {hasPrice && view.status !== "unreadable" ? (
         <div data-testid="price-watch-price">
           <p className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-xl font-semibold tabular text-fg">{money(view.priceCents!)}</span>
+            <span className="catalog-price">{money(view.priceCents!)}</span>
             {view.onSale && view.saleFromCents !== null ? (
               <span className="text-fg-2 tabular">
                 was <span className="line-through">{money(view.saleFromCents)}</span>
               </span>
             ) : null}
           </p>
-          <p className={view.available === false ? "font-medium text-warning" : "text-fg-2"}>
+          <p className={view.available === false ? "font-semibold text-hot" : "text-fg-2"}>
             {stock} at {host}
           </p>
         </div>
@@ -126,7 +127,7 @@ function Watched({ productId, view, now }: { productId: number; view: Extract<Pr
 
       {view.history.length > 1 ? (
         <details className="group">
-          <summary className="link inline-flex min-h-11 cursor-pointer list-none items-center text-sm lg:min-h-0">
+          <summary className="link inline-flex min-h-11 cursor-pointer list-none items-center text-sm lg:min-h-6">
             <span className="group-open:hidden">Price history</span>
             <span className="hidden group-open:inline">Hide price history</span>
           </summary>

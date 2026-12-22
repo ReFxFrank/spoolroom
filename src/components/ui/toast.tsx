@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
+import { Check, CircleAlert, Info, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 export type ToastTone = "success" | "error" | "info";
@@ -12,7 +12,7 @@ export type ToastOptions = {
   duration?: number;
   action?: ToastAction;
 };
-type ToastItem = { id: number; message: string; tone: ToastTone; duration: number; action?: ToastAction };
+type ToastItem = { id: number; message: string; tone: ToastTone; duration: number; action?: ToastAction; leaving?: boolean };
 
 type ToastApi = {
   toast: (message: string, options?: ToastOptions) => void;
@@ -22,6 +22,8 @@ type ToastApi = {
 const ToastContext = createContext<ToastApi | null>(null);
 const NOOP: ToastApi = { toast: () => {}, dismiss: () => {} };
 const MAX_TOASTS = 3;
+/** As long as the way out in globals.css (`.toast[data-leaving]`, --dur). */
+const LEAVE_MS = 240;
 
 /**
  * Small confirmations ("Saved 3 spools"). Mounted once in AppShell, so a toast
@@ -40,7 +42,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const nextId = useRef(1);
 
   const dismiss = useCallback((id: number) => {
-    setToasts((list) => list.filter((t) => t.id !== id));
+    setToasts((list) => list.map((t) => (t.id === id ? { ...t, leaving: true } : t)));
+    setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), LEAVE_MS);
   }, []);
 
   const toast = useCallback((message: string, options?: ToastOptions) => {
@@ -65,28 +68,29 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-const ICONS = { success: CircleCheck, error: CircleAlert, info: Info } as const;
+const ICONS = { success: Check, error: CircleAlert, info: Info } as const;
 
 function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: (id: number) => void }) {
   const [paused, setPaused] = useState(false);
   useEffect(() => {
-    if (paused) return;
+    if (paused || item.leaving) return;
     const timer = setTimeout(() => onDismiss(item.id), item.duration);
     return () => clearTimeout(timer);
-  }, [item.id, item.duration, onDismiss, paused]);
+  }, [item.id, item.duration, item.leaving, onDismiss, paused]);
 
   const Icon = ICONS[item.tone];
   return (
     <div
       className="toast"
       data-tone={item.tone}
+      data-leaving={item.leaving || undefined}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      <Icon className="toast-icon size-4 shrink-0" aria-hidden="true" />
-      <p className="min-w-0 flex-1 text-sm font-medium">{item.message}</p>
+      <Icon className="toast-icon size-[1.125rem] shrink-0" strokeWidth={2.25} aria-hidden="true" />
+      <p className="min-w-0 flex-1 py-2 text-sm [overflow-wrap:anywhere] leading-[1.125rem] font-semibold">{item.message}</p>
       {item.action ? (
         <button
           type="button"
@@ -100,7 +104,7 @@ function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
         </button>
       ) : null}
       <button type="button" className="toast-close" aria-label="Dismiss" onClick={() => onDismiss(item.id)}>
-        <X className="size-4" aria-hidden="true" />
+        <X className="size-[1.125rem]" aria-hidden="true" />
       </button>
     </div>
   );

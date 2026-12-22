@@ -1,6 +1,8 @@
 // Maps the scan domain's resolution to the plain view the scan sheets render (see
 // src/components/scan-flow/flow-types.ts). Server-only: it reads locations, brands and products.
 import "server-only";
+import { and, count, eq, inArray } from "drizzle-orm";
+import { spools } from "@/db/schema/inventory";
 import type {
   CatalogCandidateView,
   CatalogRepoint,
@@ -10,6 +12,7 @@ import type {
   LearnPickerData,
   LocationChoice,
   OrderedSpoolView,
+  OwnedCatalogProductView,
   ScannedPayload,
   ScanView,
 } from "@/components/scan-flow/flow-types";
@@ -96,6 +99,18 @@ function orderedViews(list: SpoolListItem[]): OrderedSpoolView[] {
   }));
 }
 
+/** How many sealed spools there are of each product ("You have 2 sealed"). One query for all of them. */
+export function sealedCounts(db: DbLike, productIds: readonly number[]): Map<number, number> {
+  if (productIds.length === 0) return new Map();
+  const rows = db
+    .select({ id: spools.productId, n: count() })
+    .from(spools)
+    .where(and(inArray(spools.productId, [...productIds]), eq(spools.status, "sealed")))
+    .groupBy(spools.productId)
+    .all();
+  return new Map(rows.map((r) => [r.id, r.n]));
+}
+
 /**
  * Catalog matches as the sheets show them, with the owner's product of each packaging the GTIN allows
  * (see findCatalogProduct) and its ordered spools, so "In your catalog" is shown for the packaging
@@ -114,6 +129,17 @@ export function catalogCandidateViews(db: DbLike, matches: readonly CatalogGtinM
   });
 }
 
+/** The scan sheet also shows a product that is already there with its picture and its sealed spools. */
+function withStock(db: DbLike, views: CatalogCandidateView[]): CatalogCandidateView[] {
+  const ids = views.flatMap((v) => [v.owned?.spool?.productId, v.owned?.refill?.productId]).filter((id) => id !== undefined);
+  if (ids.length === 0) return views;
+  const sealed = sealedCounts(db, ids);
+  const pictures = productPictures(db, ids);
+  const add = (p: OwnedCatalogProductView | null) =>
+    p && { ...p, sealed: sealed.get(p.productId) ?? 0, picture: pictures.get(p.productId) ?? null };
+  return views.map((v) => (v.owned ? { ...v, owned: { spool: add(v.owned.spool), refill: add(v.owned.refill) } } : v));
+}
+
 function catalogView(db: DbLike, r: Extract<ScanResolution, { kind: "catalog" }>, payload: ScannedPayload): CatalogScanView {
   const locations = shelfChoices(db);
   return {
@@ -121,7 +147,7 @@ function catalogView(db: DbLike, r: Extract<ScanResolution, { kind: "catalog" }>
     payload,
     code: r.code,
     display: r.display,
-    candidates: catalogCandidateViews(db, r.candidates),
+    candidates: withStock(db, catalogCandidateViews(db, r.candidates)),
     defaults: defaultsView(r.defaults, locations, null),
     locations,
   };
@@ -151,7 +177,7 @@ function packagingSwitchView(
     payload,
     code: r.code,
     display: r.display,
-    candidates: catalogCandidateViews(db, [match]),
+    candidates: withStock(db, catalogCandidateViews(db, [match])),
     // The price was the other packaging's: leave it blank.
     defaults: defaultsView({ ...r.defaults, pricePaidCents: null }, locations, null),
     locations,
@@ -184,6 +210,7 @@ function knownView(db: DbLike, r: Extract<ScanResolution, { kind: "known" }>, pa
     barcodeId: r.barcode.id,
     needsConfirmation: r.needsConfirmation,
     orderedSpools: orderedViews(r.orderedSpools),
+    sealed: sealedCounts(db, [r.product.id]).get(r.product.id) ?? 0,
     defaults: defaultsView(r.defaults, locations, r.lastPricePaidCents),
     locations,
     ...(packagingSwitch ? { packagingSwitch } : {}),

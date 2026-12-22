@@ -152,6 +152,8 @@ describe("printers view", () => {
     expect(slotDrawing(null, { occupied: true, hex: null })).toEqual({ kind: "filament", hexes: [], format: "spool" });
     expect(slotDrawing(null, { occupied: null, hex: null })).toBeNull();
     expect(slotDrawing(null, null)).toBeNull();
+    // An RFID spool SPOOLROOM doesn't know yet: as full as the AMS says.
+    expect(slotDrawing(null, { occupied: true, hex: "#DE4343", remainPct: 41 })).toEqual({ kind: "filament", hexes: ["#DE4343"], format: "spool", fill: 0.41 });
     expect(slotDrawing({ storeHex: null, colorHexes: ["#FF0000", "#0000FF"], format: "spool" }, { occupied: false, hex: null })).toEqual({
       kind: "filament",
       hexes: ["#FF0000", "#0000FF"],

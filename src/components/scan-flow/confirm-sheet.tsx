@@ -1,20 +1,15 @@
 "use client";
 
-import { PackageCheck } from "lucide-react";
 import Link from "next/link";
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { addScannedSpoolsAction, receiveScannedSpoolsAction } from "@/app/(app)/scan/actions";
-import { fieldError, INITIAL_ACTION_STATE } from "@/components/forms/action-state";
-import { ProductThumb } from "@/components/pictures/product-thumb";
-import { Swatch } from "@/components/swatch";
-import { Button } from "@/components/ui/button";
-import { Field, Input, NumberInput, Select } from "@/components/ui/field";
+import { INITIAL_ACTION_STATE } from "@/components/forms/action-state";
 import { Sheet } from "@/components/ui/sheet";
-import { QuantityStepper } from "@/components/ui/stepper";
-import { formatGrams, formatMoney } from "@/lib/format";
-import { pickerSwatchHex } from "@/lib/inventory/product-search";
-import { addButtonLabel, packagingSwitchLabel, receiveButtonLabel, receiveCount } from "./flow-logic";
+import { formatGrams } from "@/lib/format";
+import { ConfirmFields, ConfirmFooter, OtherwiseLine } from "./confirm-fields";
+import { packagingSwitchLabel, receiveCount, sealedText } from "./flow-logic";
 import type { KnownScanView, ScanSaveState } from "./flow-types";
+import { OpenedBox } from "./opened-box";
 
 export type ConfirmSaved = { kind: "added" | "received"; codes: string[]; spoolIds: number[] };
 
@@ -94,9 +89,6 @@ export function ConfirmSheet({
     });
   }
 
-  const primaryLabel = receiving ? receiveButtonLabel(receiveN) : addButtonLabel(quantity);
-  const lastPaid = view.defaults.lastPricePaidCents;
-
   return (
     <Sheet
       open={open}
@@ -111,48 +103,35 @@ export function ConfirmSheet({
         </>
       }
       footer={
-        <div className="flex w-full flex-col gap-2">
-          {ordered.length > 0 ? (
-            <Button
-              variant="ghost"
-              size="block"
-              disabled={pending}
-              onClick={() => {
-                setState(INITIAL_ACTION_STATE);
-                setMode(receiving ? "add" : "receive");
-              }}
-            >
-              {receiving ? "Add as new spool instead" : "Mark the ordered spool received instead"}
-            </Button>
-          ) : null}
-          <Button type="submit" form={formId} variant="primary" size="block" disabled={pending || blocked} data-testid="scan-confirm-primary">
-            {pending ? (receiving ? "Saving…" : "Adding…") : primaryLabel}
-          </Button>
-        </div>
+        <ConfirmFooter
+          formId={formId}
+          pending={pending}
+          disabled={blocked}
+          receiving={receiving}
+          hasOrder={ordered.length > 0}
+          onSwitch={() => {
+            setState(INITIAL_ACTION_STATE);
+            setMode(receiving ? "add" : "receive");
+          }}
+          count={receiving ? receiveN : quantity}
+          error={state.ok ? null : state.message}
+        />
       }
     >
-      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4 pb-1" noValidate>
-        {/* Product card: the swatch always shows its color name and hex next to it. */}
-        <div className="flex items-center gap-3 rounded-[var(--radius-control)] border border-line p-3" data-testid="scan-confirm-product">
-          <ProductThumb product={product} picture={product.picture} size="md" />
-          {/* The swatch keeps its full color name and hex (it wraps, never cut off); the product line sits under it. */}
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <Swatch name={product.colorName} hex={pickerSwatchHex(product)} size="lg" wrap />
-            <div className="min-w-0">
-              <p className="text-sm font-medium break-words text-fg">
-                {[product.brandName, product.line ?? product.material].filter(Boolean).join(" ")}
-              </p>
-              <p className="muted text-xs break-words">
-                {[product.line ? product.material : null, formatGrams(product.netWeightG), product.format !== "spool" ? product.format : null]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </div>
-          </div>
-        </div>
+      <form id={formId} onSubmit={handleSubmit} noValidate>
+        <OpenedBox
+          product={product}
+          picture={product.picture}
+          title={[product.brandName, product.line ?? product.material].filter(Boolean).join(" ")}
+          detail={[product.line ? product.material : null, formatGrams(product.netWeightG), product.format !== "spool" ? product.format : null]
+            .filter(Boolean)
+            .join(" · ")}
+          aside={sealedText(view.sealed)}
+          testId="scan-confirm-product"
+        />
 
         {blocked ? (
-          <p className="notice-error" role="alert">
+          <p className="notice-error my-3" role="alert">
             <span>
               This product is archived.{" "}
               <Link href={`/catalog/${product.id}`} className="link" onClick={onLeave}>
@@ -163,105 +142,35 @@ export function ConfirmSheet({
           </p>
         ) : null}
 
-        {receiving ? (
-          <p className="flex items-start gap-2 text-sm text-fg-2">
-            <PackageCheck className="mt-0.5 size-4 shrink-0 text-fg-muted" aria-hidden="true" />
-            <span>
-              {ordered.length === 1 ? "1 spool" : `${ordered.length} spools`} of this on order:{" "}
-              <span className="mono">{ordered.map((s) => s.code).join(", ")}</span>
-            </span>
-          </p>
-        ) : null}
-
-        <Field label={receiving ? "How many arrived?" : "How many?"} error={fieldError(state, "quantity") ?? fieldError(state, "spoolIds")}>
-          <QuantityStepper
-            name="quantity"
-            value={receiving ? receiveN : quantity}
-            onChange={onQuantityChange}
-            min={1}
-            max={receiving ? ordered.length : 100}
-          />
-        </Field>
-
-        {receiving ? null : (
-          <Field
-            label="Price paid"
-            hint={lastPaid !== null ? `Per spool. Last paid ${formatMoney(lastPaid, view.defaults.currency)}.` : "Per spool."}
-            error={fieldError(state, "pricePaidCents")}
-            optional
-          >
-            <NumberInput
-              name="pricePaidCents"
-              unit={view.defaults.currencyUnit}
-              defaultValue={view.defaults.priceText}
-              placeholder="0.00"
-              enterKeyHint="done"
-            />
-          </Field>
-        )}
-
-        <Field label="Location" error={fieldError(state, "locationId")}>
-          <Select name="locationId" defaultValue={view.defaults.locationId === null ? "" : String(view.defaults.locationId)}>
-            <option value="">No location</option>
-            {view.locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-
-        {receiving ? null : (
-          <details className="group" open={Boolean(fieldError(state, "batchNumber")) || undefined}>
-            <summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm lg:min-h-0">More</summary>
-            <div className="mt-3 flex flex-col gap-4">
-              <Field label="Batch number" error={fieldError(state, "batchNumber")} optional>
-                <Input name="batchNumber" autoComplete="off" autoCapitalize="characters" />
-              </Field>
-              <p className="muted text-sm">
-                Unboxing a whole order with shipping and tax?{" "}
-                <Link href="/receive" className="link" onClick={onLeave}>
-                  Receive a delivery
-                </Link>
-              </p>
-            </div>
-          </details>
-        )}
-
-        {state.message && !state.ok ? (
-          <p className="notice-error" role="alert">
-            {state.message}
-          </p>
-        ) : null}
+        <ConfirmFields
+          state={state}
+          defaults={view.defaults}
+          locations={view.locations}
+          ordered={ordered}
+          receiving={receiving}
+          receiveN={receiveN}
+          quantity={quantity}
+          onQuantityChange={onQuantityChange}
+          onLeave={onLeave}
+        />
 
         {onSwitchPackaging && switchFrom ? (
-          <p className="muted text-sm">
-            Other packaging?{" "}
-            <button
-              type="button"
-              className="link inline-flex min-h-11 items-center lg:min-h-0"
-              disabled={pending}
-              onClick={onSwitchPackaging}
-              data-testid="scan-known-switch-packaging"
-            >
-              {packagingSwitchLabel(switchFrom)}
-            </button>
-          </p>
+          <OtherwiseLine
+            question="Other packaging?"
+            action={packagingSwitchLabel(switchFrom)}
+            disabled={pending}
+            onClick={onSwitchPackaging}
+            testId="scan-known-switch-packaging"
+          />
         ) : null}
-
         {onNotThis ? (
-          <p className="muted text-sm">
-            Box doesn&apos;t match?{" "}
-            <button
-              type="button"
-              className="link inline-flex min-h-11 items-center lg:min-h-0"
-              disabled={pending}
-              onClick={onNotThis}
-              data-testid="scan-known-not-this"
-            >
-              Not this? Pick the product
-            </button>
-          </p>
+          <OtherwiseLine
+            question="Box doesn't match?"
+            action="Not this? Pick the product"
+            disabled={pending}
+            onClick={onNotThis}
+            testId="scan-known-not-this"
+          />
         ) : null}
       </form>
     </Sheet>

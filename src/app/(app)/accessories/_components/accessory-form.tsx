@@ -179,7 +179,9 @@ export function AccessoryForm({ action, initial, editing, fitsOptions, locations
         hint="A rough guess is fine. SPOOLROOM adds the prints it records while it's installed."
         error={fieldError(state, "startHours")}
       >
-        <NumberInput name="startHours" unit="h" defaultValue={fieldValue(state, "startHours") ?? (initial.startHours ? String(initial.startHours) : "")} className="max-w-40" />
+        <div className="max-w-40">
+          <NumberInput name="startHours" unit="h" defaultValue={fieldValue(state, "startHours") ?? (initial.startHours ? String(initial.startHours) : "")} />
+        </div>
       </Field>
 
       <Field label="Notes" optional error={fieldError(state, "notes")}>

@@ -1,25 +1,29 @@
 import { History, Search } from "lucide-react";
-import { PrintEnglish } from "@/components/print-english";
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { Figure } from "@/components/motion/rolling-number";
+import { longestOf, PrintRow } from "@/components/prints/print-row";
 import { BulkProjectForm, type ProjectChoice } from "@/components/projects/project-forms";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FilterChips } from "@/components/ui/filter-chips";
+import { FilterChips, type FilterChip } from "@/components/ui/filter-chips";
 import { PageHeader } from "@/components/ui/page-header";
+import { Section } from "@/components/ui/section";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
 import { syncClock } from "@/lib/printer-sync/view";
-import { formatGrams } from "@/lib/format";
-import { formatDuration, PRINT_OUTCOME_LABEL, PRINT_OUTCOMES, type PrintOutcome } from "@/lib/prints/models";
+import { mergeMoney, moneyList, type MoneySum } from "@/lib/prints/cost";
+import { PRINT_OUTCOME_LABEL, PRINT_OUTCOMES, type PrintOutcome } from "@/lib/prints/models";
+import { listPrints, parseOutcome, PRINTS_MAX_SHOWN, PRINTS_PAGE_SIZE, type PrintsList } from "@/lib/prints/service";
 import { listProjectOptions } from "@/lib/projects/service";
-import { listPrints, parseOutcome, PRINTS_MAX_SHOWN, PRINTS_PAGE_SIZE, type PrintListItem, type PrintsList } from "@/lib/prints/service";
-import { FilamentChips, OutcomePill, PrintsTabs } from "./_components/print-parts";
-import { clockText, dayLabel, groupByDay, gramsText, moneyText } from "./_lib/format";
+import { cn } from "@/lib/utils";
+import { PrintsFilterButton, type FilterGroup } from "./_components/filter-button";
+import { PrintsTabs } from "./_components/print-parts";
+import { clockText, dayLabel, gramsText, groupByDay, moneyText } from "./_lib/format";
 
 export const metadata: Metadata = { title: "Prints" };
 
@@ -78,7 +82,7 @@ function hrefWith(query: ListQuery, patch: Partial<ListQuery>): string {
 export default function PrintsPage({ searchParams }: PageProps<"/prints">) {
   return (
     <>
-      <PageHeader title="Prints" description="What each print used and what its filament cost, from your Bambu printers." />
+      <PageHeader title="Prints" className="mb-2 lg:mb-3" />
       <Suspense fallback={<PageSkeleton />}>
         <PrintsContent searchParams={searchParams} />
       </Suspense>
@@ -93,48 +97,159 @@ async function PrintsContent({ searchParams }: { searchParams: PageProps<"/print
   const db = getDb();
   const projects = listProjectOptions(db);
   const list = listPrints(db, { printer: query.printer, project: query.project, outcome: query.result, q: query.q, limit: query.show });
-  const now = syncClock();
-  const printerQuery = query.printer ? `?printer=${encodeURIComponent(query.printer)}` : "";
-  return (
-    <>
-      <PrintsTabs current="list" query={printerQuery} />
-      {list.printers.length === 0 ? <NoPrints /> : <PrintsList list={list} query={query} now={now} projects={projects} />}
-    </>
-  );
+  if (list.printers.length === 0) return <NoPrints />;
+  return <PrintsList list={list} query={query} now={syncClock()} projects={projects} />;
 }
 
 function NoPrints() {
   return (
-    <Card>
-      <EmptyState
-        icon={History}
-        title="No prints yet"
-        description="Prints from your Bambu printers show up here once printer sync is connected: what each one used, from which spool, and what that filament cost."
-        actions={
-          <Link href="/printers" className={buttonVariants({ variant: "secondary" })}>
-            Go to Printers
-          </Link>
-        }
-      />
-    </Card>
+    <EmptyState
+      icon={History}
+      title="No prints yet"
+      description="Prints from your Bambu printers show up here once printer sync is connected: what each one used, from which spool, and what that filament cost."
+      actions={
+        <Link href="/printers" className={buttonVariants({ variant: "primary" })}>
+          Go to Printers
+        </Link>
+      }
+    />
   );
 }
 
 const BULK_FORM_ID = "prints-bulk-project";
 
 function PrintsList({ list, query, now, projects }: { list: PrintsList; query: ListQuery; now: number; projects: readonly ProjectChoice[] }) {
-  const filtered = Boolean(query.printer || query.result || query.q || query.project);
-  const projectChips = projects.filter((p) => p.status === "active" || p.id === query.project);
+  const longest = longestOf(list.items);
   const days = groupByDay(list.items);
-  const allCount = PRINT_OUTCOMES.reduce((s, o) => s + list.counts[o], 0);
+  const cut = list.items.length < list.total;
   return (
     <>
-      <div className="mb-4 flex flex-col gap-3">
-        <form action="/prints" method="get" role="search" className="relative">
+      <Lead list={list} query={query} whole={!cut} />
+
+      <div className="prints-tools">
+        <PrintsTabs current="list" query={query.printer ? `?printer=${encodeURIComponent(query.printer)}` : ""} />
+        {query.select ? (
+          <Link href={hrefWith(query, { select: false, into: null })} className="more-link" data-testid="prints-select-done">
+            Done selecting
+          </Link>
+        ) : (
+          <Link href={hrefWith(query, { select: true })} className="more-link" data-testid="prints-select">
+            Add to a project
+          </Link>
+        )}
+        <Filters list={list} query={query} projects={projects} />
+      </div>
+
+      {list.items.length === 0 ? (
+        <EmptyState
+          icon={Search}
+          title="No prints match"
+          description="Try another name, printer or result."
+          actions={
+            <Link href={hrefWith(query, NO_FILTERS)} className={buttonVariants()}>
+              Show all prints
+            </Link>
+          }
+        />
+      ) : (
+        <div className="prints-days">
+          {days.map((day, i) => {
+            const grams = day.items.reduce((sum, p) => sum + (p.gramsTotal ?? 0), 0);
+            // The oldest day shown may have more prints than the list does: no total for it.
+            const partial = cut && i === days.length - 1;
+            return (
+              <Section key={day.key} title={dayLabel(day.at, now)} action={grams > 0 && !partial ? <span className="caption">{gramsText(grams)}</span> : null}>
+                <ul className="rows prints-list">
+                  {day.items.map((p) => (
+                    <PrintRow key={p.id} print={p} at={clockText(p.startedAt)} now={now} longestG={longest} selectForm={query.select ? BULK_FORM_ID : null} />
+                  ))}
+                </ul>
+              </Section>
+            );
+          })}
+        </div>
+      )}
+
+      {cut && query.show < PRINTS_MAX_SHOWN ? (
+        <div className="mt-6 flex justify-center">
+          <Link href={hrefWith(query, { show: Math.min(query.show + PRINTS_PAGE_SIZE, PRINTS_MAX_SHOWN) })} scroll={false} className={buttonVariants()}>
+            Show older prints
+          </Link>
+        </div>
+      ) : null}
+
+      {query.select ? (
+        <div className="bulk-bar prints-bulk" role="region" aria-label="Add prints to a project">
+          <BulkProjectForm formId={BULK_FORM_ID} projects={projects} preselect={query.into} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+const NO_FILTERS = { printer: null, result: null, q: null, project: null, show: PRINTS_PAGE_SIZE } satisfies Partial<ListQuery>;
+
+/** How many prints there are and, once all of them are on the page, what they took. */
+function Lead({ list, query, whole }: { list: PrintsList; query: ListQuery; whole: boolean }) {
+  const filtered = Boolean(query.printer || query.result || query.q || query.project);
+  const grams = list.items.reduce((sum, p) => sum + (p.gramsTotal ?? 0), 0);
+  const cost: MoneySum = new Map();
+  if (whole) for (const p of list.items) mergeMoney(cost, p.costSum);
+  const money = moneyList(cost, list.currency);
+  const noun = list.total === 1 ? "print" : "prints";
+  return (
+    <div className="prints-lead" data-testid="prints-summary">
+      <p>
+        <Figure value={list.total.toLocaleString("en-US")} unit={noun} />
+      </p>
+      <div className="prints-lead-side">
+        {whole && grams > 0 ? <p className="prints-lead-first">{gramsText(grams)}</p> : null}
+        {whole && money.length > 0 ? <p>{moneyText(money)} of filament</p> : null}
+        {list.unpricedPrints > 0 ? (
+          <p>
+            {list.unpricedPrints} {list.unpricedPrints === 1 ? "print" : "prints"} without a price
+          </p>
+        ) : null}
+        {filtered ? (
+          <Link href={hrefWith(query, NO_FILTERS)} className="link prints-lead-link">
+            Clear filters
+          </Link>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Filters({ list, query, projects }: { list: PrintsList; query: ListQuery; projects: readonly ProjectChoice[] }) {
+  const chip = (key: string, label: string, patch: Partial<ListQuery>, selected: boolean) => ({ key, label, href: hrefWith(query, { ...patch, show: PRINTS_PAGE_SIZE }), selected });
+  const projectChoices = projects.filter((p) => p.status === "active" || p.id === query.project);
+  const groups: FilterGroup[] = [];
+  if (list.printers.length > 1) {
+    groups.push({
+      label: "Printer",
+      chips: [chip("all", "All printers", { printer: null }, !query.printer), ...list.printers.map((p) => chip(p.serial, p.name, { printer: p.serial }, query.printer === p.serial))],
+    });
+  }
+  if (projectChoices.length > 0) {
+    groups.push({
+      label: "Project",
+      chips: [chip("all", "Any project", { project: null }, !query.project), ...projectChoices.map((p) => chip(String(p.id), p.name, { project: p.id }, query.project === p.id))],
+    });
+  }
+  const all = PRINT_OUTCOMES.reduce((sum, o) => sum + list.counts[o], 0);
+  const results: FilterChip[] = [
+    { ...chip("all", "All", { result: null }, !query.result), count: all },
+    // A result nobody had is no choice.
+    ...PRINT_OUTCOMES.filter((o) => list.counts[o] > 0 || query.result === o).map((o) => ({ ...chip(o, PRINT_OUTCOME_LABEL[o], { result: o }, query.result === o), count: list.counts[o] })),
+  ];
+  return (
+    <>
+      <div className="prints-search">
+        <Form action="/prints" scroll={false} role="search">
           <label htmlFor="prints-search" className="sr-only">
             Search prints by name
           </label>
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-[1.125rem] -translate-y-1/2 text-fg-muted" aria-hidden="true" />
+          <Search className="prints-search-icon" strokeWidth={1.75} aria-hidden="true" />
           <input
             key={query.q ?? ""}
             id="prints-search"
@@ -144,181 +259,24 @@ function PrintsList({ list, query, now, projects }: { list: PrintsList; query: L
             placeholder="Print name"
             autoComplete="off"
             enterKeyHint="search"
-            className="input pl-10"
+            className={cn("input input-search", groups.length > 0 && "prints-search-shared")}
           />
           {query.printer ? <input type="hidden" name="printer" value={query.printer} /> : null}
           {query.result ? <input type="hidden" name="result" value={query.result} /> : null}
           {query.project ? <input type="hidden" name="project" value={query.project} /> : null}
           {query.select ? <input type="hidden" name="select" value="1" /> : null}
           {query.select && query.into ? <input type="hidden" name="into" value={query.into} /> : null}
-        </form>
-        {list.printers.length > 1 ? (
-          <FilterChips
-            label="Printer"
-            chips={[
-              { key: "all", label: "All printers", href: hrefWith(query, { printer: null, show: PRINTS_PAGE_SIZE }), selected: !query.printer },
-              ...list.printers.map((p) => ({
-                key: p.serial,
-                label: p.name,
-                href: hrefWith(query, { printer: p.serial, show: PRINTS_PAGE_SIZE }),
-                selected: query.printer === p.serial,
-              })),
-            ]}
-          />
-        ) : null}
-        {projectChips.length ? (
-          <FilterChips
-            label="Project"
-            chips={[
-              { key: "all", label: "Any project", href: hrefWith(query, { project: null, show: PRINTS_PAGE_SIZE }), selected: !query.project },
-              ...projectChips.map((p) => ({
-                key: String(p.id),
-                label: p.name,
-                href: hrefWith(query, { project: p.id, show: PRINTS_PAGE_SIZE }),
-                selected: query.project === p.id,
-              })),
-            ]}
-          />
-        ) : null}
-        <FilterChips
-          label="Result"
-          chips={[
-            { key: "all", label: "All", count: allCount, href: hrefWith(query, { result: null, show: PRINTS_PAGE_SIZE }), selected: !query.result },
-            ...PRINT_OUTCOMES.map((o) => ({
-              key: o,
-              label: PRINT_OUTCOME_LABEL[o],
-              count: list.counts[o],
-              href: hrefWith(query, { result: o, show: PRINTS_PAGE_SIZE }),
-              selected: query.result === o,
-            })),
-          ]}
-        />
+        </Form>
+        <PrintsFilterButton groups={groups} />
       </div>
-
-      <p className="muted mb-3 text-sm" data-testid="prints-summary">
-        {list.total} {list.total === 1 ? "print" : "prints"}
-        {list.unpricedPrints > 0 ? ` · ${list.unpricedPrints} ${list.unpricedPrints === 1 ? "print" : "prints"} without a price` : ""}
-        {filtered ? (
-          <>
-            {" · "}
-            <Link href={hrefWith(query, { printer: null, result: null, q: null, project: null, show: PRINTS_PAGE_SIZE })} className="link">
-              Clear filters
-            </Link>
-          </>
-        ) : null}
-        {" · "}
-        {query.select ? (
-          <Link href={hrefWith(query, { select: false, into: null })} className="link" data-testid="prints-select-done">
-            Done selecting
-          </Link>
-        ) : (
-          <Link href={hrefWith(query, { select: true })} className="link" data-testid="prints-select">
-            Add to a project
-          </Link>
-        )}
-      </p>
-
-      {query.select ? (
-        <Card className="mb-4" aria-label="Add prints to a project">
-          <p className="muted mb-3 text-sm">Tick the prints, then pick a project or make a new one.</p>
-          <BulkProjectForm formId={BULK_FORM_ID} projects={projects} preselect={query.into} />
-        </Card>
-      ) : null}
-
-      {list.items.length === 0 ? (
-        <Card>
-          <EmptyState icon={Search} title="No prints match" description="Try another name, printer or result." />
-        </Card>
-      ) : (
-        <div className="flex flex-col gap-5">
-          {days.map((day) => (
-            <section key={day.key} aria-labelledby={`prints-day-${day.key}`}>
-              <h2 id={`prints-day-${day.key}`} className="mb-2 text-sm font-semibold text-fg-2">
-                {dayLabel(day.at, now)}
-              </h2>
-              <ul className="flex flex-col gap-2">
-                {day.items.map((p) => (
-                  <PrintRow key={p.id} print={p} now={now} selectForm={query.select ? BULK_FORM_ID : null} />
-                ))}
-              </ul>
-            </section>
+      <FilterChips label="Result" chips={results} className="prints-chips" />
+      {groups.length > 0 ? (
+        <div className="prints-more-filters">
+          {groups.map((g) => (
+            <FilterChips key={g.label} label={g.label} chips={g.chips} />
           ))}
         </div>
-      )}
-
-      {list.items.length < list.total && query.show < PRINTS_MAX_SHOWN ? (
-        <div className="mt-5 flex justify-center">
-          <Link href={hrefWith(query, { show: Math.min(query.show + PRINTS_PAGE_SIZE, PRINTS_MAX_SHOWN) })} scroll={false} className={buttonVariants({ variant: "secondary" })}>
-            Show older prints
-          </Link>
-        </div>
       ) : null}
     </>
-  );
-}
-
-function costText(p: PrintListItem): string {
-  if (p.outcome === "printing") return "printing";
-  switch (p.costState) {
-    case "full":
-      return moneyText(p.cost);
-    case "partial":
-      return `${moneyText(p.cost)} + no price for ${formatGrams(p.unpricedG)}`;
-    case "none":
-      return "No price";
-    default:
-      return p.status === "awaiting_task" ? "Waiting for the grams" : "Not booked";
-  }
-}
-
-function PrintRow({ print: p, now, selectForm }: { print: PrintListItem; now: number; selectForm: string | null }) {
-  const running = p.outcome === "printing";
-  const body = (
-    <>
-        <span className="flex items-start justify-between gap-3">
-          <span className="min-w-0 text-base font-medium break-words text-fg">
-            <span data-testid="print-name">{p.name}</span>
-            <PrintEnglish english={p.englishName} className="font-normal" />
-          </span>
-          <OutcomePill outcome={p.outcome} percent={p.lastPercent} className="shrink-0" />
-        </span>
-        <span className="muted flex flex-wrap gap-x-2 text-sm">
-          <span>{p.printerName}</span>
-          <span aria-hidden="true">·</span>
-          <span>{clockText(p.startedAt)}</span>
-          <span aria-hidden="true">·</span>
-          <span>{running ? `${formatDuration(now - p.startedAt)} so far` : formatDuration(p.durationMs)}</span>
-        </span>
-        <FilamentChips lines={p.lines} />
-        <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-          <span className="text-fg tabular" data-testid="print-grams">
-            {p.gramsTotal !== null ? gramsText(p.gramsTotal) : running ? "Grams after it ends" : "—"}
-          </span>
-          <span className={p.costState === "full" ? "text-fg tabular" : "muted tabular"} data-testid="print-cost">
-            {costText(p)}
-          </span>
-        </span>
-    </>
-  );
-  if (selectForm) {
-    // Select mode: the whole row is the checkbox's label; the box belongs to the bulk form above.
-    return (
-      <li data-testid="print-row">
-        <label className="surface flex cursor-pointer items-start gap-3 p-4 transition-colors duration-150 ease-out hover:bg-hover has-[:checked]:bg-sunken">
-          <input type="checkbox" name="printIds" value={p.id} form={selectForm} className="mt-1 size-5 shrink-0 cursor-pointer accent-[var(--hotend)]" aria-label={`Select ${p.name}`} />
-          <span className="flex min-w-0 flex-1 flex-col gap-2">{body}</span>
-        </label>
-      </li>
-    );
-  }
-  return (
-    <li data-testid="print-row">
-      <Link
-        href={`/prints/${p.id}`}
-        className="surface flex flex-col gap-2 p-4 transition-colors duration-150 ease-out hover:bg-hover active:bg-press"
-      >
-        {body}
-      </Link>
-    </li>
   );
 }

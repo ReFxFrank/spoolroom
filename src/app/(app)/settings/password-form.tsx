@@ -32,7 +32,7 @@ export function PasswordForm({ hasPassword, loginName }: { hasPassword: boolean;
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pendingLabel="Saving…">{hasPassword ? "Change password" : "Set password"}</SubmitButton>
+        <SubmitButton variant="secondary" pendingLabel="Saving…">{hasPassword ? "Change password" : "Set password"}</SubmitButton>
         <FormMessage state={state} />
       </div>
     </form>

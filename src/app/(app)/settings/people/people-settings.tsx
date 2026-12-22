@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Fingerprint, KeyRound, Link2, Share2, UserPlus } from "lucide-react";
+import { Check, Copy, Link2, Share2, UserPlus } from "lucide-react";
 import { useActionState, useState, useSyncExternalStore } from "react";
 import { INITIAL_ACTION_STATE, fieldError, fieldValue } from "@/components/forms/action-state";
 import { Field, Input } from "@/components/forms/field";
@@ -66,17 +66,17 @@ export function PeopleSettings({
   const liveLink = link && invites.some((i) => i.id === link.inviteId) ? link : null;
 
   return (
-    <div className="flex flex-col gap-6" data-testid="people-settings">
+    <div className="settings-parts" data-testid="people-settings">
       <OwnerNameForm ownerName={ownerName} />
 
       <section aria-labelledby="people-members" className="flex flex-col gap-3">
-        <h3 id="people-members" className="label">
+        <h3 id="people-members" className="settings-sub">
           Members
         </h3>
         {members.length === 0 ? (
           <p className="muted text-sm">Nobody else yet. Invite someone below and they get their own sign-in.</p>
         ) : (
-          <ul className="surface-raised divide-y divide-line" aria-label="Household members">
+          <ul className="rows rows-closed" aria-label="Household members">
             {members.map((m) => (
               <MemberRow key={m.id} member={m} />
             ))}
@@ -85,11 +85,12 @@ export function PeopleSettings({
         <p className="muted text-xs leading-relaxed">
           Members can scan, add, load, weigh and edit everything, and manage their own passkeys and password. Only you can
           invite or remove people, change label-photo settings, download or restore backups and connect printers.
+          {members.length > 0 ? " Removing someone signs them out and deletes their passkeys and password; what they added stays." : ""}
         </p>
       </section>
 
       <section aria-labelledby="people-invite" className="flex flex-col gap-3">
-        <h3 id="people-invite" className="label">
+        <h3 id="people-invite" className="settings-sub">
           Invite someone
         </h3>
         <InviteForm onLink={setLink} />
@@ -98,10 +99,10 @@ export function PeopleSettings({
 
       {invites.length > 0 ? (
         <section aria-labelledby="people-pending" className="flex flex-col gap-3">
-          <h3 id="people-pending" className="label">
+          <h3 id="people-pending" className="settings-sub">
             Open invites
           </h3>
-          <ul className="surface-raised divide-y divide-line" aria-label="Open invites">
+          <ul className="rows rows-closed" aria-label="Open invites">
             {invites.map((i) => (
               <InviteRow key={i.id} invite={i} onLink={setLink} />
             ))}
@@ -115,17 +116,19 @@ export function PeopleSettings({
 function OwnerNameForm({ ownerName }: { ownerName: string }) {
   const [state, formAction] = useActionState(saveOwnerNameAction, INITIAL_ACTION_STATE);
   return (
-    <form action={formAction} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+    <form action={formAction} className="flex flex-col items-start gap-3">
       <Field
         label="Your name"
         hint="Shown as “by …” next to what you add, and on invite pages."
         error={fieldError(state, "ownerName")}
-        className="flex-1 sm:max-w-xs"
+        className="w-full sm:max-w-xs"
       >
         <Input name="ownerName" defaultValue={fieldValue(state, "ownerName") ?? ownerName} maxLength={40} autoComplete="name" required />
       </Field>
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
+        <SubmitButton variant="secondary" pendingLabel="Saving…">
+          Save
+        </SubmitButton>
         <FormMessage state={state} />
       </div>
     </form>
@@ -135,22 +138,17 @@ function OwnerNameForm({ ownerName }: { ownerName: string }) {
 function MemberRow({ member: m }: { member: MemberSummary }) {
   const [state, formAction] = useActionState(removeMemberAction, INITIAL_ACTION_STATE);
   return (
-    <li className="flex flex-col gap-2 px-3 py-3" data-testid={`member-${m.loginName}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
-            <span className="truncate">{m.displayName}</span>
-            <span className="mono text-xs text-fg-muted">{m.loginName}</span>
+    <li data-testid={`member-${m.loginName}`}>
+      <div className="settings-item">
+        <div className="settings-item-text">
+          <p className="row-title">
+            {m.displayName} <span className="mono muted text-xs font-normal">{m.loginName}</span>
           </p>
-          <p className="muted flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <span className="inline-flex items-center gap-1">
-              <Fingerprint className="size-3.5" aria-hidden="true" />
+          <p className="row-sub settings-meta">
+            <span>
               {m.passkeyCount} {m.passkeyCount === 1 ? "passkey" : "passkeys"}
             </span>
-            <span className="inline-flex items-center gap-1">
-              <KeyRound className="size-3.5" aria-hidden="true" />
-              {m.hasPassword ? "Password set" : "No password"}
-            </span>
+            <span>{m.hasPassword ? "Password set" : "No password"}</span>
             <span>{m.lastSeenAt ? `Last seen ${formatDate(new Date(m.lastSeenAt))}` : "Never signed in"}</span>
           </p>
         </div>
@@ -170,12 +168,12 @@ function MemberRow({ member: m }: { member: MemberSummary }) {
 function InviteForm({ onLink }: { onLink: OnLink }) {
   const [state, formAction] = useActionState(withLink(createInviteAction, onLink), INITIAL_INVITE);
   return (
-    <form action={formAction} className="flex flex-col gap-3 sm:flex-row sm:items-end" key={state.ok ? state.url : "invite"}>
+    <form action={formAction} className="flex flex-col items-start gap-3" key={state.ok ? state.url : "invite"}>
       <Field
         label="Their name"
         hint="How they'll appear in SPOOLROOM. The link works once, for 24 hours."
         error={fieldError(state, "displayName")}
-        className="flex-1 sm:max-w-xs"
+        className="w-full sm:max-w-xs"
       >
         <Input
           name="displayName"
@@ -187,7 +185,7 @@ function InviteForm({ onLink }: { onLink: OnLink }) {
         />
       </Field>
       <div className="flex flex-wrap items-center gap-3">
-        <SubmitButton pendingLabel="Creating…">
+        <SubmitButton variant="secondary" pendingLabel="Creating…">
           <UserPlus className="size-4" aria-hidden="true" />
           Create invite link
         </SubmitButton>
@@ -205,16 +203,16 @@ function InviteRow({ invite: i, onLink }: { invite: InviteSummary; onLink: OnLin
   const expires = new Date(i.expiresAt);
   const error = (!newLink.ok && newLink.message ? newLink : null) ?? (!revoked.ok && revoked.message ? revoked : null);
   return (
-    <li className="flex flex-col gap-2 px-3 py-3" data-testid="pending-invite">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
-            <span className="truncate">{i.displayName}</span>
-            <Pill tone="amber">Waiting</Pill>
+    <li data-testid="pending-invite">
+      <div className="settings-item">
+        <div className="settings-item-text">
+          <p className="row-title flex flex-wrap items-center gap-2">
+            {i.displayName}
+            <Pill tone="outline">Waiting</Pill>
           </p>
-          <p className="muted text-xs">Link works until {onBrowser ? timeFormat.format(expires) : formatDate(expires)}</p>
+          <p className="row-sub">Link works until {onBrowser ? timeFormat.format(expires) : formatDate(expires)}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="settings-item-actions">
           <form action={newLinkAction}>
             <input type="hidden" name="inviteId" value={i.id} />
             <SubmitButton variant="ghost" size="sm" pendingLabel="Making…">
@@ -263,21 +261,22 @@ function InviteLink({ url, name }: { url: string; name: string }) {
   }
 
   return (
-    <div className="surface-raised flex flex-col gap-3 p-3" role="status" data-testid="invite-link">
+    <div className="flex flex-col gap-3" role="status" data-testid="invite-link">
       <p className="text-sm text-fg">
         Send this link to <span className="font-medium">{name}</span>. It works once, for 24 hours, and isn&apos;t shown
         again after you leave this page.
       </p>
-      <input
+      <textarea
         readOnly
+        rows={1}
         value={url}
         aria-label={`Invite link for ${name}`}
-        className="input mono w-full text-[1rem] lg:text-sm"
+        className="input textarea code settings-copy"
         onFocus={(e) => e.currentTarget.select()}
         data-testid="invite-url"
       />
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" onClick={() => void copy()}>
+        <Button onClick={() => void copy()}>
           {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
           {copied ? "Copied" : "Copy link"}
         </Button>

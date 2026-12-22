@@ -33,6 +33,7 @@ import {
   saleFixturesDir,
   salePushOnFor,
   setSalePushFor,
+  storePrices,
   syncWatches,
   watchedProductIds,
   type SaleDeps,
@@ -205,6 +206,9 @@ describe("one check", () => {
       tag: `sale:${charcoal.id}`,
     });
     expect(onSaleProductIds(t.db, clock)).toEqual(new Set([charcoal.id]));
+    expect(storePrices(t.db, clock).get(charcoal.id)).toEqual({ pageUrl: `${BAMBU_PAGE}?id=40489681944712`, cents: 1299, currency: "USD", wasCents: 1599 });
+    // A drop read long ago is a price, no longer a sale.
+    expect(storePrices(t.db, clock + 30 * 86_400_000).get(charcoal.id)).toMatchObject({ cents: 1299, wasCents: null });
     expect(t.db.select().from(salePriceHistory).all().filter((h) => h.productId === charcoal.id).map((h) => h.priceCents)).toEqual([1599, 1299]);
 
     // Same price the next day: no second notice.

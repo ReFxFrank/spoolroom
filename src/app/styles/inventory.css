@@ -1,0 +1,984 @@
+/* Inventory, counting and adding spools. The shared classes are in ../globals.css, the rules in docs/design-system.md. */
+@layer components {
+  /* ------------------------------------------------- title and count */
+
+  .inventory-count {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    margin-bottom: 0.4375rem;
+  }
+
+  .inventory-count .figure {
+    --figure: 3.5rem;
+  }
+
+  .inventory-count-noun {
+    color: var(--fg);
+    font-weight: 600;
+  }
+
+  .inventory-count-text {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--fg-2);
+    white-space: nowrap;
+  }
+
+  /* ---------------------------------------------------------- search */
+
+  .inventory-search {
+    position: relative;
+    flex: 1 1 16rem;
+  }
+
+  .inventory-search .input-search {
+    min-height: 3rem;
+    padding-inline: 2.875rem 3.25rem;
+  }
+
+  .inventory-search-icon {
+    position: absolute;
+    top: 50%;
+    left: 1rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--fg-muted);
+    pointer-events: none;
+    transform: translateY(-50%);
+  }
+
+  .inventory-filter-button {
+    position: absolute;
+    top: 50%;
+    right: 0.125rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3125rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    padding-inline: 0.625rem;
+    border-radius: 999px;
+    color: var(--fg);
+    cursor: pointer;
+    transform: translateY(-50%);
+  }
+
+  .inventory-filter-button[data-pending] {
+    opacity: 0.5;
+  }
+
+  .inventory-filter-count {
+    font-size: 0.875rem;
+    font-weight: 640;
+  }
+
+  .inventory-filter-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 0.75rem;
+  }
+
+  /* ------------------------------------------------- chips and order */
+
+  .inventory-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    margin-block: 0.375rem 1rem;
+  }
+
+  /* From edge to edge on a phone: a cut-off chip says there is more. */
+  .chip-row.inventory-chips {
+    margin-inline: calc(-1 * max(var(--gutter), var(--safe-left))) calc(-1 * max(var(--gutter), var(--safe-right)));
+    padding-inline: max(var(--gutter), var(--safe-left)) max(var(--gutter), var(--safe-right));
+    scroll-padding-inline: max(var(--gutter), var(--safe-left));
+  }
+
+  .inventory-low-count {
+    padding-left: 0.125rem;
+    color: var(--fg-muted);
+    font-weight: 500;
+  }
+
+  .inventory-low-count[data-hot] {
+    color: var(--hot);
+    font-weight: 600;
+  }
+
+  .chip[data-selected] .inventory-low-count {
+    color: inherit;
+  }
+
+  .inventory-ways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .inventory-ways > .btn {
+    padding-inline: 0.75rem;
+  }
+
+  .inventory-active {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 1rem;
+  }
+
+  .inventory-active .chip {
+    max-width: 100%;
+  }
+
+  /* Links that look like the segmented control: the thumb glides to the current one. */
+  .inventory-segments {
+    position: relative;
+    display: grid;
+    grid-auto-columns: minmax(min-content, 1fr);
+    grid-auto-flow: column;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border-radius: 1.4375rem;
+    background-color: var(--sunken);
+    anchor-scope: --inventory-segment;
+  }
+
+  .inventory-order {
+    /* Small enough that "Select" and the plus stay beside it on a 360 px phone. */
+    flex: 1 1 11.25rem;
+    min-width: 0;
+  }
+
+  .inventory-segment {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-height: 2.5rem;
+    padding-inline: 0.5rem;
+    border-radius: 1.25rem;
+    color: var(--fg-2);
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition: color var(--dur) var(--ease-out);
+  }
+
+  .inventory-segment[aria-current] {
+    background-color: var(--raised);
+    box-shadow: 0 0 0 1px var(--line);
+    color: var(--fg);
+  }
+
+  @supports (anchor-scope: --inventory-segment) {
+    .inventory-segments:has([aria-current])::before {
+      content: "";
+      position: absolute;
+      position-anchor: --inventory-segment;
+      inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+      border-radius: 1.25rem;
+      background-color: var(--raised);
+      box-shadow: 0 0 0 1px var(--line);
+      transition: inset var(--dur-layout) var(--ease-out);
+    }
+
+    .inventory-segment[aria-current] {
+      background-color: transparent;
+      box-shadow: none;
+      anchor-name: --inventory-segment;
+    }
+  }
+
+  @media (hover: hover) {
+    .inventory-segment:hover {
+      color: var(--fg);
+    }
+  }
+
+  .inventory-add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  /* On a phone the way to more spools stands under the last board. */
+  .inventory-main > .inventory-add {
+    justify-content: center;
+    margin-top: 1.75rem;
+  }
+
+  @media (min-width: 64rem) {
+    /* The header's own box for actions: here they share the title's line. */
+    .inventory-head > :last-child:not(:first-child) {
+      flex: 1 1 0;
+      flex-wrap: nowrap !important;
+      min-width: 0;
+    }
+
+    .inventory-count {
+      flex: 1 1 auto;
+      align-items: baseline;
+      gap: 0.3125rem;
+      margin: 0.5rem 0 0;
+      color: var(--fg-2);
+      font-size: 0.875rem;
+    }
+
+    /* One quiet line beside the title: the table is what the eye should land on. */
+    .inventory-count .figure {
+      --figure: 0.875rem;
+      color: inherit;
+      font-stretch: 100%;
+      font-weight: 450;
+      letter-spacing: 0;
+      line-height: 1.25rem;
+    }
+
+    .inventory-count-text {
+      flex-direction: row;
+      gap: 0;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
+
+    .inventory-count-noun {
+      color: inherit;
+      font-weight: 450;
+    }
+
+    .inventory-count-noun::after {
+      content: ",\00a0";
+    }
+
+    .inventory-search {
+      flex: 0 1 19rem;
+      min-width: 10rem;
+    }
+
+    .inventory-search .input-search {
+      min-height: 2.5rem;
+      font-size: 0.875rem;
+    }
+
+    .inventory-search-icon {
+      left: 0.875rem;
+      width: 1.125rem;
+      height: 1.125rem;
+    }
+
+    .inventory-search .input-search {
+      padding-inline: 2.5rem 2.875rem;
+    }
+
+    .inventory-filter-button {
+      min-width: 2.25rem;
+      height: 2.25rem;
+    }
+
+    .inventory-add {
+      flex-wrap: nowrap;
+    }
+
+    .inventory-add .btn {
+      white-space: nowrap;
+    }
+
+    .inventory-tools {
+      flex-flow: row wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      margin-block: 0 0.75rem;
+    }
+
+    .chip-row.inventory-chips {
+      gap: 0.125rem;
+      margin-inline: 0;
+      padding-inline: 0;
+    }
+
+    .inventory-chips > .chip {
+      padding-inline: 0.6875rem;
+    }
+
+    .inventory-order {
+      flex: none;
+      width: 15rem;
+    }
+
+    .inventory-segments {
+      border-radius: 1.125rem;
+      padding: 0.125rem;
+    }
+
+    .inventory-segment {
+      min-height: 2rem;
+      padding-inline: 0.75rem;
+      font-size: 0.8125rem;
+    }
+  }
+
+  /* -------------------------------------------------------- the rack */
+
+  .inventory-grams[data-hot],
+  .inventory-note[data-hot] {
+    color: var(--hot);
+  }
+
+  .inventory-note {
+    display: block;
+    color: var(--fg-2);
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+
+  .inventory-cell {
+    position: relative;
+    height: 100%;
+  }
+
+  .inventory-pick {
+    position: absolute;
+    top: 0;
+    right: var(--in-r);
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    cursor: pointer;
+    animation: inventory-pick var(--dur) var(--ease-out);
+  }
+
+  .inventory-pick input {
+    width: 1.625rem;
+    height: 1.625rem;
+    border-radius: 999px;
+    background-color: var(--raised);
+  }
+
+  .inventory-pick input:checked {
+    background-color: var(--ink);
+  }
+
+  @keyframes inventory-pick {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+
+  .inventory-group-pick {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    cursor: pointer;
+  }
+
+  .inventory-skeleton-board {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .inventory-skeleton-board > :nth-child(n + 4) {
+    display: none;
+  }
+
+  @media (min-width: 64rem) {
+    .inventory-skeleton-board {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+
+    .inventory-skeleton-board > :nth-child(-n + 8) {
+      display: flex;
+    }
+  }
+
+  .inventory-nothing {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.875rem;
+    padding-block: 1rem 2rem;
+    overflow-wrap: anywhere;
+  }
+
+  .inventory-nothing-spool {
+    width: 12rem;
+    max-width: 100%;
+    height: 13rem;
+  }
+
+  /* -------------------------------------------------------- bulk bar */
+
+  .inventory-bulk {
+    max-width: 44rem;
+    margin-top: 1rem;
+  }
+
+  .inventory-bulk-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.375rem;
+    border-radius: 1.75rem;
+    background-color: var(--raised);
+    box-shadow: var(--shadow-float);
+    animation: inventory-bulk var(--dur-layout) var(--ease-out);
+  }
+
+  @keyframes inventory-bulk {
+    from {
+      opacity: 0;
+      transform: translateY(1rem);
+    }
+  }
+
+  .inventory-bulk-count {
+    font-size: 0.9375rem;
+    font-weight: 640;
+  }
+
+  .inventory-bulk-note > .caption {
+    padding-right: 0.875rem;
+  }
+
+  .inventory-bulk-actions {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.375rem;
+  }
+
+  .inventory-bulk-actions .inventory-bulk-dry {
+    background-color: var(--sunken);
+  }
+
+  @media (min-width: 40rem) {
+    .inventory-bulk-bar {
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+    }
+
+    .inventory-bulk-actions {
+      display: flex;
+      grid-column: auto;
+    }
+  }
+
+  /* ------------------------------------------------------- the table */
+
+  .inventory-main {
+    min-width: 0;
+    container: inventory / inline-size;
+  }
+
+  .inventory-table {
+    table-layout: fixed;
+  }
+
+  .inventory-table th,
+  .inventory-table td {
+    padding-inline: 0.5rem;
+  }
+
+  /* Above the rows' check boxes and bars, which are layers of their own. */
+  .data-table.inventory-table thead th {
+    z-index: 3;
+    height: 2.5rem;
+  }
+
+  .inventory-table td {
+    height: 3.625rem;
+    padding-block: 0.375rem;
+    line-height: 1.125rem;
+    overflow-wrap: anywhere;
+  }
+
+  .inventory-table th:first-child,
+  .inventory-table td:first-child {
+    padding-inline: 0.75rem 0;
+  }
+
+  .inventory-table [data-col="pick"] {
+    width: 2.5rem;
+  }
+
+  .inventory-table th[data-col="material"] {
+    width: 8.25rem;
+  }
+
+  .inventory-table th[data-col="status"] {
+    width: 5.75rem;
+  }
+
+  .inventory-table th[data-col="place"] {
+    width: 9.5rem;
+  }
+
+  .inventory-table th.inventory-col-left {
+    width: 6.75rem;
+  }
+
+  .inventory-table th.inventory-col-code {
+    width: 5rem;
+  }
+
+  .inventory-table th.inventory-col-added {
+    width: 7.25rem;
+  }
+
+  .inventory-table td.inventory-col-code,
+  .inventory-table td.inventory-col-added {
+    color: var(--fg-2);
+    white-space: nowrap;
+  }
+
+  .inventory-table td.inventory-col-left {
+    padding-right: 1.25rem;
+  }
+
+  .inventory-color {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  .inventory-name {
+    display: block;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  /* A hex is one word: the column makes room for it. */
+  .inventory-color .swatch-hex {
+    overflow-wrap: normal;
+  }
+
+  .inventory-sub {
+    display: block;
+    color: var(--fg-2);
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+
+  /* What doesn't fit goes, the least telling first. */
+  @container inventory (width < 60rem) {
+    .inventory-col-added {
+      display: none;
+    }
+  }
+
+  @container inventory (width < 62rem) {
+    .inventory-ways:not([data-rack]) .inventory-order {
+      display: none;
+    }
+  }
+
+  @container inventory (width < 48rem) {
+    .inventory-chips > .chip {
+      padding-inline: 0.5rem;
+    }
+  }
+
+  @container inventory (width < 47rem) {
+    .inventory-col-code {
+      display: none;
+    }
+  }
+
+  @container inventory (width < 36rem) {
+    .inventory-table [data-col="material"] {
+      display: none;
+    }
+  }
+
+  /* Very large text on a phone: one under the other. */
+  @container inventory (width < 16rem) {
+    .inventory-order,
+    .inventory-view {
+      grid-auto-flow: row;
+    }
+  }
+
+  @container inventory (width < 28rem) {
+    .inventory-table [data-col="status"],
+    .inventory-table [data-col="place"] {
+      display: none;
+    }
+  }
+
+  /* The heads stay in sight while the page scrolls, which a box that scrolls itself would prevent. */
+  @media (min-width: 64rem) {
+    .inventory-main .data-table-wrap {
+      overflow: visible;
+    }
+  }
+
+  /* ------------------------------------------------ the chosen spool */
+
+  .inventory-panel {
+    display: none;
+  }
+
+  @media (min-width: 85rem) {
+    .inventory-desk[data-panel] {
+      isolation: isolate;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 21.25rem;
+    }
+
+    .inventory-desk[data-panel] .inventory-head,
+    .inventory-desk[data-panel] .inventory-tools,
+    .inventory-desk[data-panel] .inventory-active {
+      margin-right: 1.5rem;
+    }
+
+    .inventory-desk[data-panel] .data-table-wrap {
+      margin-right: 0;
+    }
+
+    /* Its ground runs to the window's edges, however wide the window is; the shadow takes no room. */
+    .inventory-panel {
+      position: relative;
+      display: block;
+    }
+
+    .inventory-panel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background-color: var(--surface);
+      box-shadow: 0 0 0 100vmax var(--surface);
+      clip-path: inset(-100vmax -100vmax -100vmax 0);
+    }
+
+    .inventory-panel-body {
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      max-height: 100dvh;
+      margin-top: -2.25rem;
+      padding: 1.5rem 0 1.5rem 1.75rem;
+      overflow-y: auto;
+    }
+
+    /* The "waiting to sync" bar lies above the page then. */
+    #main:has([data-testid="sync-status"]:not(.sync-passing)) .inventory-panel-body {
+      margin-top: 0;
+    }
+
+    #main:has([data-testid="sync-status"]:not(.sync-passing)) .inventory-panel::before {
+      clip-path: inset(0 -100vmax -100vmax 0);
+    }
+
+    /* The row's free area chooses it, its name opens the page. */
+    .inventory-table .row-link::after {
+      display: none;
+    }
+
+    .inventory-table .row-link:hover {
+      text-decoration: underline;
+      text-underline-offset: 0.1875rem;
+    }
+
+    .inventory-table .row-link:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+
+    .inventory-table .data-row-interactive:has(.row-link:focus-visible) {
+      outline: none;
+    }
+
+    .inventory-table tr[data-id] {
+      cursor: pointer;
+    }
+
+    /* The chosen row is a piece of the panel. */
+    .inventory-table tr[data-chosen] {
+      --here: var(--surface);
+    }
+
+    .inventory-table tr[data-chosen] td {
+      border-color: transparent;
+      background-color: var(--surface);
+    }
+
+    .inventory-table tr[data-chosen] td:first-child {
+      border-radius: 0.875rem 0 0 0.875rem;
+    }
+
+    .inventory-table tr:has(+ [data-chosen]) td {
+      border-color: transparent;
+    }
+  }
+
+  .inventory-table tr[data-id]:focus {
+    outline: none;
+  }
+
+  .inventory-table tr[data-id]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  .inventory-panel {
+    --here: var(--surface);
+  }
+
+  .inventory-panel-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .inventory-panel-spool {
+    flex: 0 1 19rem;
+    min-height: 9rem;
+    margin-block: 0.75rem 1rem;
+    margin-inline: -1rem;
+  }
+
+  .inventory-panel-spool > img {
+    width: auto;
+    height: 100%;
+    margin-inline: auto;
+    border-radius: var(--radius);
+    background-color: #ffffff;
+    object-fit: contain;
+  }
+
+  .inventory-panel-name {
+    animation: inventory-appear var(--dur-layout) var(--ease-out);
+  }
+
+  .inventory-panel-name .swatch-hex {
+    align-items: center;
+    margin-block: 0.125rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  @keyframes inventory-appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* ---------------------------------------------- counting, adding */
+
+  /* Phone: the spool, what to say about it, what is counted. Wide: the form beside the other two. */
+  .inventory-count-screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  /* The last products, one tap each: they scroll sideways on a phone. */
+  .inventory-recents {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(7.5rem, max-content);
+    gap: 0.375rem;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 0.125rem var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  /* Positioned: the brand in it is for screen readers only and would otherwise widen the page. */
+  .inventory-recent {
+    --here: var(--raised);
+    position: relative;
+    display: block;
+    min-width: 0;
+    max-width: 11rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.875rem;
+    background-color: var(--raised);
+    color: var(--fg-2);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    text-align: left;
+    cursor: pointer;
+    transition: box-shadow var(--dur) var(--ease-out);
+  }
+
+  .inventory-recent[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+
+  .inventory-recent-name {
+    display: block;
+    overflow: hidden;
+    color: var(--fg);
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .inventory-session {
+    min-width: 0;
+    margin-top: 0.75rem;
+  }
+
+  .inventory-product {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .inventory-product-spool {
+    height: 9.5rem;
+    margin-left: -0.5rem;
+  }
+
+  .inventory-product-name {
+    animation: inventory-appear var(--dur-layout) var(--ease-out);
+  }
+
+  .inventory-product-name .swatch-hex {
+    margin-block: 0.125rem 0.25rem;
+  }
+
+  .inventory-product-none {
+    color: var(--fg-2);
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .inventory-new {
+    display: flex;
+    flex-direction: column;
+    gap: 2.25rem;
+    max-width: 42rem;
+    container: inventory-new / inline-size;
+  }
+
+  /* Very large text on a phone: the four statuses in two rows. The control sets its columns inline. */
+  @container inventory-new (width < 16rem) {
+    .inventory-new .segmented {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+  }
+
+  .inventory-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    gap: 1.25rem 0.75rem;
+  }
+
+  /* "Read a label" on one line beside "Choose a photo". */
+  .inventory-label-photo .btn {
+    flex: 1 1 auto;
+    padding-inline: 0.75rem;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 64rem) {
+    .inventory-count-screen {
+      grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      gap: 1.5rem 3.5rem;
+    }
+
+    .inventory-recents {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-inline: 0;
+      padding-inline: 0;
+      overflow: visible;
+    }
+
+    .inventory-count-screen > form {
+      grid-row: 1 / span 2;
+      grid-column: 1;
+    }
+
+    .inventory-count-screen > :not(form) {
+      grid-column: 2;
+    }
+
+    .inventory-product {
+      grid-template-columns: 13rem minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+
+    .inventory-product-spool {
+      height: 14rem;
+    }
+
+    .inventory-label-photo .btn {
+      flex: none;
+    }
+  }
+
+  .inventory-panel-title {
+    font-size: 1.75rem;
+    line-height: 2.125rem;
+    font-weight: 640;
+    letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
+  }
+
+  .inventory-panel-grams {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-block: 1.125rem 1rem;
+  }
+
+  .inventory-panel-grams .figure {
+    --figure: 4.75rem;
+  }
+
+  .inventory-panel-grams[data-hot] .figure {
+    color: var(--hot);
+  }
+
+  .inventory-panel .kv-item {
+    padding-block: 0.5625rem;
+    font-size: 0.875rem;
+  }
+
+  .inventory-panel .tiles {
+    margin-top: 0.5rem;
+  }
+
+  .inventory-panel .tile {
+    min-height: 4rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .inventory-pick,
+    .inventory-bulk-bar,
+    .inventory-panel-name,
+    .inventory-product-name {
+      animation: none;
+    }
+
+    .inventory-segments::before {
+      transition: none;
+    }
+  }
+}

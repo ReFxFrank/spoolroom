@@ -44,12 +44,12 @@ export function LabelPhotoSettings({
 
   return (
     <div className="flex flex-col gap-4" data-testid="label-photo-settings">
-      <div className="surface-raised flex flex-col gap-3 p-3">
+      <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium text-fg" data-testid="label-photo-headline">
             {statusHeadline(status)}
           </p>
-          <Pill tone={!status.configured ? "muted" : block ? "amber" : "green"}>
+          <Pill tone={!status.configured ? "outline" : block ? "hot" : "neutral"}>
             {!status.configured ? "Not configured" : !status.enabled ? "Off" : block ? "Paused" : "Configured"}
           </Pill>
         </div>
@@ -82,7 +82,7 @@ export function LabelPhotoSettings({
 
       {!status.configured && canEdit ? (
         <p className="text-sm leading-relaxed text-fg-2">
-          To turn it on, add <span className="mono">ANTHROPIC_API_KEY</span> to the server&apos;s <span className="mono">.env</span> and
+          To turn it on, add <span className="code">ANTHROPIC_API_KEY</span> to the server&apos;s <span className="code">.env</span> and
           restart SPOOLROOM. The key stays on the server and is never shown here.
         </p>
       ) : null}
@@ -93,17 +93,16 @@ export function LabelPhotoSettings({
         </p>
       ) : (
       <form action={formAction} className="flex flex-col gap-4" noValidate>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg lg:min-h-0">
+        <label className="settings-check">
+          <span className="row-title">Read label photos and order imports</span>
           <input
             type="checkbox"
             name="enabled"
             value="on"
             defaultChecked={enabledDefault}
             key={`enabled-${enabledDefault}`}
-            className="size-5 shrink-0 accent-[var(--hotend)] lg:size-4"
             data-testid="label-photo-enabled"
           />
-          Read label photos and order imports
         </label>
         <Field
           label="Monthly limit"
@@ -114,7 +113,9 @@ export function LabelPhotoSettings({
           <NumberInput name="capDollars" unit="$" defaultValue={capDefault} key={`cap-${capDefault}`} data-testid="label-photo-cap" />
         </Field>
         <div className="flex flex-wrap items-center gap-3">
-          <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
+          <SubmitButton variant="secondary" pendingLabel="Saving…">
+            Save
+          </SubmitButton>
           <FormMessage state={state} />
         </div>
       </form>

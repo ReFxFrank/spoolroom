@@ -87,7 +87,7 @@ export function ColorInput({
         />
         <label
           className={cn(
-            "btn btn-secondary relative w-11 shrink-0 px-0 lg:w-9",
+            "btn btn-secondary relative w-11 shrink-0 px-0 lg:w-10",
             "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--ring)]",
           )}
         >

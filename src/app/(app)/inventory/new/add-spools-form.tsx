@@ -16,6 +16,7 @@ import { useToast } from "@/components/ui/toast";
 import type { LocationOption } from "@/lib/inventory/locations";
 import type { ProductPickerItem } from "@/lib/inventory/product-search";
 import type { NewSpoolStatus } from "@/lib/inventory/schemas";
+import { ProductSpool } from "../_components/product-spool";
 import type { NavigatingActionState } from "../_lib/action-helpers";
 import { centsToInput } from "../_lib/currency";
 import { addSpoolsAction } from "./actions";
@@ -92,7 +93,7 @@ export function AddSpoolsForm({
 
   function handleProduct(item: ProductPickerItem | null) {
     setProductId(item?.id ?? null);
-    // Prefill the price for the new product unless the owner already typed one.
+    // Prefill the price for the new product unless one was typed.
     if (!priceTouched) setPrice(centsToInput(item ? priceDefaults[item.id] : null));
   }
 
@@ -129,10 +130,12 @@ export function AddSpoolsForm({
   }
 
   return (
-    <form action={formAction} className="flex max-w-2xl flex-col gap-4" noValidate>
+    <form action={formAction} className="inventory-new" noValidate>
       {returnPurchaseId !== null ? <input type="hidden" name="returnPurchaseId" value={returnPurchaseId} /> : null}
-      <section className="surface flex flex-col gap-5 p-4 lg:p-5" aria-label="Product and quantity">
+      <section className="flex flex-col gap-5" aria-label="Product and quantity">
+        <ProductSpool item={pickerItems.find((it) => it.id === productId) ?? null} fill={1} />
         <LabelPhotoButton
+          className="inventory-label-photo"
           label="Read a label"
           reviewDescription="Pick the product and it's filled in below. Nothing is saved until you add the spools."
           onConfirm={handleLabel}
@@ -150,10 +153,11 @@ export function AddSpoolsForm({
             onSelect={handleProduct}
             addProductHref={`/catalog/new?returnTo=${encodeURIComponent("/inventory/new")}`}
             autoFocus={initial.productId === null}
+            hideSummary
           />
         </Field>
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="inventory-pair">
           <Field
             label="How many"
             hint={inSlot ? "A printer slot holds one spool." : undefined}
@@ -192,7 +196,7 @@ export function AddSpoolsForm({
         </Field>
       </section>
 
-      <section className="surface flex flex-col gap-5 p-4 lg:p-5" aria-label="Where and when">
+      <section className="flex flex-col gap-5" aria-label="Where and when">
         <Field
           label="Location"
           error={fieldError(state, "locationId")}
@@ -222,7 +226,7 @@ export function AddSpoolsForm({
           </Select>
         </Field>
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="inventory-pair">
           {ordered ? (
             <Field label="Ordered on" error={fieldError(state, "orderedAt")} key="orderedAt">
               <Input type="date" name="orderedAt" defaultValue={fieldValue(state, "orderedAt") ?? today} max={today} />
@@ -256,7 +260,7 @@ export function AddSpoolsForm({
         </Field>
 
         {purchaseChoice === "new" ? (
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="inventory-pair">
             <Field label="Vendor" error={fieldError(state, "vendor")} required>
               <Input
                 name="vendor"
@@ -287,7 +291,7 @@ export function AddSpoolsForm({
         ) : null}
 
         <details className="group" open={Boolean(fieldError(state, "batchNumber") || fieldError(state, "notes")) || undefined}>
-          <summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm lg:min-h-0">
+          <summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm lg:min-h-6">
             Batch number and notes
           </summary>
           <div className="mt-3 flex flex-col gap-5">

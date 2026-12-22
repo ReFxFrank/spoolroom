@@ -24,11 +24,11 @@ export interface SuggestionItem {
 export function AccessorySuggestions({ accessoryId, itemName, items, disclaimer }: { accessoryId: number; itemName: string; items: SuggestionItem[]; disclaimer: string }) {
   if (items.length === 0) return null;
   return (
-    <div className="mt-3 flex flex-col gap-3 border-t border-line pt-3" data-testid={`suggestions-${accessoryId}`}>
+    <div className="mt-4 flex flex-col gap-2" data-testid={`suggestions-${accessoryId}`}>
       <p className="text-sm font-medium text-fg">SPOOLROOM suggests for {itemName}</p>
-      <ul className="flex flex-col gap-3">
+      <ul className="rows rows-closed">
         {items.map((s) => (
-          <li key={s.key}>
+          <li key={s.key} className="py-3">
             <SuggestionRow accessoryId={accessoryId} item={s} />
           </li>
         ))}

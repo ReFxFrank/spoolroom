@@ -112,6 +112,36 @@ export function formatDate(d: Date | number | null | undefined): string {
   return date ? dateFormat.format(date) : EMPTY;
 }
 
+const timeFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+const weekdayFormat = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+
+/** "6:40 PM"; null -> "—". */
+export function formatTime(d: Date | number | null | undefined): string {
+  const date = toDate(d);
+  return date ? timeFormat.format(date) : EMPTY;
+}
+
+/** Whole days from one local date to another, whatever the hours: tonight 23:00 to 1:00 is 1. */
+function daysBetween(from: Date, to: Date): number {
+  const day = (x: Date) => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
+  return Math.round((day(to) - day(from)) / 86_400_000);
+}
+
+/**
+ * When something is ready, as short as it can be said: "6:40 PM" today, "tomorrow 1:20 AM",
+ * "Sat 1:20 AM" within the week, else "Dec 29, 2026". null -> "—".
+ */
+export function formatReady(d: Date | number | null | undefined, now: Date | number = Date.now()): string {
+  const date = toDate(d);
+  const today = toDate(now);
+  if (!date || !today) return EMPTY;
+  const days = daysBetween(today, date);
+  if (days === 0) return timeFormat.format(date);
+  if (days === 1) return `tomorrow ${timeFormat.format(date)}`;
+  if (days > 1 && days < 7) return `${weekdayFormat.format(date)} ${timeFormat.format(date)}`;
+  return dateFormat.format(date);
+}
+
 /** "2026-12-12" (local date) for <input type="date">; null -> "". */
 export function formatDateInput(d: Date | number | null | undefined): string {
   const date = toDate(d);

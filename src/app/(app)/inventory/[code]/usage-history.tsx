@@ -1,8 +1,10 @@
 import type { UsageEvent, UsageEventKind } from "@/db/schema/inventory";
+import { Row } from "@/components/ui/rows";
 import { attributionName, type AttributionNames } from "@/lib/auth/household";
 import { formatGrams } from "@/lib/format";
 import { MARKED_EMPTY_NOTE } from "@/lib/inventory/spools";
 import { formatDelta } from "../_lib/weigh-preview";
+import { ShowAll } from "./show-all";
 
 const KIND_LABEL: Record<UsageEventKind, string> = {
   initial: "Added",
@@ -27,44 +29,36 @@ const dateTime = new Intl.DateTimeFormat("en-US", {
  * (a person chose it; null = the owner).
  */
 export function UsageHistory({ events, names }: { events: readonly UsageEvent[]; names?: AttributionNames }) {
-  if (events.length === 0) return <p className="muted text-sm">No changes recorded yet.</p>;
+  if (events.length === 0) return <p className="caption">No changes recorded yet.</p>;
   return (
-    <ol className="flex flex-col">
-      {events.map((e) => {
+    <ShowAll
+      ordered
+      rows={events.map((e) => {
         const delta = e.kind === "initial" ? "" : formatDelta(e.gramsDelta, formatGrams);
+        const left = e.remainingG !== null ? formatGrams(e.remainingG) : "—";
+        const emptied = e.kind === "manual" && e.note === MARKED_EMPTY_NOTE;
         return (
-          <li key={e.id} className="flex items-start justify-between gap-3 border-b border-line py-2.5 first:pt-0 last:border-b-0 last:pb-0">
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-sm font-medium text-fg">
-                {e.kind === "manual" && e.note === MARKED_EMPTY_NOTE ? MARKED_EMPTY_NOTE : e.printTaskId ? "Print (estimate)" : KIND_LABEL[e.kind]}
-              </span>
-              <span className="text-xs text-fg-muted">
+          <Row
+            key={e.id}
+            title={emptied ? MARKED_EMPTY_NOTE : e.printTaskId ? "Print (estimate)" : KIND_LABEL[e.kind]}
+            sub={
+              <>
                 <time dateTime={e.occurredAt.toISOString()}>{dateTime.format(e.occurredAt)}</time>
                 {e.byPrinter ? (
                   <span data-testid="usage-source"> · from the printer</span>
                 ) : names?.show ? (
                   <span data-testid="usage-by"> · by {attributionName(names, e.createdByMemberId)}</span>
                 ) : null}
-              </span>
-              {e.kind === "weigh_in" && e.grossG !== null ? (
-                <span className="text-xs text-fg-muted tabular">Scale read {formatGrams(e.grossG)}</span>
-              ) : null}
-              {e.kind === "ams_sync" && e.amsPercent !== null ? (
-                <span className="text-xs text-fg-muted tabular">AMS reported {e.amsPercent}%</span>
-              ) : null}
-              {e.note && !(e.kind === "manual" && e.note === MARKED_EMPTY_NOTE) ? (
-                <span className="text-sm break-words whitespace-pre-line text-fg-2">{e.note}</span>
-              ) : null}
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
-              <span className="text-sm font-medium text-fg tabular">
-                {e.remainingG !== null ? formatGrams(e.remainingG) : "—"}
-              </span>
-              {delta ? <span className="text-xs text-fg-muted tabular">{delta}</span> : null}
-            </div>
-          </li>
+                {e.kind === "weigh_in" && e.grossG !== null ? <span className="block">Scale read {formatGrams(e.grossG)}</span> : null}
+                {e.kind === "ams_sync" && e.amsPercent !== null ? <span className="block">AMS reported {e.amsPercent}%</span> : null}
+                {e.note && !emptied ? <span className="block whitespace-pre-line">{e.note}</span> : null}
+              </>
+            }
+            value={delta || left}
+            valueSub={delta ? `${left} left` : null}
+          />
         );
       })}
-    </ol>
+    />
   );
 }

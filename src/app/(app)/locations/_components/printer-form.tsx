@@ -95,7 +95,7 @@ export function PrinterForm({ action, printer, models, amsKinds, submitLabel }: 
               type="checkbox"
               name="external"
               defaultChecked={state.values ? state.values.external === "on" : true}
-              className="size-5 shrink-0 accent-[var(--hotend)]"
+              className="size-5 shrink-0"
             />
             <span>
               Add the external spool holder

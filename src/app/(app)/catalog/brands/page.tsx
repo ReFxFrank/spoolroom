@@ -1,14 +1,14 @@
-import { ChevronRight, Plus, Tags } from "lucide-react";
+import { Plus, Tags } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { RowLink, Table, TBody, TCell, TH, THead, TRow } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { PageHeader } from "@/components/ui/page-header";
+import { Row, Rows } from "@/components/ui/rows";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Pill } from "@/components/ui/status-pill";
 import { getDb } from "@/db/client";
@@ -60,19 +60,17 @@ async function BrandList({ searchParams }: { searchParams: PageProps<"/catalog/b
     return (
       <>
         <Flash message={flash} />
-        <Card>
-          <EmptyState
-            icon={Tags}
-            title="No brands yet"
-            description="Add one here, or just type a new brand name while adding a product."
-            actions={
-              <Link href="/catalog/brands/new" className={buttonVariants({ variant: "primary" })}>
-                <Plus className="size-[1.125rem]" aria-hidden="true" />
-                Add a brand
-              </Link>
-            }
-          />
-        </Card>
+        <EmptyState
+          icon={Tags}
+          title="No brands yet"
+          description="Add one here, or just type a new brand name while adding a product."
+          actions={
+            <Link href="/catalog/brands/new" className={buttonVariants({ variant: "primary" })}>
+              <Plus className="size-[1.125rem]" aria-hidden="true" />
+              Add a brand
+            </Link>
+          }
+        />
       </>
     );
   }
@@ -96,24 +94,23 @@ async function BrandList({ searchParams }: { searchParams: PageProps<"/catalog/b
         />
       ) : null}
 
-      <ul className="surface divide-y divide-line lg:hidden" aria-label="Brands">
+      <Rows className="catalog-list lg:hidden" aria-label="Brands">
         {brands.map((b) => (
-          <li key={b.id}>
-            <Link href={`/catalog/brands/${b.id}/edit`} className="flex min-h-14 items-center gap-3 px-4 py-3 active:bg-press">
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-[0.9375rem] font-medium text-fg">
-                  <span className="truncate">{b.name}</span>
-                  {b.archivedAt ? <Pill tone="muted">Archived</Pill> : null}
-                </p>
-                <p className="muted mt-0.5 text-sm tabular">
-                  {productCount(b)} · {emptySpoolText(b)}
-                </p>
-              </div>
-              <ChevronRight className="size-5 shrink-0 text-fg-muted" aria-hidden="true" />
-            </Link>
-          </li>
+          <Row
+            key={b.id}
+            href={`/catalog/brands/${b.id}/edit`}
+            title={b.name}
+            sub={
+              <>
+                {emptySpoolText(b)}
+                {b.archivedAt ? <Pill tone="quiet" className="ml-2">Archived</Pill> : null}
+              </>
+            }
+            value={productCount(b)}
+            valueSub={`${b.spoolCount} spool${b.spoolCount === 1 ? "" : "s"}`}
+          />
         ))}
-      </ul>
+      </Rows>
 
       <div className="hidden lg:block">
         <Table aria-label="Brands">
@@ -134,7 +131,7 @@ async function BrandList({ searchParams }: { searchParams: PageProps<"/catalog/b
                     {b.name}
                   </RowLink>
                   {b.archivedAt ? (
-                    <Pill tone="muted" className="ml-2">
+                    <Pill tone="quiet" className="ml-2">
                       Archived
                     </Pill>
                   ) : null}
@@ -164,8 +161,8 @@ function productCount(b: BrandListItem): string {
 
 function emptySpoolText(b: BrandListItem): string {
   return b.defaultEmptySpoolWeightG !== null
-    ? `empty spool ${formatGrams(b.defaultEmptySpoolWeightG)}`
-    : "empty spool weight not set";
+    ? `Empty spool ${formatGrams(b.defaultEmptySpoolWeightG)}`
+    : "Empty spool weight not set";
 }
 
 function hostOf(url: string): string {
@@ -178,7 +175,7 @@ function hostOf(url: string): string {
 
 function BrandsSkeleton() {
   return (
-    <div role="status" aria-label="Loading brands" className="surface flex flex-col gap-4 p-4">
+    <div role="status" aria-label="Loading brands" className="flex flex-col gap-6 py-3">
       {Array.from({ length: 4 }, (_, i) => (
         <div key={i} className="flex flex-col gap-1.5">
           <Skeleton className="h-3.5 w-1/3" />

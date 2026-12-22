@@ -24,10 +24,7 @@ export const metadata: Metadata = { title: "New product" };
 export default function NewProductPage(props: PageProps<"/catalog/new">) {
   return (
     <>
-      <PageHeader
-        title="New product"
-        description="Brand, material, color name and net weight are all it needs. Works for any brand."
-      />
+      <PageHeader title="New product" />
       <Suspense fallback={<PageSkeleton />}>
         <NewProductForm searchParams={props.searchParams} />
       </Suspense>

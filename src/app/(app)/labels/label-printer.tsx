@@ -6,10 +6,10 @@ import { INITIAL_ACTION_STATE } from "@/components/forms/action-state";
 import { Field, Select } from "@/components/forms/field";
 import { FormMessage } from "@/components/forms/form-message";
 import { ProductThumb } from "@/components/pictures/product-thumb";
-import { Swatch } from "@/components/swatch";
+import { SwatchHex } from "@/components/swatch";
 import type { PictureRef } from "@/lib/pictures/types";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Section } from "@/components/ui/section";
 import { Sheet } from "@/components/ui/sheet";
 import { StatusPill } from "@/components/ui/status-pill";
 import { QuantityStepper } from "@/components/ui/stepper";
@@ -24,7 +24,6 @@ import {
   type PreparedPdf,
 } from "@/lib/labels/client";
 import { cellsPerSheet, getLabelTemplate, LABEL_TEMPLATES, type LabelTemplateId } from "@/lib/labels/templates";
-import { cn } from "@/lib/utils";
 import { markLabelsPrintedAction, type MarkPrintedState } from "./actions";
 import { usePreparedPdf, useStandaloneIos } from "./_components/pdf-hooks";
 import { PdfOutcomeNotice, type PdfOutcome } from "./_components/pdf-outcome";
@@ -177,130 +176,125 @@ export function LabelPrinter({ rows, defaultTemplateId, nextCell }: LabelPrinter
   const someSelected = selected.some(Boolean);
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-5">
-      <Card aria-labelledby="labels-spools-title">
-        <CardHeader>
-          <CardTitle id="labels-spools-title">Spools</CardTitle>
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-fg-2 lg:min-h-8">
+    <>
+      <div className="orders-labels">
+        <section aria-labelledby="labels-sheet-title" className="orders-labels-sheet flex flex-col gap-4">
+          <h2 id="labels-sheet-title" className="section-title">
+            Label sheet
+          </h2>
+          <div className="flex flex-col gap-3">
+            <p className="caption">Using a partly used sheet? Tap its first free label.</p>
+            <SheetPicker template={template} start={start} count={count} onPick={pickStart} />
+            <div className="flex flex-wrap items-end gap-3">
+              <Field label="Start at label #" className="w-auto">
+                <QuantityStepper
+                  name="startLabel"
+                  min={1}
+                  max={perSheet}
+                  value={start + 1}
+                  onChange={(n) => pickStart(n - 1)}
+                />
+              </Field>
+              <Button variant="ghost" onClick={() => pickStart(0)} disabled={start === 0}>
+                <RotateCcw className="size-4" aria-hidden="true" />
+                New sheet
+              </Button>
+            </div>
+            <p className="text-sm text-fg-2" aria-live="polite" data-testid="label-start-summary">
+              Starts at {describeStart(template, start)}. {printSummary(template, count, start)}
+            </p>
+          </div>
+
+          <Field label="Sheet" hint="Your usual sheet is set in Settings.">
+            <Select name="template" value={templateId} onChange={(e) => pickTemplate(e.target.value)}>
+              {LABEL_TEMPLATES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                  {t.qrCapable ? "" : " (no QR)"}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <p className="-mt-2 text-sm text-fg-2">{template.description}</p>
+          {!template.qrCapable ? (
+            <p className="flex items-start gap-2 text-sm text-(--hot)" role="note">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>
+                {template.warning ?? "These labels print text only."} Scanning them won&rsquo;t open the spool, so
+                pick a QR sheet for spools you&rsquo;ll scan.
+              </span>
+            </p>
+          ) : null}
+
+          <label className="flex min-h-11 cursor-pointer items-start gap-3">
             <input
               type="checkbox"
-              className="size-5 accent-[var(--hotend)]"
-              checked={allSelected}
-              ref={(el) => {
-                if (el) el.indeterminate = someSelected && !allSelected;
+              className="mt-0.5 size-5 shrink-0"
+              checked={outline}
+              onChange={(e) => {
+                setOutline(e.target.checked);
+                changed();
               }}
-              onChange={toggleAll}
             />
-            Select all ({rows.length})
+            <span className="flex flex-col">
+              <span className="text-base text-fg lg:text-sm">Draw label outlines</span>
+              <span className="text-xs text-fg-muted">A thin box around each label, to check the alignment.</span>
+            </span>
           </label>
-        </CardHeader>
-        <ul className="-mx-2 flex flex-col" aria-label="Spools to label">
-          {rows.map((row, i) => (
-            <li key={`${row.spoolId}-${i}`}>
-              <label
-                className={cn(
-                  "flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover:bg-hover",
-                  selected[i] ? "" : "opacity-70",
-                )}
-              >
-                <input
-                  type="checkbox"
-                  className="size-5 shrink-0 accent-[var(--hotend)]"
-                  checked={selected[i] ?? false}
-                  onChange={() => toggleRow(i)}
-                  aria-label={`${row.code}, ${row.title} ${row.colorName}`}
-                />
-                <ProductThumb product={row.thumb} picture={row.thumb.picture} size="xs" />
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="mono shrink-0 text-xs text-fg-2">{row.code}</span>
-                    <span className="truncate text-sm text-fg-2">{row.title}</span>
-                  </span>
-                  <Swatch name={row.colorName} hex={row.hex} size="sm" layout="inline" />
-                </span>
-                <span className="flex shrink-0 flex-col items-end gap-1">
-                  {row.status !== "sealed" ? <StatusPill status={row.status} /> : null}
-                  <span className="text-xs text-fg-muted tabular">{row.dateLabel}</span>
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-        {overCap ? (
-          <p className="mt-3 text-sm text-warning">
-            {chosen.length} picked. This print takes the first {MAX_LABELS_PER_PRINT}; print again for the rest.
-          </p>
-        ) : null}
-      </Card>
+        </section>
 
-      <div className="flex flex-col gap-4">
-        <Card aria-labelledby="labels-sheet-title">
-          <CardTitle id="labels-sheet-title">Label sheet</CardTitle>
-          <div className="mt-4 flex flex-col gap-4">
-            <Field label="Sheet" hint="Your usual sheet is set in Settings.">
-              <Select name="template" value={templateId} onChange={(e) => pickTemplate(e.target.value)}>
-                {LABEL_TEMPLATES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                    {t.qrCapable ? "" : " (no QR)"}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <p className="-mt-2 text-sm text-fg-2">{template.description}</p>
-            {!template.qrCapable ? (
-              <p className="flex items-start gap-2 text-sm text-warning" role="note">
-                <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                <span>
-                  {template.warning ?? "These labels print text only."} Scanning them won&rsquo;t open the spool, so
-                  pick a QR sheet for spools you&rsquo;ll scan.
-                </span>
-              </p>
-            ) : null}
-
-            <div className="flex flex-col gap-3">
-              <p className="text-sm font-medium text-fg">Where to start</p>
-              <p className="-mt-2 text-sm text-fg-2">Using a partly used sheet? Tap its first free label.</p>
-              <SheetPicker template={template} start={start} count={count} onPick={pickStart} />
-              <div className="flex flex-wrap items-end gap-3">
-                <Field label="Start at label #" className="w-auto">
-                  <QuantityStepper
-                    name="startLabel"
-                    min={1}
-                    max={perSheet}
-                    value={start + 1}
-                    onChange={(n) => pickStart(n - 1)}
-                  />
-                </Field>
-                <Button variant="ghost" onClick={() => pickStart(0)} disabled={start === 0}>
-                  <RotateCcw className="size-4" aria-hidden="true" />
-                  New sheet
-                </Button>
-              </div>
-              <p className="text-sm text-fg-2" aria-live="polite" data-testid="label-start-summary">
-                Starts at {describeStart(template, start)}. {printSummary(template, count, start)}
-              </p>
-            </div>
-
-            <label className="flex min-h-11 cursor-pointer items-start gap-3">
+        <Section
+          className="orders-labels-list"
+          title="Spools"
+          action={
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-fg-2 lg:min-h-8">
               <input
                 type="checkbox"
-                className="mt-0.5 size-5 shrink-0 accent-[var(--hotend)]"
-                checked={outline}
-                onChange={(e) => {
-                  setOutline(e.target.checked);
-                  changed();
+                className="size-5"
+                checked={allSelected}
+                ref={(el) => {
+                  if (el) el.indeterminate = someSelected && !allSelected;
                 }}
+                onChange={toggleAll}
               />
-              <span className="flex flex-col">
-                <span className="text-base text-fg lg:text-sm">Draw label outlines</span>
-                <span className="text-xs text-fg-muted">A thin box around each label, to check the alignment.</span>
-              </span>
+              Select all ({rows.length})
             </label>
-          </div>
-        </Card>
+          }
+        >
+          <ul className="rows" aria-label="Spools to label">
+            {rows.map((row, i) => (
+              <li key={`${row.spoolId}-${i}`}>
+                <label className="orders-label-row">
+                  <input
+                    type="checkbox"
+                    className="size-5 shrink-0"
+                    checked={selected[i] ?? false}
+                    onChange={() => toggleRow(i)}
+                    aria-label={`${row.code}, ${row.title} ${row.colorName}`}
+                  />
+                  <ProductThumb product={row.thumb} picture={row.thumb.picture} />
+                  <span className="row-text">
+                    <span className="row-title">{row.colorName}</span>
+                    <SwatchHex name={row.colorName} hex={row.hex} />
+                    <span className="row-sub">{row.title}</span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-0.5">
+                    <span className="text-sm font-semibold text-fg">{row.code}</span>
+                    {row.status !== "sealed" ? <StatusPill status={row.status} /> : null}
+                    <span className="text-xs text-fg-muted">{row.dateLabel}</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          {overCap ? (
+            <p className="mt-3 text-sm text-(--hot)">
+              {chosen.length} picked. This print takes the first {MAX_LABELS_PER_PRINT}; print again for the rest.
+            </p>
+          ) : null}
+        </Section>
 
-        <div className="sticky-actions flex flex-col gap-2">
+        <div className="orders-labels-dock sticky-actions flex flex-col gap-2">
           <PdfOutcomeNotice
             outcome={outcome}
             noun="labels"
@@ -335,7 +329,7 @@ export function LabelPrinter({ rows, defaultTemplateId, nextCell }: LabelPrinter
           setConfirm(null);
         }}
       />
-    </div>
+    </>
   );
 }
 

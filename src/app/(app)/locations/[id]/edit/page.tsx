@@ -4,9 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import { Card, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { Pill } from "@/components/ui/status-pill";
+import { Section } from "@/components/ui/section";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { getDb } from "@/db/client";
 import { requireSession } from "@/lib/auth/session";
@@ -70,44 +69,28 @@ async function EditLocation({ params }: { params: PageProps<"/locations/[id]/edi
         title={location.name}
         description={
           <>
-            {archived ? <Pill tone="muted">Archived</Pill> : null}{" "}
+            {archived ? "Archived · " : null}
             <Link href={`/inventory?location=${location.id}`} className="link">
               {spoolCount === 0 ? "No spools here" : spoolCount === 1 ? "1 spool here" : `${spoolCount} spools here`}
             </Link>
           </>
         }
       />
-      <div className="flex flex-col gap-4">
-        <Card>
-          <LocationForm
-            action={updateLocationAction}
-            location={location}
-            parentOptions={options}
-            submitLabel="Save changes"
-          />
-        </Card>
+      <div className="flex flex-col gap-9">
+        <LocationForm action={updateLocationAction} location={location} parentOptions={options} submitLabel="Save changes" />
 
         {!archived ? (
-          <Card>
-            <CardTitle>Inside this location</CardTitle>
-            <p className="muted mt-1 text-sm">Add a dry box or bin that sits in {location.name}.</p>
-            <Link
-              href={`/locations/new?parent=${location.id}`}
-              className="link mt-1 inline-flex min-h-11 items-center text-sm lg:min-h-0"
-            >
+          <Section title="Inside this location" description={`Add a dry box or bin that sits in ${location.name}.`}>
+            <Link href={`/locations/new?parent=${location.id}`} className="link inline-flex min-h-11 items-center text-sm lg:min-h-9">
               Add a location inside
             </Link>
-          </Card>
+          </Section>
         ) : null}
 
-        <Card aria-labelledby="location-manage">
-          <CardTitle id="location-manage">Archive or delete</CardTitle>
-          <p className="muted mt-1 mb-3 text-sm">
-            {archived
-              ? "Archived locations are hidden from pickers but kept on record."
-              : "Archiving hides it from pickers and keeps its history. It needs to be empty first."}{" "}
-            Delete only works for a location that never held a spool.
-          </p>
+        <Section
+          title="Archive or delete"
+          description={`${archived ? "Archived locations are hidden from pickers but kept on record." : "Archiving hides it from pickers and keeps its history. It needs to be empty first."} Delete only works for a location that never held a spool.`}
+        >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
             {archived ? (
               <ActionForm action={unarchiveLocationAction} hidden={{ id: location.id }}>
@@ -128,7 +111,7 @@ async function EditLocation({ params }: { params: PageProps<"/locations/[id]/edi
               </ConfirmButton>
             </ActionForm>
           </div>
-        </Card>
+        </Section>
       </div>
     </>
   );

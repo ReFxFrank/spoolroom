@@ -70,6 +70,8 @@ export function PurchaseForm({
             parseMoneyToCents(money.subtotalCents) === null ? " (from the spool prices)" : ""
           }.`;
 
+  const shownTotal = parseMoneyToCents(money.totalCents) ?? auto;
+
   function moneyInput(name: MoneyKey) {
     return (
       <NumberInput
@@ -116,6 +118,11 @@ export function PurchaseForm({
 
       <fieldset className="flex flex-col gap-4">
         <legend className="section-title mb-3">Money</legend>
+        {shownTotal !== null ? (
+          <p className="orders-total" aria-hidden="true">
+            {formatMoney(shownTotal, code)}
+          </p>
+        ) : null}
         <div className="grid grid-cols-2 gap-4">
           <Field label="Subtotal" optional error={fieldError(state, "subtotalCents")}>
             {moneyInput("subtotalCents")}

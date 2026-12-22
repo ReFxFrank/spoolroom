@@ -18,7 +18,7 @@ like an app and works offline.
 
 <br>
 
-<img src="docs/images/inventory-desktop.png" alt="The Inventory screen on a desktop: a table of spools with color swatches, hex codes, product, spool code, status, grams remaining and location" width="900">
+<img src="docs/images/home-desktop.png" alt="Home on a desktop: the running print at 62 percent with its red spool in 3D, a second printer, what needs an answer, and the newest spools on a shelf" width="900">
 
 </div>
 
@@ -26,10 +26,17 @@ like an app and works offline.
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/images/home-phone.png" alt="Home on a phone: counts of sealed, open and loaded spools, and recently added spools"></td>
-    <td width="25%"><img src="docs/images/printers-phone.png" alt="Printers on a phone: four AMS slots with spool pictures, swatches, grams and RFID badges"></td>
-    <td width="25%"><img src="docs/images/prints-phone.png" alt="Print history on a phone: each print with its printer, filament swatches, grams and cost"></td>
-    <td width="25%"><img src="docs/images/menu-phone.png" alt="The More menu on a phone, grouped into Filament, Printers, Money and App"></td>
+    <td width="25%"><img src="docs/images/home-phone-dark.png" alt="Home on a phone in dark mode: the running print, its spool in 3D and what needs an answer"></td>
+    <td width="25%"><img src="docs/images/spool-phone.png" alt="A spool's page on a phone: the spool in 3D, its color and hex, 410 grams left, and buttons to weigh, move, dry or mark it empty"></td>
+    <td width="25%"><img src="docs/images/printers-phone.png" alt="Printers on a phone: a print at 18 percent and the four spools in the AMS with the grams left on each"></td>
+    <td width="25%"><img src="docs/images/inventory-phone.png" alt="Inventory on a phone: spools standing on shelves, each with its color, grams and code"></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/inventory-desktop.png" alt="Inventory on a desktop: a table of spools with color, material, status, place and grams, and the chosen spool beside it"></td>
+    <td width="50%"><img src="docs/images/stats-desktop.png" alt="Stats on a desktop: kilograms used, and grams per month stacked in the filament colors"></td>
   </tr>
 </table>
 
@@ -50,7 +57,7 @@ feature needs an RFID tag, a Bambu barcode or a Bambu catalog entry.
 - Every spool with its color (swatch, color name and hex), material, location, grams left and full history
 - Spool codes (`S-0042`) and printable QR labels; scan a label to open the spool
 - Count mode to enter the spools you already own in seconds, weigh-ins, bulk move, a drying log, archive instead of delete
-- Pictures: your own photo, the maker's store picture, or a drawn spool in the real color
+- Pictures: your own photo, or the spool in 3D in its real color and as full as it is (drawn if a device can't show 3D or you turn it off); the maker's store picture shows on the pages of the spool and its product
 
 **Adding spools without typing**
 - Scan box barcodes with the phone camera or a USB scanner; unknown barcodes are learned once
@@ -71,7 +78,7 @@ feature needs an RFID tag, a Bambu barcode or a Bambu catalog entry.
 - Staples (one product, or any brand of a type and color) put themselves on the shopping list when stock runs low
 - Alerts as an in-app badge, a phone notification or a Discord message
 - Reorder from past orders; purchases with tax and shipping split over their spools
-- Stats: spend per month, grams used by material, cost per kg by brand, most-used colors
+- Stats: grams used per month by color and by material, spend per month, cost per kg by brand, most-used colors
 
 **Everywhere**
 - Installable app (PWA) for phone and desktop, light and dark, built phone-first

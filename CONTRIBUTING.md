@@ -7,7 +7,7 @@ Thanks for helping. Bug reports, ideas, documentation fixes and code are all wel
 [Open an issue](../../issues/new/choose) with:
 
 - what you did, what you expected and what happened instead;
-- the SPOOLROOM version (Settings, or `git rev-parse --short HEAD`) and how you run it (Docker Compose,
+- the SPOOLROOM version (the image tag, or `git rev-parse --short HEAD`) and how you run it (Docker Compose,
   `ops/deploy.sh`, development);
 - the device and browser, and for printer issues the printer and AMS model;
 - relevant lines from `docker compose logs app`.
@@ -26,7 +26,8 @@ third-party filament treated the same as Bambu.
 ## Pull requests
 
 1. For anything bigger than a small fix, open an issue first so we can agree on the approach.
-2. Follow [docs/development.md](docs/development.md): setup, conventions, database changes.
+2. Follow [docs/development.md](docs/development.md): setup, conventions, database changes. For anything
+   on a screen, also [docs/design-system.md](docs/design-system.md).
 3. Keep changes focused, with tests for new behavior (unit tests, and an e2e spec for new screens).
 4. Run before pushing:
 

@@ -5,7 +5,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
 import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { PageHeader } from "@/components/ui/page-header";
@@ -106,9 +105,7 @@ async function LabelsData({ searchParams }: { searchParams: Promise<Record<strin
     return (
       <>
         {modeNav}
-        <Card>
           <EmptyState icon={Tags} title="Those labels can't be printed" description={error} />
-        </Card>
       </>
     );
   }
@@ -117,24 +114,22 @@ async function LabelsData({ searchParams }: { searchParams: Promise<Record<strin
     return (
       <>
         {modeNav}
-        <Card>
-          <EmptyState
-            icon={Tags}
-            title={idsParse ? "Nothing to print" : "Every spool has a label"}
-            description={
-              idsParse
-                ? "Those spools are archived."
-                : includeOpen
-                  ? "Spools you add show up here until their label is printed."
-                  : "Sealed spools you add show up here until their label is printed. Open and loaded spools without a label are under the other filter."
-            }
-            actions={
-              <Link href="/inventory" className={buttonVariants({ variant: "secondary" })}>
-                Go to inventory
-              </Link>
-            }
-          />
-        </Card>
+        <EmptyState
+          icon={Tags}
+          title={idsParse ? "Nothing to print" : "Every spool has a label"}
+          description={
+            idsParse
+              ? "Those spools are archived."
+              : includeOpen
+                ? "Spools you add show up here until their label is printed."
+                : "Sealed spools you add show up here until their label is printed. Open and loaded spools without a label are under the other filter."
+          }
+          actions={
+            <Link href="/inventory" className={buttonVariants({ variant: "secondary" })}>
+              Go to inventory
+            </Link>
+          }
+        />
       </>
     );
   }

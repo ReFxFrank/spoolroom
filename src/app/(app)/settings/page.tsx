@@ -1,13 +1,13 @@
-import { Barcode, ChevronRight, Download, ExternalLink, FileSpreadsheet, House, ShieldAlert } from "lucide-react";
-import Link from "next/link";
+import { ChevronDown, Download, ExternalLink, ShieldAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { getDb } from "@/db/client";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Row, Rows } from "@/components/ui/rows";
+import { Section as PageSection } from "@/components/ui/section";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
+import { StudioSwitch } from "@/components/studio/studio-switch";
 import { actorMemberId, askOwnerText, isOwnerActor } from "@/lib/auth/actor";
 import { getActiveMember, listMembers, listPendingInvites } from "@/lib/auth/household";
 import { listPasskeys } from "@/lib/auth/passkeys";
@@ -29,12 +29,16 @@ import { isLabelPhotoConfigured } from "@/lib/label-photo/client";
 import { labelPhotoStatus } from "@/lib/label-photo/service";
 import { translationStatus } from "@/lib/translate/service";
 import { getPrinterSyncStatus } from "@/lib/printer-sync/status";
+import { getLabelTemplate } from "@/lib/labels/templates";
+import { labelPhotoBlock } from "@/components/label-photo/label-photo-logic";
+import { phaseLabel, phaseTone } from "@/components/printer-sync/printer-sync-logic";
 import { syncClock } from "@/lib/printer-sync/view";
 import { countPendingPairings, listTvs } from "@/lib/tv/pairing";
 import { listHaTokens } from "@/lib/ha/tokens";
 import { barcodeCountsBySource } from "@/lib/scan/barcodes";
 import { CatalogRefreshForm } from "./catalog-refresh-form";
 import { GeneralForm } from "./general-form";
+import { HashLanding } from "./hash-landing";
 import { LabelSettings } from "./label-settings";
 import { PrinterSyncSection } from "./printer-sync-section";
 import { Passkeys } from "./passkeys";
@@ -48,10 +52,12 @@ import { AlertSettings } from "./alerts/alert-settings";
 import { DryingSettings } from "./drying-settings";
 import { listFilamentTypes } from "@/lib/inventory/products";
 import {
+  countState,
   describeBarcodeCounts,
   describeCatalogCounts,
   describeCatalogState,
   formatCatalogTime,
+  peopleState,
   shortCatalogVersion,
 } from "./settings-logic";
 
@@ -104,9 +110,71 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
   const discord = getDiscordStatus(db);
   const sampleLoaded = sampleDataStatus(db).loaded;
   const canLoadSample = !sampleLoaded && canLoadSampleData(db);
+  const members = isOwner ? listMembers(db) : [];
+  const devices = listPushDevices(db, memberId);
+  const colorCount = catalogs.reduce((sum, c) => sum + c.itemCount, 0);
+  const catalogFailed = !catalogRefreshing && catalogs.some((c) => c.lastError && c.lastError !== AUTO_REFRESH_MARKER);
+  const printerTrouble = phaseTone(printerSync.phase) === "hot";
+  const photosPaused = labelPhotos.configured && labelPhotos.enabled && Boolean(labelPhotoBlock(labelPhotos));
+
+  const index: IndexEntry[] = [
+    isOwner
+      ? { id: "settings-people", name: "People", state: peopleState(ownerName, members.map((m) => m.displayName)) }
+      : { id: "settings-account", name: "Your account", state: member?.displayName },
+    { id: "settings-general", name: "General", state: settings.currency },
+    {
+      id: "settings-printers",
+      name: "Printers",
+      state: printerTrouble && printerSync.account ? "Sign in again" : phaseLabel(printerSync.phase),
+      hot: printerTrouble,
+    },
+    { id: "settings-alerts", name: "Alerts", state: vapid.ok ? countState(devices.length, "device") : "Not configured" },
+    { id: "settings-drying", name: "Drying", state: countState(settings.drying_open_days.defaultDays, "day") },
+    { id: "settings-labels", name: "Labels", state: `Avery ${getLabelTemplate(labels.templateId).sku}` },
+    { id: "settings-barcodes", name: "Learned barcodes", state: barcodeCounts.total.toLocaleString("en-US") },
+    { id: "settings-catalogs", name: "Catalogs", state: catalogFailed ? "Update failed" : countState(colorCount, "color"), hot: catalogFailed },
+    {
+      id: "settings-label-photos",
+      name: "Label photos",
+      state: !labelPhotos.configured ? "Not set up" : !labelPhotos.enabled ? "Off" : photosPaused ? "Paused" : "On",
+      hot: photosPaused,
+    },
+    { id: "settings-data", name: "Your data" },
+    { id: "settings-export", name: "Export", state: "CSV" },
+    ...(isOwner
+      ? [
+          { id: "settings-sample", name: "Sample data", state: sampleLoaded ? "Loaded" : undefined },
+          { id: "settings-restore", name: "Restore from backup" },
+        ]
+      : []),
+    { id: "settings-passkeys", name: "Passkeys", state: countState(passkeys.length, "passkey") },
+    { id: "settings-password", name: "Password", state: hasPassword ? "Set" : "Not set" },
+    { id: "settings-later", name: "Coming later" },
+  ];
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4 lg:gap-5">
+    <div className="settings-layout">
+      <HashLanding />
+      <nav aria-label="Settings sections" className="settings-index">
+        <ul className="rows rows-closed">
+          {index.map((entry) => (
+            <li key={entry.id}>
+              <a href={`#${entry.id}`} className="settings-index-row">
+                <span className="settings-index-name">{entry.name}</span>
+                <span className="settings-index-end">
+                  {entry.state ? (
+                    <span className="settings-index-state" data-hot={entry.hot || undefined}>
+                      {entry.state}
+                    </span>
+                  ) : null}
+                  <ChevronDown className="row-chevron" aria-hidden="true" />
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="settings-sections">
       {params["owner-only"] === "1" && !isOwner ? (
         <p className="notice-error" role="alert" data-testid="owner-only-notice">
           <ShieldAlert className="size-[1.125rem] shrink-0" aria-hidden="true" />
@@ -120,22 +188,21 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
           title="People"
           description="Give the people you live with their own sign-in. They can do everything except these admin settings."
         >
-          <PeopleSettings ownerName={ownerName} members={listMembers(db)} invites={listPendingInvites(db)} />
-          <div className="mt-6">
+          <div className="settings-parts">
+            <PeopleSettings ownerName={ownerName} members={members} invites={listPendingInvites(db)} />
             <TvSettings tvs={listTvs(db, now)} pendingCodes={countPendingPairings(db, now)} />
-          </div>
-          <div className="mt-6 flex flex-col gap-2" data-testid="settings-ha">
-            <h3 className="label flex items-center gap-1.5">
-              <House className="size-4" aria-hidden="true" />
-              Home Assistant
-            </h3>
-            <p className="muted text-xs leading-relaxed">
-              Read-only sensors for spool levels, low stock, prints and maintenance, with a token you can revoke.
-            </p>
-            <Link href="/settings/home-assistant" className={`${buttonVariants({ variant: "secondary", size: "sm" })} self-start`}>
-              {haTokenCount === 0 ? "Set up Home Assistant" : `Home Assistant tokens (${haTokenCount})`}
-              <ChevronRight className="size-4" aria-hidden="true" />
-            </Link>
+            <div data-testid="settings-ha">
+              <h3 className="settings-sub">Home Assistant</h3>
+              <p className="settings-note mt-1 mb-2">
+                Read-only sensors for spool levels, low stock, prints and maintenance, with a token you can revoke.
+              </p>
+              <Rows closed>
+                <Row
+                  href="/settings/home-assistant"
+                  title={haTokenCount === 0 ? "Set up Home Assistant" : `Home Assistant tokens (${haTokenCount})`}
+                />
+              </Rows>
+            </div>
           </div>
         </Section>
       ) : (
@@ -160,7 +227,14 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
       )}
 
       <Section id="settings-general" title="General">
-        <GeneralForm currency={settings.currency} defaultVendor={settings.default_vendor} />
+        <div className="flex flex-col gap-6">
+          <GeneralForm currency={settings.currency} defaultVendor={settings.default_vendor} />
+          <Rows closed>
+            <li className="settings-pad">
+              <StudioSwitch />
+            </li>
+          </Rows>
+        </div>
       </Section>
 
       <Section
@@ -178,7 +252,7 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
       >
         <AlertSettings
           push={{ configured: vapid.ok, publicKey: vapid.ok ? vapid.config.publicKey : null, message: vapid.ok ? null : vapid.message }}
-          devices={listPushDevices(db, memberId)}
+          devices={devices}
           printPushOn={printPushOnFor(db, memberId)}
           weeklyPushOn={weeklyPushOnFor(db, memberId)}
           salePushOn={salePushOnFor(db, memberId)}
@@ -220,13 +294,12 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
         title="Learned barcodes"
         description="Box barcodes SPOOLROOM remembers, so a known box adds a spool in one tap."
       >
-        <p className="text-sm text-fg-2" data-testid="barcode-counts">
+        <p className="settings-note mb-2" data-testid="barcode-counts">
           {describeBarcodeCounts(barcodeCounts)}
         </p>
-        <Link href="/settings/barcodes" className={`${buttonVariants({ variant: "secondary" })} mt-3`}>
-          <Barcode className="size-4" aria-hidden="true" />
-          {barcodeCounts.total > 0 ? "Review and fix barcodes" : "Open learned barcodes"}
-        </Link>
+        <Rows closed>
+          <Row href="/settings/barcodes" title={barcodeCounts.total > 0 ? "Review and fix barcodes" : "Open learned barcodes"} />
+        </Rows>
       </Section>
 
       <Section
@@ -242,8 +315,8 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
         title="Label photos"
         description="Photograph a filament box or spool label, or import an order confirmation, and SPOOLROOM reads it with Claude, then lets you check every field before anything is saved. One switch and one monthly limit cover both."
       >
-        <LabelPhotoSettings status={labelPhotos} canEdit={isOwner} readOnlyNote={askOwner("change label-photo settings")} />
-        <div className="mt-4">
+        <div className="settings-parts">
+          <LabelPhotoSettings status={labelPhotos} canEdit={isOwner} readOnlyNote={askOwner("change label-photo settings")} />
           <TranslateSettings
             enabled={translateEnabled}
             translated={translations.translated}
@@ -264,15 +337,21 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
         }
       >
         {/* Plain <a>: these are file downloads from route handlers, not app pages. */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          {isOwner ? (
-            <a href="/api/backup" download className={buttonVariants({ variant: "secondary" })}>
-              <Download className="size-4" aria-hidden="true" />
-              Download backup (JSON)
-            </a>
-          ) : null}
-        </div>
-        <p className="muted mt-3 text-xs leading-relaxed" data-testid="backup-note">
+        {isOwner ? (
+          <Rows closed>
+            <li>
+              <div className="row">
+                <a href="/api/backup" download className="row-main">
+                  <span className="row-text">
+                    <span className="row-title">Download backup (JSON)</span>
+                  </span>
+                  <Download className="row-chevron" aria-hidden="true" />
+                </a>
+              </div>
+            </li>
+          </Rows>
+        ) : null}
+        <p className="settings-note mt-3" data-testid="backup-note">
           {isOwner
             ? "Sign-in details are never included in a download. Keep server backups too: see the self-hosting guide."
             : `Backups and restores: ${askOwner("download or restore a backup")}`}
@@ -285,7 +364,7 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
         description="Spreadsheets of your spools, orders, prints and weigh-ins. Opens in Excel, Numbers or Google Sheets. Money and grams are plain numbers. This is for looking at your data, not a backup."
       >
         {/* Plain <a>: file downloads from route handlers, not app pages. */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" data-testid="export-links">
+        <ul className="rows rows-closed" data-testid="export-links">
           {(
             [
               ["spools", "Spools"],
@@ -294,12 +373,18 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
               ["usage", "Usage events"],
             ] as const
           ).map(([kind, label]) => (
-            <a key={kind} href={`/api/export/${kind}`} download data-testid={`export-${kind}`} className={buttonVariants({ variant: "secondary" })}>
-              <FileSpreadsheet className="size-4" aria-hidden="true" />
-              {label} (CSV)
-            </a>
+            <li key={kind}>
+              <div className="row">
+                <a href={`/api/export/${kind}`} download data-testid={`export-${kind}`} className="row-main">
+                  <span className="row-text">
+                    <span className="row-title">{label} (CSV)</span>
+                  </span>
+                  <Download className="row-chevron" aria-hidden="true" />
+                </a>
+              </div>
+            </li>
           ))}
-        </div>
+        </ul>
       </Section>
 
       {isOwner ? (
@@ -349,8 +434,8 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
         description={hasPassword ? "Your fallback when a passkey isn't handy." : "You sign in with passkeys only. Add a password as a fallback."}
       >
         {recovered ? (
-          <p className="mb-4 flex gap-2 text-sm text-fg-2" data-testid="owner-recovered-notice">
-            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+          <p className="settings-note mb-4 flex gap-2" data-testid="owner-recovered-notice">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-hot" aria-hidden="true" />
             <span>
               Account recovered on {formatCatalogTime(recovered.usedAt.getTime())} with a link made on the server
               {recovered.passkeysRemoved > 0
@@ -370,6 +455,7 @@ async function SettingsData({ searchParams }: { searchParams: PageProps<"/settin
           ))}
         </ul>
       </Section>
+      </div>
     </div>
   );
 }
@@ -391,18 +477,18 @@ function CatalogSources({ statuses, refreshing }: { statuses: readonly CatalogSo
       <p className="text-sm text-fg-2" data-testid="catalog-state">
         {describeCatalogState(statuses)}
       </p>
-      <ul className="surface-raised divide-y divide-line" aria-label="Catalog sources">
+      <ul className="rows rows-closed" aria-label="Catalog sources">
         {statuses.map((s) => {
           const version = shortCatalogVersion(s.version);
           return (
-            <li key={s.source} className="flex flex-col gap-1 px-3 py-3" data-testid={`catalog-source-${s.source}`}>
+            <li key={s.source} className="flex flex-col gap-1 py-3" data-testid={`catalog-source-${s.source}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <ExternalA href={s.url} className="text-sm font-medium">
                   {s.label}
                 </ExternalA>
                 <span className="text-xs text-fg-muted">License: {s.license}</span>
               </div>
-              <p className="text-sm text-fg-2 tabular">{describeCatalogCounts(s.itemCount, s.gtinCount)}</p>
+              <p className="settings-note">{describeCatalogCounts(s.itemCount, s.gtinCount)}</p>
               <p className="muted text-xs leading-relaxed">
                 Updated {formatCatalogTime(s.importedAt)} · Checked {formatCatalogTime(s.checkedAt)}
                 {version ? (
@@ -426,8 +512,8 @@ function CatalogSources({ statuses, refreshing }: { statuses: readonly CatalogSo
 
       <CatalogRefreshForm refreshing={refreshing} />
 
-      <section className="border-t border-line pt-4" aria-labelledby="catalog-credits">
-        <h3 id="catalog-credits" className="label">
+      <section aria-labelledby="catalog-credits">
+        <h3 id="catalog-credits" className="settings-sub">
           Credits
         </h3>
         <ul className="mt-2 flex flex-col gap-2 text-sm leading-relaxed text-fg-2">
@@ -448,7 +534,7 @@ function CatalogSources({ statuses, refreshing }: { statuses: readonly CatalogSo
           </li>
         </ul>
         <details className="group mt-3">
-          <summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm lg:min-h-0">
+          <summary className="link inline-flex min-h-11 cursor-pointer items-center text-sm lg:min-h-6">
             License notices
           </summary>
           <div className="mt-2 flex flex-col gap-2 text-xs leading-relaxed text-fg-muted">
@@ -465,6 +551,8 @@ function CatalogSources({ statuses, refreshing }: { statuses: readonly CatalogSo
   );
 }
 
+type IndexEntry = { id: string; name: string; state?: string; hot?: boolean };
+
 function Section({
   id,
   title,
@@ -477,10 +565,8 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <Card aria-labelledby={id}>
-      <CardTitle id={id}>{title}</CardTitle>
-      {description ? <p className="muted mt-1 text-sm leading-relaxed">{description}</p> : null}
-      <div className="mt-4">{children}</div>
-    </Card>
+    <PageSection id={id} title={title} description={description} className="settings-section">
+      {children}
+    </PageSection>
   );
 }

@@ -1,0 +1,350 @@
+/* Settings. The shared classes are in ../globals.css, the rules in docs/design-system.md. */
+@layer components {
+  .settings-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+  }
+
+  @media (min-width: 64rem) {
+    .settings-layout {
+      display: grid;
+      grid-template-columns: 15rem minmax(0, 44rem);
+      align-items: start;
+      gap: 3.5rem;
+    }
+
+    .settings-index {
+      position: sticky;
+      top: 1rem;
+      max-height: calc(100dvh - 2rem);
+      overflow-y: auto;
+      padding-inline: 0.25rem;
+    }
+  }
+
+  .settings-index-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+    min-height: 2.75rem;
+    padding-block: 0.375rem;
+    border-radius: 0.5rem;
+    color: var(--fg);
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+  }
+
+  .settings-index-name {
+    flex: 1 0 auto;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .settings-index-end {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    min-width: 0;
+    margin-left: auto;
+  }
+
+  .settings-index-state {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--fg-muted);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .settings-index-state[data-hot] {
+    color: var(--hot);
+  }
+
+  @media (min-width: 64rem) {
+    .settings-index-row {
+      min-height: 2.25rem;
+      font-size: 0.875rem;
+    }
+
+    .settings-index-state {
+      font-size: 0.8125rem;
+    }
+  }
+
+  .settings-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 3.5rem;
+    min-width: 0;
+    max-width: 44rem;
+  }
+
+  #connect,
+  .settings-section {
+    scroll-margin-top: calc(var(--topbar-height) + env(safe-area-inset-top) + 0.75rem);
+  }
+
+  .settings-section {
+    min-width: 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+  }
+
+  /* Parts of one section, told apart by a hairline and never by a panel. */
+  .settings-parts {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    min-width: 0;
+  }
+
+  .settings-parts > * + * {
+    border-top: 1px solid var(--line);
+    padding-top: 1.25rem;
+  }
+
+  /* The next part's hairline closes a list that ends its part. */
+  .settings-parts > :not(:last-child) .rows-closed:last-child > :last-child {
+    border-bottom: 0;
+  }
+
+  .settings-sub {
+    color: var(--fg);
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .settings-note {
+    color: var(--fg-2);
+    font-size: 0.875rem;
+    line-height: 1.3125rem;
+    overflow-wrap: anywhere;
+  }
+
+  .settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+
+  /* A check box as a row: the words at the left, the box at the right, all of it tappable. */
+  .settings-check {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 2.75rem;
+    padding-block: 0.5rem;
+    cursor: pointer;
+  }
+
+  .settings-check > span {
+    min-width: 0;
+  }
+
+  .settings-check > input {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* A row with buttons of its own: they drop under the words when both don't fit. */
+  .settings-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    padding-block: 0.6875rem;
+  }
+
+  .settings-item > .settings-item-text {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  .settings-item-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .settings-meta.row-sub,
+  .settings-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+  }
+
+  /* Something to copy by hand. */
+  .textarea.settings-copy {
+    min-height: 2.75rem;
+    width: 100%;
+    min-width: 0;
+    resize: none;
+    field-sizing: content;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+
+  .settings-example {
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 0.75rem 0;
+    border-block: 1px solid var(--line);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+  }
+
+  /* The alert switches: a row per group with two labelled boxes on phones, a table on desktop. */
+  .settings-matrix {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+
+  .settings-matrix tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.5rem;
+    padding-block: 0.625rem 0.25rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .settings-matrix thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .settings-matrix tbody th {
+    flex: 0 0 100%;
+    text-align: left;
+    font-weight: 600;
+    color: var(--fg);
+  }
+
+  .settings-matrix td label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+  }
+
+  .settings-matrix input {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  @media (min-width: 40rem) {
+    .settings-matrix thead {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+    }
+
+    .settings-matrix thead th {
+      padding-bottom: 0.375rem;
+      color: var(--fg-2);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      text-align: left;
+    }
+
+    .settings-matrix thead th + th {
+      width: 5rem;
+      text-align: center;
+    }
+
+    .settings-matrix tbody tr {
+      display: table-row;
+    }
+
+    .settings-matrix tbody th {
+      padding: 0.25rem 0.5rem 0.25rem 0;
+      font-weight: 500;
+    }
+
+    .settings-matrix td {
+      border-top: 1px solid var(--line);
+      text-align: center;
+    }
+
+    .settings-matrix tbody th {
+      border-top: 1px solid var(--line);
+    }
+
+    .settings-matrix td label {
+      justify-content: center;
+    }
+
+    .settings-matrix-channel {
+      display: none;
+    }
+  }
+
+  .settings-file::file-selector-button {
+    margin-right: 0.75rem;
+    padding: 0.375rem 0.75rem;
+    border: 0;
+    border-radius: 9999px;
+    background-color: var(--sunken);
+    color: var(--fg);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  /* Barcodes: the digits are compared by eye against a box. */
+  .settings-barcode-digits {
+    color: var(--fg);
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+
+  .settings-barcode {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 8rem;
+    margin-inline: -4px;
+    padding-inline: 4px;
+  }
+
+  .settings-log {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding-block: 0.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  @media (min-width: 40rem) {
+    .settings-log {
+      flex-direction: row;
+      gap: 0.75rem;
+    }
+  }
+}
+
+@layer components {
+  /* A row without a .row-main (a switch beside its words) needs the row's own air. */
+  .settings-pad > .row,
+  .row.settings-pad {
+    padding-block: 0.6875rem;
+  }
+}

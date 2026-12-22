@@ -1,6 +1,6 @@
 "use client";
 
-import { Fingerprint, Pencil, Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Field, Input } from "@/components/forms/field";
@@ -82,11 +82,11 @@ export function Passkeys({ initial, hasPassword = true }: { initial: PasskeySumm
       {passkeys.length === 0 ? (
         <p className="muted text-sm">No passkeys yet. You sign in with your password.</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-line">
+        <ul className="rows rows-closed">
           {passkeys.map((p) => (
-            <li key={p.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
+            <li key={p.id} className="flex flex-col gap-2">
               {editing === p.id ? (
-                <form onSubmit={(e) => rename(p.id, e)} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <form onSubmit={(e) => rename(p.id, e)} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-end">
                   <Field label="Name" className="flex-1" error={error?.id === p.id ? error.message : undefined}>
                     <Input
                       name="nickname"
@@ -98,7 +98,7 @@ export function Passkeys({ initial, hasPassword = true }: { initial: PasskeySumm
                     />
                   </Field>
                   <div className="flex gap-2">
-                    <Button type="submit" variant="primary" disabled={busy === p.id}>
+                    <Button type="submit" disabled={busy === p.id}>
                       {busy === p.id ? "Saving…" : "Save"}
                     </Button>
                     <Button variant="ghost" onClick={() => setEditing(null)}>
@@ -107,24 +107,19 @@ export function Passkeys({ initial, hasPassword = true }: { initial: PasskeySumm
                   </div>
                 </form>
               ) : (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-[0.5rem] bg-sunken text-fg-2">
-                      <Fingerprint className="size-[1.125rem]" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
-                        <span className="truncate">{p.nickname}</span>
-                        {p.backedUp ? <Pill tone="zinc">Synced</Pill> : null}
-                      </p>
-                      <p className="muted text-xs">
-                        Added {formatDate(new Date(p.createdAt))}
-                        {" · "}
-                        {p.lastUsedAt ? `last used ${formatDate(new Date(p.lastUsedAt))}` : "never used"}
-                      </p>
-                    </div>
+                <div className="settings-item">
+                  <div className="settings-item-text">
+                    <p className="row-title flex flex-wrap items-center gap-2">
+                      <span className="min-w-0">{p.nickname}</span>
+                      {p.backedUp ? <Pill>Synced</Pill> : null}
+                    </p>
+                    <p className="row-sub">
+                      Added {formatDate(new Date(p.createdAt))}
+                      {" · "}
+                      {p.lastUsedAt ? `last used ${formatDate(new Date(p.lastUsedAt))}` : "never used"}
+                    </p>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="settings-item-actions">
                     <Button
                       variant="ghost"
                       size="sm"

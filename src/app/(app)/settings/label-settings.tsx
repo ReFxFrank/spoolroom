@@ -1,6 +1,6 @@
 "use client";
 
-import { Minus, Plus, Printer, Ruler, Tags } from "lucide-react";
+import { Minus, Plus, Printer, Tags } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { fieldError, INITIAL_ACTION_STATE } from "@/components/forms/action-state";
@@ -71,7 +71,7 @@ export function LabelSettings({ templateId, nudge, nextCell }: LabelSettingsProp
   const t = getLabelTemplate(template);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="settings-parts">
       <form action={formAction} className="flex flex-col gap-4">
         <Field label="Usual label sheet" hint={t.description} error={fieldError(state, "label_template")}>
           <Select
@@ -92,7 +92,7 @@ export function LabelSettings({ templateId, nudge, nextCell }: LabelSettingsProp
         </Field>
 
         <fieldset className="flex flex-col gap-3">
-          <legend className="label mb-1">Printer calibration</legend>
+          <legend className="settings-sub mb-2">Printer calibration</legend>
           <p className="-mt-1 text-sm text-fg-2">
             Moves everything on the sheet, for printers that feed a little off. Steps of {LABEL_NUDGE_STEP_MM} mm, up
             to {LABEL_NUDGE_LIMIT_MM} mm either way.
@@ -124,18 +124,15 @@ export function LabelSettings({ templateId, nudge, nextCell }: LabelSettingsProp
         </fieldset>
 
         <div className="flex flex-wrap items-center gap-3">
-          <SubmitButton pendingLabel="Saving…">
+          <SubmitButton variant="secondary" pendingLabel="Saving…">
             Save
           </SubmitButton>
           <FormMessage state={state} />
         </div>
       </form>
 
-      <div className="surface-raised flex flex-col gap-3 p-3">
-        <p className="flex items-center gap-2 text-sm font-medium text-fg">
-          <Ruler className="size-4 text-fg-muted" aria-hidden="true" />
-          Check the alignment
-        </p>
+      <div className="flex flex-col gap-3">
+        <p className="settings-sub">Check the alignment</p>
         <ol className="list-decimal space-y-1.5 pl-5 text-sm text-fg-2">
           <li>Print the test page on plain paper. In the print dialog pick Actual size or 100%, not Fit to page.</li>
           <li>
@@ -155,7 +152,7 @@ export function LabelSettings({ templateId, nudge, nextCell }: LabelSettingsProp
           </p>
         ) : null}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Button onClick={printTest} disabled={ios && !prep.prepared} data-testid="print-alignment-test">
+          <Button className="self-start" onClick={printTest} disabled={ios && !prep.prepared} data-testid="print-alignment-test">
             <Printer className="size-4" aria-hidden="true" />
             {ios && prep.preparing ? "Preparing test page…" : "Print alignment test page"}
           </Button>
@@ -169,10 +166,12 @@ export function LabelSettings({ templateId, nudge, nextCell }: LabelSettingsProp
 
       <NextCell nextCell={nextCell} />
 
-      <Link href="/labels" className={buttonVariants({ variant: "secondary" })}>
-        <Tags className="size-4" aria-hidden="true" />
-        Print labels
-      </Link>
+      <div>
+        <Link href="/labels" className={buttonVariants({ variant: "secondary" })}>
+          <Tags className="size-4" aria-hidden="true" />
+          Print labels
+        </Link>
+      </div>
     </div>
   );
 }
@@ -272,7 +271,7 @@ function NextCell({ nextCell }: { nextCell: LabelSettingsProps["nextCell"] }) {
   if (!nextCell) {
     return (
       <div className="flex flex-col gap-1">
-        <p className="text-sm font-medium text-fg">Partly used sheet</p>
+        <p className="settings-sub">Partly used sheet</p>
         <p className="text-sm text-fg-2">None. The next print starts at label #1 on a new sheet.</p>
         {state.ok ? <FormMessage state={state} /> : null}
       </div>
@@ -281,7 +280,7 @@ function NextCell({ nextCell }: { nextCell: LabelSettingsProps["nextCell"] }) {
   const t = getLabelTemplate(nextCell.templateId);
   return (
     <form action={formAction} className="flex flex-col gap-2">
-      <p className="text-sm font-medium text-fg">Partly used sheet</p>
+      <p className="settings-sub">Partly used sheet</p>
       <p className="text-sm text-fg-2" data-testid="label-next-cell">
         The next {t.sku} print starts at label #{nextCell.index + 1}. Threw that sheet away? Start over on a new one.
       </p>

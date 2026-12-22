@@ -29,7 +29,7 @@ export function StockRuleForm({ kind, nozzleDiameterMm, nozzleMaterial, plateTyp
   const id = `min-${kind}-${nozzleDiameterMm}-${nozzleMaterial}-${plateType}`.replace(/[^a-z0-9-]/gi, "_");
 
   return (
-    <form action={formAction} className="mt-3 flex flex-col gap-2 border-t border-line pt-3">
+    <form action={formAction} className="flex flex-col gap-2 pb-2">
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="nozzleDiameterMm" value={nozzleDiameterMm} />
       <input type="hidden" name="nozzleMaterial" value={nozzleMaterial} />

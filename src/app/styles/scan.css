@@ -1,0 +1,925 @@
+/* Scanner, scan results, Receive, label photos. The shared classes are in ../globals.css, the rules in docs/design-system.md. */
+@layer components {
+  /* ------------------------------------------------------------ camera */
+
+  /*
+   * The camera is a black room in both themes: white on black, never the app's grounds. Only the
+   * field to type a code in (.scan-pad) is one of the app's own sheets.
+   */
+  .scan-overlay {
+    --ring: #ffffff;
+    --scan-pill: #2a2c2c;
+    --scan-pill-on: #3a3d3d;
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background-color: #000000;
+    color: #ffffff;
+  }
+
+  .scan-overlay::backdrop {
+    background-color: #000000;
+  }
+
+  .scan-stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* The picture that was read, over the video that runs on. */
+  .scan-still {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease-out);
+  }
+
+  .scan-stage[data-locked] .scan-still {
+    opacity: 1;
+    transition: none;
+  }
+
+  .scan-frame,
+  .scan-frame > svg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* Around the frame it is a little darker, around a code that was read a good deal. */
+  .scan-around,
+  .scan-around-code {
+    fill: #000000;
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease-out);
+  }
+
+  .scan-around {
+    opacity: 0.32;
+  }
+
+  .scan-stage[data-locked] .scan-around {
+    opacity: 0;
+  }
+
+  .scan-stage[data-locked] .scan-around-code {
+    opacity: 0.58;
+  }
+
+  .scan-marks {
+    position: absolute;
+    inset: 0;
+    opacity: 0.4;
+    transition: opacity var(--dur) var(--ease-out);
+    animation: scan-breathe 3.6s ease-in-out infinite alternate;
+  }
+
+  .scan-stage[data-live] .scan-marks {
+    opacity: 1;
+  }
+
+  .scan-stage[data-locked] .scan-marks {
+    animation: none;
+  }
+
+  /* One corner: drawn from its own point, so it only ever moves and turns. */
+  .scan-mark {
+    position: absolute;
+    top: -2px;
+    left: -2px;
+    width: 1.75rem;
+    height: 1.75rem;
+    overflow: visible;
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transform-origin: 2px 2px;
+    transition: transform var(--dur) var(--ease-out);
+  }
+
+  .scan-line {
+    position: absolute;
+    height: 2px;
+    margin-top: -1px;
+    border-radius: 1px;
+    background-color: #ffffff;
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease-out);
+  }
+
+  .scan-stage[data-live]:not([data-locked]) .scan-line {
+    animation: scan-line 3.6s ease-in-out infinite alternate;
+  }
+
+  /* Something is in the way, or a code is being typed: no frame to aim with. */
+  .scan-stage[data-problem] .scan-marks,
+  .scan-stage[data-problem] .scan-line {
+    visibility: hidden;
+  }
+
+  .scan-stage[data-problem] .scan-frame {
+    background-color: rgba(0, 0, 0, 0.6);
+  }
+
+  .scan-stage[data-typing] .scan-line {
+    visibility: hidden;
+  }
+
+  .scan-warm {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 4px;
+    height: 4px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* -- what stands on the picture */
+
+  .scan-bar {
+    position: absolute;
+    z-index: 1;
+    top: var(--safe-top);
+    left: var(--safe-left);
+    right: var(--safe-right);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.375rem 0.75rem;
+  }
+
+  .scan-icon {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    color: #ffffff;
+    filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.5));
+    cursor: pointer;
+    transition:
+      background-color var(--dur) var(--ease-out),
+      color var(--dur) var(--ease-out),
+      transform var(--dur-fast) var(--ease-out);
+  }
+
+  .scan-icon:active {
+    transform: scale(0.94);
+  }
+
+  .scan-icon:disabled {
+    opacity: 0.4;
+  }
+
+  .scan-icon[aria-pressed="true"] {
+    background-color: #ffffff;
+    color: #000000;
+    filter: none;
+  }
+
+  .scan-foot {
+    position: absolute;
+    top: calc(var(--frame-end) + 1.375rem);
+    bottom: 0;
+    left: var(--safe-left);
+    right: var(--safe-right);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0 1.25rem max(1.25rem, calc(var(--safe-bottom) + 0.75rem));
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .scan-foot button {
+    pointer-events: auto;
+  }
+
+  .scan-say {
+    display: grid;
+    justify-items: center;
+    row-gap: 0.25rem;
+    transform: translateY(var(--drop, 0px));
+  }
+
+  .scan-hint,
+  .scan-caption,
+  .scan-digits {
+    max-width: 26rem;
+    text-shadow: 0 0 10px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.6);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  /* The sentence and the digits stand in the same place; one goes as the other comes. */
+  .scan-hint,
+  .scan-digits {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    min-height: 2.5rem;
+  }
+
+  .scan-hint {
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+    font-weight: 620;
+    letter-spacing: -0.01em;
+    transition:
+      opacity var(--dur) var(--ease-out),
+      transform var(--dur) var(--ease-out);
+  }
+
+  .scan-hint[data-over] {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+
+  .scan-digits {
+    gap: 0.32em;
+    font-size: min(1.9375rem, 8vw);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease-out);
+  }
+
+  .scan-stage[data-locked] .scan-digits {
+    opacity: 1;
+    transition: none;
+  }
+
+  .scan-caption {
+    font-size: 0.875rem;
+    line-height: 1.1875rem;
+    font-weight: 550;
+    color: rgba(255, 255, 255, 0.92);
+  }
+
+  .scan-tools {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .scan-stage[data-typing] .scan-hint,
+  .scan-stage[data-typing] .scan-tools {
+    visibility: hidden;
+  }
+
+  .scan-overlay .scan-pill {
+    gap: 0.625rem;
+    background-color: var(--scan-pill);
+    color: #ffffff;
+  }
+
+  .scan-overlay .scan-pill:focus-visible {
+    outline-color: #ffffff;
+  }
+
+  @media (hover: hover) {
+    .scan-overlay .scan-pill:hover:not(:disabled) {
+      background-color: var(--scan-pill-on);
+    }
+  }
+
+  .scan-zoom {
+    display: flex;
+    gap: 0.125rem;
+    border-radius: 999px;
+    background-color: var(--scan-pill);
+  }
+
+  .scan-zoom button {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0.1875rem solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+    font-size: 0.875rem;
+    font-weight: 620;
+    cursor: pointer;
+  }
+
+  .scan-zoom button[aria-pressed="true"] {
+    background-color: #ffffff;
+    color: #000000;
+  }
+
+  .scan-problem {
+    position: absolute;
+    inset: calc(var(--safe-top) + 4rem) 1.25rem 20rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1.25rem;
+    max-width: 26rem;
+    margin-inline: auto;
+  }
+
+  .scan-problem-text {
+    margin-top: 0.375rem;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    color: rgba(255, 255, 255, 0.8);
+    text-wrap: pretty;
+  }
+
+  .scan-problem .scan-caption {
+    margin-top: 0.75rem;
+  }
+
+  /* -- typing the code */
+
+  .scan-pad {
+    --ring: var(--fg);
+    --here: var(--raised);
+    --control: var(--surface);
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem max(1.25rem, var(--safe-right)) max(1.25rem, calc(var(--safe-bottom) + 0.75rem)) max(1.25rem, var(--safe-left));
+    border-radius: 1.75rem 1.75rem 0 0;
+    background-color: var(--raised);
+    color: var(--fg);
+    animation: scan-pad-in var(--dur-layout) var(--ease-out);
+  }
+
+  @media (min-width: 48rem) {
+    .scan-pad {
+      bottom: 1.5rem;
+      width: 26rem;
+      margin-inline: auto;
+      padding: 1rem 1.25rem 1.25rem;
+      border-radius: 1.75rem;
+    }
+  }
+
+  .scan-pad-field {
+    display: flex;
+    align-items: center;
+    padding-right: 0.5rem;
+    margin-bottom: 0.5rem;
+    border-radius: 1.9375rem;
+    background-color: var(--control);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+    transition: box-shadow var(--dur-fast) var(--ease-out);
+  }
+
+  .scan-pad-field:has(input:focus) {
+    box-shadow: inset 0 0 0 2px var(--fg);
+  }
+
+  .scan-pad-input {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 3.875rem;
+    padding-left: 1.375rem;
+    background: transparent;
+    font-size: 1.625rem;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .scan-pad-input:placeholder-shown {
+    font-size: 1.0625rem;
+    font-weight: 450;
+  }
+
+  .scan-pad-input::placeholder {
+    color: var(--placeholder);
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .scan-line {
+      display: none;
+    }
+  }
+
+  /* ------------------------------------------------------ what it was */
+
+  .scan-box-photo.item-picture {
+    display: flex;
+    margin-inline: auto;
+    margin-bottom: 0.75rem;
+  }
+
+  .scan-box-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.125rem 1rem;
+    margin-top: 0.625rem;
+    padding-bottom: 0.625rem;
+    font-size: 0.9375rem;
+    line-height: 1.3125rem;
+    overflow-wrap: anywhere;
+  }
+
+  .scan-box-aside {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* The digits of a code nobody knows yet. The gaps are margins: it stays one number. */
+  .scan-code {
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 1.75rem;
+    line-height: 2.125rem;
+    font-weight: 620;
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
+  }
+
+  .scan-code > span {
+    min-width: 0;
+    margin-right: 0.3em;
+  }
+
+  /* -- the few fields between a scan and a saved spool */
+
+  .scan-fields {
+    container-type: inline-size;
+  }
+
+  .scan-fields > * {
+    border-top: 1px solid var(--line);
+  }
+
+  .scan-fields > :last-child {
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* The question on the left, its answer on the right; below each other where that is too narrow. */
+  .scan-field {
+    padding-block: 0.5rem;
+  }
+
+  .scan-field > .label {
+    width: fit-content;
+    margin-bottom: 0;
+  }
+
+  .scan-field > .field-hint {
+    margin-top: 0;
+  }
+
+  @container (min-width: 19rem) {
+    .scan-field {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+      align-items: center;
+      column-gap: 1rem;
+    }
+
+    .scan-field > .label {
+      grid-area: 1 / 1;
+    }
+
+    .scan-field > :nth-child(2) {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      justify-self: end;
+      width: 9.5rem;
+    }
+
+    .scan-field > .field-hint {
+      grid-area: 2 / 1;
+    }
+
+    .scan-field:not(:has(> .field-hint, > .scan-field-wide)) > .label {
+      grid-row: 1 / span 2;
+    }
+
+    .scan-field > .field-error {
+      grid-column: 1 / -1;
+    }
+
+    .scan-field > .field-select,
+    .scan-field > :nth-child(2):has(select) {
+      width: 12.5rem;
+      max-width: 100%;
+    }
+
+    .scan-field > .scan-field-wide {
+      grid-area: 2 / 1 / auto / -1;
+      width: 100%;
+      margin-block: 0.375rem;
+    }
+  }
+
+  .scan-stepper .stepper-input {
+    font-size: 1.375rem;
+  }
+
+  .scan-more {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 3rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .scan-more::-webkit-details-marker {
+    display: none;
+  }
+
+  .scan-more::after {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.25rem;
+    border: solid var(--fg-muted);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-0.125rem) rotate(45deg);
+    transition: transform var(--dur) var(--ease-out);
+  }
+
+  details[open] > .scan-more::after {
+    transform: translateY(0.125rem) rotate(225deg);
+  }
+
+  /* A row that is one choice: a color, a product. */
+  .scan-choice {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3.75rem;
+    padding-block: 0.625rem;
+    cursor: pointer;
+  }
+
+  .scan-choice:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  /* The word that a scan was saved, with two places to go to: they get a line of their own where it is narrow. */
+  .scan-saved {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .scan-saved > p {
+    flex: 1 1 auto;
+    padding-block: 0.625rem 0.375rem;
+  }
+
+  .scan-saved > :last-child {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+    margin-left: auto;
+  }
+
+  /* -------------------------------------------------------- scan page */
+
+  /* The way in: the camera's own room, seen from outside. */
+  .scan-door {
+    --ring: #ffffff;
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: min(24rem, 50dvh);
+    border-radius: 1.75rem;
+    background-color: #000000;
+    color: #ffffff;
+    font-size: 1.1875rem;
+    font-weight: 640;
+    cursor: pointer;
+  }
+
+  .scan-door-frame {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(20rem, 72%);
+    height: 62%;
+    transform: translate(-50%, -50%);
+    transition: transform var(--dur-layout) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .scan-door:hover .scan-door-frame {
+      transform: translate(-50%, -50%) scale(0.96);
+    }
+  }
+
+  .scan-door:active .scan-door-frame {
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+
+  .scan-door-frame > svg {
+    position: absolute;
+    width: 2rem;
+    height: 2rem;
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 3.5;
+    stroke-linecap: round;
+  }
+
+  .scan-door-frame > :nth-child(1) {
+    top: 0;
+    left: 0;
+  }
+
+  .scan-door-frame > :nth-child(2) {
+    top: 0;
+    right: 0;
+    transform: rotate(90deg);
+  }
+
+  .scan-door-frame > :nth-child(3) {
+    right: 0;
+    bottom: 0;
+    transform: rotate(180deg);
+  }
+
+  .scan-door-frame > :nth-child(4) {
+    bottom: 0;
+    left: 0;
+    transform: rotate(270deg);
+  }
+
+  /* ------------------------------------------------------ label photo */
+
+  .label-photo {
+    border-radius: var(--radius-control);
+    background-color: var(--sunken);
+  }
+
+  .label-photo[data-size="small"] {
+    width: 5rem;
+    height: 5rem;
+    object-fit: cover;
+  }
+
+  .label-photo[data-size="large"] {
+    width: 100%;
+    max-height: 45dvh;
+    object-fit: contain;
+  }
+
+  /*
+   * The photo that is being read: dark enough for the words on it, and quietly alive. As tall before
+   * the photo is ready, so the sheet stays where it is when it comes.
+   */
+  .label-wait {
+    position: relative;
+    height: 45dvh;
+    overflow: hidden;
+    border-radius: 1.25rem;
+    background-color: #000000;
+  }
+
+  .label-wait > .label-photo {
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    background-color: transparent;
+    object-fit: cover;
+    opacity: 0.45;
+    animation: label-wait 2.4s ease-in-out infinite alternate;
+  }
+
+  .label-wait-text {
+    position: absolute;
+    inset: auto 1.25rem 1.125rem;
+    font-size: 1.1875rem;
+    line-height: 1.5rem;
+    font-weight: 640;
+    color: #ffffff;
+    text-shadow: 0 0 10px rgba(0, 0, 0, 0.75);
+    outline: none;
+  }
+
+  .label-match {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-block: 0.875rem;
+  }
+
+  .label-match:first-child {
+    display: grid;
+    justify-content: stretch;
+  }
+
+  .label-match > div {
+    flex: 1 1 12rem;
+  }
+
+  @container (min-width: 19rem) {
+    .label-field > :nth-child(2) {
+      width: 12rem;
+    }
+  }
+
+  /* ---------------------------------------------------------- receive */
+
+  /* What is in the box, then the order around it; next to each other where there is room. */
+  .receive {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.25rem;
+  }
+
+  @media (min-width: 64rem) {
+    .receive {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
+      align-items: start;
+      gap: 3.5rem;
+    }
+  }
+
+  .receive-count {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-block: 0.5rem 1.25rem;
+  }
+
+  /* Scanning, and the two ways in for a box that has nothing to scan. */
+  .receive-ways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .receive-ways > .scan-door {
+    height: 14rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .receive-line {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding-block: 1rem 0.5rem;
+    container-type: inline-size;
+    transition: background-color 0.7s var(--ease-out);
+  }
+
+  /* The line a scan just touched. */
+  .receive-line-fresh {
+    background-color: var(--wash);
+    box-shadow:
+      -0.75rem 0 0 var(--wash),
+      0.75rem 0 0 var(--wash);
+    transition-duration: 0.15s;
+  }
+
+  .receive-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .receive-item > .receive-item-text {
+    flex: 1 1 0;
+  }
+
+  /* Large text: the picture and the remove button on one line, the words on their own below. */
+  @container (max-width: 15rem) {
+    .receive-item {
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+
+    .receive-item > .receive-item-text {
+      flex: 1 0 100%;
+      order: 1;
+    }
+  }
+
+  /* What stands on it may be a whole clause: it wraps where a line is too narrow for it. */
+  .receive-item .pill {
+    height: auto;
+    min-height: 1.5rem;
+    padding-block: 0.25rem;
+    border-radius: 0.75rem;
+    line-height: 1rem;
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  .receive-figures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+
+  .receive-price {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.25rem 0.75rem;
+  }
+
+  /* Under the quantity on a phone: its own row, the amount at the edge like the other figures. */
+  @container (max-width: 24.5rem) {
+    .receive-price {
+      flex: 1 0 100%;
+      justify-content: space-between;
+    }
+  }
+
+  .receive-price > .label {
+    flex-direction: column;
+    gap: 0;
+    margin-bottom: 0;
+    font-size: 0.8125rem;
+    line-height: 1.0625rem;
+  }
+
+  .receive-price > :nth-child(2) {
+    width: 7.25rem;
+  }
+
+  .receive-price > .field-error {
+    width: 100%;
+    margin-top: 0;
+    text-align: right;
+  }
+
+  .receive-done {
+    font-size: clamp(2.25rem, 1.5rem + 3vw, 3.5rem);
+    line-height: 1.05;
+    font-weight: 660;
+    letter-spacing: -0.035em;
+    outline: none;
+  }
+}
+
+@keyframes scan-breathe {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(0.975);
+  }
+}
+
+@keyframes scan-line {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 0.2;
+    transform: scaleX(0.94);
+  }
+}
+
+@keyframes label-wait {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+
+@keyframes scan-pad-in {
+  from {
+    transform: translateY(100%);
+  }
+}

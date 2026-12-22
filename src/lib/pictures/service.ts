@@ -412,7 +412,7 @@ function saveOwn(
   });
 }
 
-/** The owner's own photo (already downscaled by the browser). Replaces any earlier own picture. */
+/** A photo someone took of the item (already downscaled by the browser). Replaces any earlier own picture. */
 export async function setOwnPictureUpload(
   db: DbLike,
   subject: PictureSubject,

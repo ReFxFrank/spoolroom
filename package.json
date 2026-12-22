@@ -1,6 +1,6 @@
 {
   "name": "spoolroom",
-  "version": "0.1.0",
+  "version": "0.7.0",
   "description": "Self-hosted 3D printer filament tracker: spools, Bambu AMS sync, print history, maintenance and shopping.",
   "license": "MIT",
   "private": true,
@@ -18,7 +18,9 @@
     "e2e:videos": "node scripts/gen-test-videos.mjs",
     "test:e2e": "playwright test",
     "test:tv-contract": "node --conditions=react-server --import tsx test/tv/contract-server.ts",
-    "perf": "node --conditions=react-server --import tsx test/perf/run.ts"
+    "perf": "node --conditions=react-server --import tsx test/perf/run.ts",
+    "preview": "node scripts/copy-wasm.mjs && node --conditions=react-server --import tsx test/preview/server.ts",
+    "doc-images": "node scripts/doc-images.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

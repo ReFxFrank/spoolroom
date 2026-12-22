@@ -1,0 +1,837 @@
+/* Shopping, Reorder, Stats, More. */
+@layer components {
+  /* -------------------------------------------------------- shopping */
+
+  /* The list, then what to do with it. On desktop the second part stands beside it and stays. */
+  .shopping {
+    display: flex;
+    flex-direction: column;
+    gap: 2.25rem;
+  }
+
+  .shopping-figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-block: 0.25rem 0;
+  }
+
+  .shopping-figure-side {
+    font-size: 0.9375rem;
+    line-height: 1;
+    font-weight: 600;
+    color: var(--fg);
+  }
+
+  .shopping-list {
+    margin-top: -0.625rem;
+  }
+
+  /* With large text the words go under the spool. */
+  .shopping-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding-block: 0.75rem 0.875rem;
+  }
+
+  .shopping-tick {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -0.375rem 0 0 -0.5rem;
+    cursor: pointer;
+  }
+
+  .shopping-tick > input {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 999px;
+  }
+
+  .shopping-tick > input::before {
+    width: 0.9375rem;
+    height: 0.9375rem;
+  }
+
+  .shopping-spool {
+    flex: none;
+    width: min(5.75rem, 24vw);
+    height: min(7rem, 29vw);
+    margin: -0.25rem 0.625rem 0 -0.375rem;
+  }
+
+  .shopping-part {
+    display: grid;
+    place-items: center;
+  }
+
+  .shopping-photo {
+    width: 5.25rem;
+    height: 5.25rem;
+    margin-top: 0.5rem;
+    border-radius: 0.75rem;
+    background-color: #ffffff;
+    box-shadow: 0 0 0 1px var(--line);
+    object-fit: cover;
+  }
+
+  .shopping-text {
+    flex: 1 1 8rem;
+    min-width: 0;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--fg-2);
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  .shopping-tick + .shopping-text {
+    padding-left: 0.375rem;
+  }
+
+  .shopping-text > p {
+    margin-top: 0.125rem;
+  }
+
+  .shopping-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .shopping-name {
+    position: relative;
+    min-width: 0;
+    padding-top: 0.125rem;
+    font-size: 1.0625rem;
+    line-height: 1.375rem;
+    font-weight: 640;
+    letter-spacing: -0.01em;
+    color: var(--fg);
+    text-decoration: line-through transparent;
+    transition:
+      color var(--dur) var(--ease-out),
+      text-decoration-color var(--dur) var(--ease-out);
+  }
+
+  .shopping-item[data-checked="1"] .shopping-name {
+    color: var(--fg-muted);
+    text-decoration-color: currentColor;
+  }
+
+  .shopping-item[data-checked="1"] :is(.shopping-text, .shopping-price, .shopping-price > span) {
+    color: var(--fg-muted);
+  }
+
+  .shopping-x {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -0.625rem -0.875rem -0.625rem 0;
+    border-radius: 999px;
+    color: var(--fg-muted);
+    cursor: pointer;
+  }
+
+  .shopping-x:disabled {
+    opacity: 0.5;
+  }
+
+  @media (hover: hover) {
+    .shopping-x:hover:not(:disabled) {
+      background-color: var(--hover);
+      color: var(--fg);
+    }
+  }
+
+  .shopping-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    margin-top: 0.375rem;
+  }
+
+  .shopping-foot > :last-child {
+    margin-left: auto;
+  }
+
+  .shopping-price {
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    color: var(--fg);
+  }
+
+  .shopping-price > span {
+    display: block;
+    font-size: 0.8125rem;
+    line-height: 1.0625rem;
+    font-weight: 450;
+    color: var(--fg-2);
+  }
+
+  .shopping-store,
+  .shopping-more {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    cursor: pointer;
+  }
+
+  .shopping-more {
+    font-size: 0.875rem;
+  }
+
+  .shopping-price + .shopping-store {
+    min-height: 2rem;
+  }
+
+  .shopping-qty > .stepper-button {
+    width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .shopping-count {
+    display: grid;
+    place-items: center;
+    min-width: 1.75rem;
+    font-size: 1.0625rem;
+    font-weight: 640;
+    color: var(--fg);
+  }
+
+  /* Part of the page's flow only on desktop: on a phone it is there all the way down. */
+  .shopping-side {
+    display: contents;
+  }
+
+  .shopping-dock {
+    position: sticky;
+    bottom: calc(var(--tabbar-height) + var(--safe-bottom));
+    z-index: 10;
+    order: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-block: 0.75rem calc(var(--fab-overhang) + 0.5rem);
+  }
+
+  .shopping-dock::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 calc(-1 * var(--gutter));
+    border-top: 1px solid var(--line);
+    background-color: var(--canvas);
+  }
+
+  /* Reached with the keyboard: not behind the dock. */
+  .shopping :is(a, button, input, summary) {
+    scroll-margin-bottom: calc(var(--tabbar-height) + var(--safe-bottom) + var(--fab-overhang) + 5.5rem);
+  }
+
+  .shopping-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    max-width: 26rem;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    color: var(--fg-2);
+  }
+
+  .shopping-empty > .btn {
+    margin-top: 0.75rem;
+  }
+
+  .shopping-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding-block: 0.75rem;
+  }
+
+  .shopping-alert > .shopping-x {
+    margin-block: -0.5rem;
+  }
+
+  .shopping-new {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: 0.4375rem;
+    border-radius: 999px;
+    background-color: var(--ink);
+    vertical-align: 0.0625rem;
+  }
+
+  @media (min-width: 64rem) {
+    .shopping {
+      --figure-h: 7.5rem;
+      display: grid;
+      grid-template-columns: minmax(0, 44rem) minmax(17rem, 21rem);
+      grid-template-rows: auto auto 1fr;
+      align-items: start;
+      justify-content: space-between;
+      gap: 2.25rem 4rem;
+    }
+
+    .shopping-list,
+    .shopping-empty,
+    .shopping-alerts {
+      grid-column: 1;
+      margin-top: 0;
+    }
+
+    /* Figure and side share the right column and stay together while the list scrolls. */
+    .shopping-figure,
+    .shopping-side {
+      position: sticky;
+      top: 2.25rem;
+      grid-column: 2;
+      grid-row: 1 / -1;
+    }
+
+    .shopping-figure {
+      padding-top: 0.5rem;
+    }
+
+    .shopping-side {
+      top: calc(2.25rem + var(--figure-h));
+      display: flex;
+      flex-direction: column;
+      gap: 1.75rem;
+      margin-top: var(--figure-h);
+    }
+
+    .shopping[data-empty] > .shopping-side {
+      top: 2.25rem;
+      margin-top: 0;
+    }
+
+    .shopping-dock {
+      position: static;
+      order: 0;
+      padding-block: 0;
+    }
+
+    .shopping-dock::before {
+      display: none;
+    }
+
+    .shopping-item {
+      padding-block: 1rem;
+    }
+
+    .shopping-qty > .stepper-button {
+      width: 2.5rem;
+      min-height: 2.25rem;
+    }
+
+    .shopping-store,
+    .shopping-more {
+      min-height: 2rem;
+    }
+  }
+
+  /* --------------------------------------------------------- reorder */
+
+  .reorder {
+    display: flex;
+    flex-direction: column;
+    gap: 2.25rem;
+  }
+
+  .reorder-stores {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2.25rem;
+  }
+
+  .reorder-place {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .reorder-line .shopping-foot {
+    align-items: center;
+  }
+
+  .reorder-sum {
+    padding-block: 0.25rem;
+  }
+
+  .reorder-sum > p:last-child {
+    margin-top: 0.875rem;
+    font-size: 0.9375rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+  }
+
+  /* The ordered spools come down onto the board, one after the other. */
+  .reorder-shelf .stand-spool,
+  .reorder-shelf .stand-photo {
+    animation: shopping-drop var(--dur-layout) var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 35ms);
+  }
+
+  @media (min-width: 64rem) {
+    .reorder {
+      display: grid;
+      grid-template-columns: minmax(0, 40rem) minmax(19rem, 24rem);
+      align-items: start;
+      justify-content: space-between;
+      gap: 4rem;
+    }
+  }
+
+  /* ----------------------------------------------------------- stats */
+
+  .stats {
+    display: flex;
+    flex-direction: column;
+    gap: 2.75rem;
+  }
+
+  /* Links that look like the segmented control: the range is part of the address. */
+  .stats-range {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border-radius: 1.4375rem;
+    background-color: var(--sunken);
+  }
+
+  .stats-range > a {
+    display: grid;
+    flex: 1 1 auto;
+    place-items: center;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 1.375rem;
+    color: var(--fg-2);
+    font-size: 0.875rem;
+    line-height: 1.1;
+    font-weight: 550;
+    text-align: center;
+  }
+
+  .stats-range > a[aria-current] {
+    background-color: var(--raised);
+    box-shadow: 0 0 0 1px var(--line);
+    color: var(--fg);
+    font-weight: 640;
+  }
+
+  @media (hover: hover) {
+    .stats-range > a:hover {
+      color: var(--fg);
+    }
+  }
+
+  .stats-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+  }
+
+  .stats-hero-side {
+    margin-left: auto;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--fg-2);
+    text-align: right;
+  }
+
+  .stats-hero-side > strong {
+    display: block;
+    font-size: 1.0625rem;
+    font-weight: 640;
+    color: var(--fg);
+  }
+
+  .stats-since {
+    flex-basis: 100%;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--fg-2);
+  }
+
+  /* The windings: columns of filament on three quiet lines, the grams at their right. */
+  .stats-plot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.625rem;
+    padding-top: 0.625rem;
+  }
+
+  .stats-field {
+    position: relative;
+    height: 12.5rem;
+  }
+
+  .stats-gridline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .stats-scale {
+    position: relative;
+    min-width: 2.75rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    color: var(--fg-2);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* As wide as its widest label, whatever the lines are at. */
+  .stats-scale > span {
+    display: block;
+    height: 0;
+  }
+
+  .stats-scale > span > span {
+    position: absolute;
+    right: 0;
+    transform: translateY(50%);
+  }
+
+  .stats-columns,
+  .stats-months {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    justify-items: center;
+  }
+
+  .stats-columns {
+    position: absolute;
+    inset: 0;
+    align-items: end;
+  }
+
+  .stats-column {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-start;
+    width: min(64%, 3.5rem);
+    height: 100%;
+  }
+
+  .stats-grow {
+    transform-origin: 50% 100%;
+    animation: stats-grow var(--dur-hero) var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 0) * 30ms);
+  }
+
+  /* The gap to the next one is part of each piece, so heights stay true to the scale. */
+  .stats-wind {
+    flex: none;
+    min-height: 0.25rem;
+    padding-top: 2px;
+  }
+
+  .stats-wind > span {
+    display: block;
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .stats-wind:last-child > span {
+    border-radius: 0.25rem 0.25rem 0 0;
+  }
+
+  .stats-wind > span::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(0deg, rgba(20, 21, 21, 0.2) 0 1px, transparent 1px 4px);
+  }
+
+  /* Black shows its windings as light lines. */
+  .stats-wind[data-dark] > span::after {
+    background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.2) 0 1px, transparent 1px 4px);
+  }
+
+  .stats-wind[data-unknown] > span::after,
+  .stats-wind[data-other] > span::after {
+    background-image: none;
+  }
+
+  /* Filament as light or as dark as the page itself gets an edge. */
+  @media (prefers-color-scheme: light) {
+    .stats-wind[data-light] > span {
+      box-shadow: inset 0 0 0 1px var(--line-strong);
+    }
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .stats-wind[data-dark] > span {
+      box-shadow: inset 0 0 0 1px var(--line-strong);
+    }
+  }
+
+  .stats-wind[data-unknown] > span {
+    background: repeating-linear-gradient(45deg, var(--swatch-unknown-a) 0 3px, var(--swatch-unknown-b) 3px 6px);
+  }
+
+  .stats-wind[data-other] > span,
+  .stats-other-disc {
+    background: repeating-linear-gradient(-45deg, transparent 0 4px, var(--line-strong) 4px 5px);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+
+  .stats-other-disc {
+    display: block;
+    flex: none;
+    border-radius: 999px;
+  }
+
+  .stats-months {
+    margin-top: 0.5rem;
+    font-size: min(0.8125rem, 3.6vw);
+    line-height: 1.125rem;
+    color: var(--fg-2);
+    white-space: nowrap;
+  }
+
+  .stats-months > span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 0;
+  }
+
+  .stats-months > [data-now] {
+    font-weight: 640;
+    color: var(--fg);
+  }
+
+  .stats-now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .stats-disc {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  /* One color, plain months: a column is ink, this month's too. */
+  .stats-bar {
+    width: 100%;
+    border-radius: 0.1875rem 0.1875rem 0 0;
+    background-color: var(--ink);
+  }
+
+  .stats-line {
+    display: block;
+    height: 0.25rem;
+    margin-top: 0.4375rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background-color: var(--gauge-track);
+  }
+
+  .stats-line > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background-color: var(--ink);
+  }
+
+  .stats-line[data-tint] > span {
+    box-shadow: inset 0 0 0 1px var(--gauge-tint-edge);
+  }
+
+  .stats-row {
+    display: block;
+    padding-block: 0.75rem;
+  }
+
+  .stats-row-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .stats-figures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem 1rem;
+    padding-block: 1.125rem;
+    border-block: 1px solid var(--line);
+  }
+
+  .stats-figures > * {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+    color: var(--fg-2);
+  }
+
+  .stats-value {
+    order: -1;
+    margin-bottom: 0.125rem;
+    font-size: 1.3125rem;
+    line-height: 1.625rem;
+    font-weight: 640;
+    letter-spacing: -0.02em;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+
+  .stats-figures-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  @media (min-width: 64rem) {
+    .stats-range {
+      width: 26rem;
+    }
+
+    .stats-range > a {
+      min-height: 2.125rem;
+    }
+
+    .stats-top {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 22rem;
+      align-items: start;
+      gap: 4rem;
+    }
+
+    .stats-top .stats-field {
+      height: 20rem;
+    }
+
+    .stats-pair {
+      columns: 2;
+      column-gap: 4rem;
+    }
+
+    .stats-pair > * {
+      margin-bottom: 2.75rem;
+      break-inside: avoid;
+    }
+
+    .stats-figures:not(.stats-figures-3) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 63.99rem) {
+    .stats-top,
+    .stats-pair {
+      display: flex;
+      flex-direction: column;
+      gap: 2.75rem;
+    }
+
+    .stats-top {
+      gap: 1.75rem;
+    }
+  }
+
+  /* ------------------------------------------------------------ more */
+
+  .more {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .more-icon {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    color: var(--fg-2);
+  }
+
+  .more-text {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 0.75rem;
+    min-width: 0;
+  }
+
+  .more-label {
+    font-size: 1rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    color: var(--fg);
+  }
+
+  .more-status {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--fg-2);
+    text-align: right;
+  }
+
+  .more-status[data-hot] {
+    color: var(--hot);
+  }
+
+  .more-out {
+    margin-top: 2.25rem;
+  }
+
+  @media (min-width: 64rem) {
+    .more {
+      display: block;
+      columns: 2;
+      column-gap: 4rem;
+    }
+
+    .more > * {
+      margin-bottom: 1.75rem;
+      break-inside: avoid;
+    }
+
+    .more-out {
+      max-width: 16rem;
+      margin-top: 0.5rem;
+    }
+  }
+}
+
+@keyframes shopping-drop {
+  from {
+    transform: translateY(-1.75rem);
+    opacity: 0;
+  }
+}
+
+@keyframes stats-grow {
+  from {
+    transform: scaleY(0);
+  }
+}

@@ -4,9 +4,10 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ActionForm } from "../../locations/_components/action-form";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
-import { Card, CardTitle } from "@/components/ui/card";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { PageHeader } from "@/components/ui/page-header";
+import { Row, Rows } from "@/components/ui/rows";
+import { Section } from "@/components/ui/section";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { getDb } from "@/db/client";
 import { attributionName, attributionNames, type AttributionNames } from "@/lib/auth/household";
@@ -43,33 +44,29 @@ async function Task({ params }: { params: PageProps<"/maintenance/[id]">["params
   return (
     <>
       <PageHeader title={task.title} description={`${task.targetName} · ${formatHours(task.usedHours)} of every ${formatHours(task.intervalHours)}`} />
-      <div className="flex flex-col gap-4">
-        <Card>
-          <TaskForm
-            action={updateTaskAction}
-            task={{ id: task.id, title: task.title, intervalHours: task.intervalHours, usedHours: task.usedHours, notes: task.notes, targetName: task.targetName, suggested: task.source === "suggested" }}
-            submitLabel="Save"
-          />
-        </Card>
-        <Card aria-labelledby="task-history">
-          <CardTitle id="task-history">Done before</CardTitle>
+      <div className="flex flex-col gap-9">
+        <TaskForm
+          action={updateTaskAction}
+          task={{ id: task.id, title: task.title, intervalHours: task.intervalHours, usedHours: task.usedHours, notes: task.notes, targetName: task.targetName, suggested: task.source === "suggested" }}
+          submitLabel="Save"
+        />
+        <Section title="Done before">
           {log.length === 0 ? (
-            <p className="muted mt-1 text-sm">Not done yet.</p>
+            <p className="muted text-sm">Not done yet.</p>
           ) : (
-            <ul className="mt-2 flex flex-col divide-y divide-line">
+            <Rows closed>
               {log.map((l) => (
-                <li key={l.id} className="flex flex-col gap-0.5 py-2 text-sm">
-                  <span className="tabular">
-                    {formatDate(l.doneAt)}{byName(names, l.createdByMemberId)}
-                    {l.hoursSinceLast !== null ? <span className="text-fg-muted"> · after {formatHours(l.hoursSinceLast)}</span> : null}
-                  </span>
-                  {l.note ? <span className="text-xs text-fg-2">{l.note}</span> : null}
-                </li>
+                <Row
+                  key={l.id}
+                  title={`${formatDate(l.doneAt)}${byName(names, l.createdByMemberId)}`}
+                  sub={l.note}
+                  value={l.hoursSinceLast !== null ? `after ${formatHours(l.hoursSinceLast)}` : undefined}
+                />
               ))}
-            </ul>
+            </Rows>
           )}
-        </Card>
-        <Card>
+        </Section>
+        <div>
           {task.archivedAt ? (
             <ActionForm action={unarchiveTaskAction} hidden={{ id: task.id }}>
               <SubmitButton variant="secondary" className="self-start">
@@ -84,7 +81,7 @@ async function Task({ params }: { params: PageProps<"/maintenance/[id]">["params
               </ConfirmButton>
             </ActionForm>
           )}
-        </Card>
+        </div>
       </div>
     </>
   );

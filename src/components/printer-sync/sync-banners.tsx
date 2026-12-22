@@ -1,13 +1,8 @@
 import { CircleAlert, Clock, ShieldAlert } from "lucide-react";
 import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { SyncBanner } from "./printer-sync-logic";
-
-const TONE_CLASS: Record<SyncBanner["tone"], string> = {
-  danger: "border-danger/40 bg-danger/10",
-  warning: "border-warning/40 bg-warning/10",
-  info: "border-line bg-sunken",
-};
 
 const ICON = { reconnect: CircleAlert, expiring: Clock, blocked: ShieldAlert, secrets_key: CircleAlert } as const;
 
@@ -25,15 +20,16 @@ export function SyncBanners({ banners, reconnectHref, className }: { banners: re
           <div
             key={b.key}
             role={b.tone === "danger" ? "alert" : "status"}
-            className={cn("flex gap-3 rounded-[var(--radius-control)] border px-3 py-3", TONE_CLASS[b.tone])}
+            className="printers-banner"
+            data-tone={b.tone}
             data-banner={b.key}
           >
-            <Icon className={cn("mt-0.5 size-4 shrink-0", b.tone === "danger" ? "text-danger" : "text-warning")} aria-hidden="true" />
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <p className="text-sm font-semibold text-fg">{b.title}</p>
-              <p className="text-sm leading-relaxed text-fg-2">{b.body}</p>
+            <Icon className={b.tone === "danger" ? "text-hot" : undefined} aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="row-title">{b.title}</p>
+              <p className="row-sub max-w-2xl">{b.body}</p>
               {b.reconnect && reconnectHref ? (
-                <Link href={reconnectHref} className="link inline-flex min-h-11 items-center text-sm font-medium lg:min-h-0">
+                <Link href={reconnectHref} className={buttonVariants({ size: "sm", className: "mt-3" })}>
                   Reconnect
                 </Link>
               ) : null}

@@ -18,7 +18,7 @@ export interface AccessoryLike {
   catalogRef: string | null;
 }
 
-export function AccessoryPicture({ a, visuals, size = "sm", priority }: { a: AccessoryLike; visuals: AccessoryVisuals; size?: ItemPictureSize; priority?: boolean }) {
+export function AccessoryPicture({ a, visuals, size = "sm", priority, className }: { a: AccessoryLike; visuals: AccessoryVisuals; size?: ItemPictureSize; priority?: boolean; className?: string }) {
   const catalog = a.catalogRef ? (visuals.catalog.get(a.catalogRef) ?? null) : null;
   return (
     <ItemPicture
@@ -27,6 +27,7 @@ export function AccessoryPicture({ a, visuals, size = "sm", priority }: { a: Acc
       alt={catalog ? catalogTitle(catalog) : a.title}
       size={size}
       priority={priority}
+      className={className}
     />
   );
 }

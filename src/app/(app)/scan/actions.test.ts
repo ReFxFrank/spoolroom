@@ -182,6 +182,18 @@ describe("seeded mappings and ordered spools", () => {
     expect(known(await resolve(BAMBU_EAN, "EAN13")).needsConfirmation).toBe(false);
   });
 
+  it("says how many sealed spools of the scanned product there are, and only those", async () => {
+    const jade = bambuJadeWhite(t.db);
+    const { product: teal } = polymakerTeal(t.db);
+    learnBarcode(t.db, { raw: BAMBU_EAN, productId: jade.id });
+    expect(known(await resolve(BAMBU_EAN, "EAN13")).sealed).toBe(0);
+    createSpools(t.db, { productId: jade.id, quantity: 2 });
+    createSpools(t.db, { productId: jade.id, status: "open" });
+    createSpools(t.db, { productId: jade.id, status: "ordered" });
+    createSpools(t.db, { productId: teal.id });
+    expect(known(await resolve(BAMBU_EAN, "EAN13")).sealed).toBe(2);
+  });
+
   it("offers Mark received for spools on order and receives only the scanned product's", async () => {
     const jade = bambuJadeWhite(t.db);
     const { product: teal } = polymakerTeal(t.db);

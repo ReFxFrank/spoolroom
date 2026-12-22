@@ -8,6 +8,9 @@ import { ColorInput } from "@/components/forms/color-input";
 import { Field, Input, NumberInput, Textarea } from "@/components/forms/field";
 import { FormMessage } from "@/components/forms/form-message";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { filamentScene } from "@/components/pictures/specs";
+import { finishFromName } from "@/components/studio/scene";
+import { StudioView } from "@/components/studio/studio-view";
 import { normalizeHex, Swatch } from "@/components/swatch";
 import { buttonVariants } from "@/components/ui/button";
 import { FilterChips } from "@/components/ui/filter-chips";
@@ -74,7 +77,7 @@ export function ProductForm({
   const values = state.values ?? initialValues;
 
   return (
-    <form action={formAction} noValidate className="flex flex-col gap-5">
+    <form action={formAction} noValidate className="catalog-form">
       {productId ? <input type="hidden" name="id" value={productId} /> : null}
       {returnTo ? <input type="hidden" name="returnTo" value={returnTo} /> : null}
 
@@ -97,11 +100,11 @@ export function ProductForm({
 
       <FormMessage state={state} />
 
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+      <div className="catalog-actions sticky-actions">
         <Link href={cancelHref} className={buttonVariants({ variant: "secondary" })}>
           Cancel
         </Link>
-        <SubmitButton size="block" className="sm:w-auto" pendingLabel={mode === "create" ? "Adding…" : "Saving…"}>
+        <SubmitButton size="block" className="lg:w-auto" pendingLabel={mode === "create" ? "Adding…" : "Saving…"}>
           {mode === "create" ? "Add product" : "Save changes"}
         </SubmitButton>
       </div>
@@ -144,11 +147,11 @@ function ProductFields({ values, errors, brands, materials, detailsOpen, onDetai
 
   const extras = splitHexList(extraHexes);
   const validExtras = extras.map((h) => normalizeHex(h)).filter((h): h is string => h !== null);
-  const previewHexes = validExtras.length ? [...(storeHex ? [storeHex] : []), ...validExtras] : [];
+  const previewHexes = [...(storeHex ? [storeHex] : []), ...validExtras];
 
   return (
     <>
-      <section className="surface flex flex-col gap-5 p-4 lg:p-5" aria-label="Basics">
+      <section className="catalog-group" aria-label="Basics">
         <BrandField
           brands={brands}
           defaultBrandId={values.brandId}
@@ -197,8 +200,21 @@ function ProductFields({ values, errors, brands, materials, detailsOpen, onDetai
           />
         </Field>
 
+        <div className="catalog-preview" data-testid="color-preview">
+          <StudioView
+            scene={filamentScene(
+              { kind: "filament", hexes: previewHexes, format: "spool", finish: finishFromName(values.line, material, modifiers) },
+              { zoom: 3.4 },
+            )}
+            turn="drag"
+            className="catalog-preview-spool"
+          />
+          <Swatch name={colorName.trim() || "No name yet"} hex={previewHexes} size="lg" wrap />
+        </div>
+
         <ColorInput
           name="storeHex"
+          className="catalog-hex"
           label="Color hex"
           optional
           defaultValue={values.storeHex}
@@ -231,14 +247,14 @@ function ProductFields({ values, errors, brands, materials, detailsOpen, onDetai
       </section>
 
       <details
-        className="surface group"
+        className="catalog-more group"
         open={detailsOpen}
         onToggle={(e) => onDetailsToggle(e.currentTarget.open)}
       >
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--radius)] px-4 py-3 lg:px-5 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-3 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
             <span className="section-title block">More details</span>
-            <span className="muted block text-sm">Line, extra colors, temperatures, price, Bambu codes. All optional.</span>
+            <span className="muted block text-sm">Line, extra colors, temperatures, price, Bambu codes</span>
           </span>
           <ChevronDown
             className="size-5 shrink-0 text-fg-muted transition-transform group-open:rotate-180"
@@ -246,7 +262,7 @@ function ProductFields({ values, errors, brands, materials, detailsOpen, onDetai
           />
         </summary>
 
-        <div className="grid gap-5 border-t border-line p-4 md:grid-cols-2 lg:p-5">
+        <div className="grid gap-5 pt-2 pb-5 md:grid-cols-2">
           <Field label="Line" optional error={errors.line} hint="Product line from the label, if any.">
             <Input name="line" defaultValue={values.line} autoComplete="off" maxLength={120} />
           </Field>
@@ -291,9 +307,6 @@ function ProductFields({ values, errors, brands, materials, detailsOpen, onDetai
                 className="mono"
               />
             </Field>
-            {previewHexes.length > 1 ? (
-              <Swatch name={colorName.trim() || "Preview"} hex={previewHexes} size="lg" />
-            ) : null}
           </div>
 
           <Field label="Format" error={errors.format}>
@@ -355,8 +368,8 @@ function ProductFields({ values, errors, brands, materials, detailsOpen, onDetai
             />
           </Field>
 
-          <fieldset className="flex min-w-0 flex-col gap-4 rounded-[var(--radius)] border border-line p-4 md:col-span-2">
-            <legend className="px-1 text-sm font-semibold text-fg">Bambu Lab only</legend>
+          <fieldset className="flex min-w-0 flex-col gap-4 md:col-span-2">
+            <legend className="section-title mb-3">Bambu Lab only</legend>
             <p className="muted -mt-2 text-sm">Leave these blank for other brands. They help match Bambu boxes and AMS data later.</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Bambu color code" optional error={errors.bambuColorCode} hint="5 digits from the box label.">

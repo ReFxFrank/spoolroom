@@ -54,7 +54,7 @@ interface SelectionStore {
   /** state.selected as a set, for the per-row checks. */
   selectedSet: ReadonlySet<number>;
   dispatch: Dispatch<SelectionAction>;
-  /** Phone selection mode: checkboxes on cards, a tap selects instead of opening the spool. */
+  /** Selection mode of the rack: a tap marks a spool instead of opening it. */
   selecting: boolean;
   setSelecting: (on: boolean) => void;
 }
@@ -108,6 +108,11 @@ function useStore(): SelectionStore {
   return useContext(StoreContext) ?? NOOP_STORE;
 }
 
+/** The spools in view by id, for what stands next to the list. */
+export function useSpoolsInView(): ReadonlyMap<number, SelectableSpool> {
+  return useView().byId;
+}
+
 function useView(): SelectionView {
   return useContext(ViewContext) ?? EMPTY_VIEW;
 }
@@ -156,7 +161,7 @@ function useChecked(id: number): boolean {
   return useStore().selectedSet.has(id);
 }
 
-const CHECKBOX = "size-5 shrink-0 cursor-pointer accent-[var(--hotend)] lg:size-4";
+const CHECKBOX = "size-5 shrink-0 cursor-pointer lg:size-4";
 
 /** Row checkbox for the desktop table. Shift-click selects the range from the last row clicked. */
 export function RowCheckbox({ id, label }: { id: number; label: string }) {
@@ -213,83 +218,33 @@ export function HeaderCheckbox() {
   );
 }
 
-/** Group by product: one checkbox per product group. Always on from lg up; on phones in selection mode. */
+/** Group by product: selects a product's spools at once. Shown while selecting, like the marks on the spools. */
 export function GroupCheckbox({ ids, label }: { ids: readonly number[]; label: string }) {
   const { state, dispatch, selecting } = useStore();
   const status = checkState(state.selected, ids);
   const ref = useIndeterminate(status);
+  if (!selecting) return null;
   return (
-    <label
-      className={cn(
-        "absolute top-0 left-0 z-[1] size-11 cursor-pointer items-center justify-center rounded-[inherit] lg:top-1.5 lg:left-1",
-        selecting ? "flex" : "hidden lg:flex",
-      )}
-    >
-      <input
-        ref={ref}
-        type="checkbox"
-        className={CHECKBOX}
-        checked={status === "all"}
-        aria-label={label}
-        onChange={() => dispatch({ type: "set", ids, checked: status !== "all" })}
-      />
+    <label className="inventory-group-pick">
+      <input ref={ref} type="checkbox" checked={status === "all"} aria-label={label} onChange={() => dispatch({ type: "set", ids, checked: status !== "all" })} />
     </label>
   );
 }
 
-/** Left padding for content next to a GroupCheckbox (reserves its space when it's shown). */
-export function GroupCheckboxSpace({ children, className }: { children: ReactNode; className?: string }) {
-  const { selecting } = useStore();
-  return <div className={cn(selecting ? "pl-9" : "lg:pl-10", className)}>{children}</div>;
-}
-
 /**
- * A spool card or grouped row that opens the spool, with a 44 px checkbox beside it. On phones
- * the checkbox shows in selection mode, where a tap anywhere on the card selects it instead;
- * `alwaysOnDesktop` keeps the checkbox from lg up (grouped rows).
+ * A spool on the rack that opens its page. While selecting, a tap marks it instead: the round mark
+ * at its top corner is the check box, and the board stays as it is.
  */
-export function SelectableItem({
-  id,
-  href,
-  label,
-  className,
-  linkClassName,
-  alwaysOnDesktop = false,
-  children,
-}: {
-  id: number;
-  href: string;
-  label: string;
-  className?: string;
-  linkClassName?: string;
-  alwaysOnDesktop?: boolean;
-  children: ReactNode;
-}) {
+export function SelectableStand({ id, href, label, children }: { id: number; href: string; label: string; children: ReactNode }) {
   const { dispatch, selecting } = useStore();
   const { orderedIds } = useView();
   const checked = useChecked(id);
-  const showBox = selecting || alwaysOnDesktop;
   const toggle = (next: boolean) => dispatch({ type: "toggle", id, checked: next, orderedIds });
   return (
-    <div className={cn("flex items-stretch", className)} data-selected={(showBox && checked) || undefined}>
-      <label
-        className={cn(
-          "w-11 shrink-0 cursor-pointer items-center justify-center",
-          selecting ? "flex" : alwaysOnDesktop ? "hidden lg:flex" : "hidden",
-        )}
-      >
-        <input
-          type="checkbox"
-          className={CHECKBOX}
-          checked={checked}
-          aria-label={label}
-          onChange={(e) => toggle(e.target.checked)}
-        />
-      </label>
+    <div className="inventory-cell" data-selected={(selecting && checked) || undefined}>
       <Link
         href={href}
-        // In selection mode the card is a big tap target for its checkbox; keyboard users tab to
-        // the checkbox itself.
+        // While selecting, the whole cell is a target for its check box; the keyboard goes to the box itself.
         tabIndex={selecting ? -1 : undefined}
         aria-hidden={selecting || undefined}
         onClick={
@@ -300,22 +255,26 @@ export function SelectableItem({
               }
             : undefined
         }
-        className={cn("min-w-0 flex-1", linkClassName)}
+        className="stand-cell"
       >
         {children}
       </Link>
+      {selecting ? (
+        <label className="inventory-pick">
+          <input type="checkbox" checked={checked} aria-label={label} onChange={(e) => toggle(e.target.checked)} />
+        </label>
+      ) : null}
     </div>
   );
 }
 
-/** Phone-only "Select" / "Cancel" toggle for selection mode (cancel clears the selection). */
+/** "Select" / "Cancel" for spools on the rack (cancel drops the selection). The table has its check boxes at all times. */
 export function SelectToggle() {
   const { selecting, setSelecting, dispatch } = useStore();
   return (
     <Button
       size="sm"
       variant="ghost"
-      className="lg:hidden"
       aria-pressed={selecting}
       onClick={() => {
         if (selecting) dispatch({ type: "clear" });
@@ -346,42 +305,42 @@ function BulkBar() {
   const allSelected = count > 0 && checkState(state.selected, orderedIds) === "all";
 
   return (
-    <div className="bulk-bar mt-3" role="region" aria-label="Selected spools">
-      <div className="surface flex flex-wrap items-center gap-x-3 gap-y-1 p-2 pl-4 shadow-[var(--shadow-float)]">
-        <div className="flex min-w-0 flex-1 flex-col py-1">
-          <p className="text-sm font-medium text-fg" aria-live="polite">
-            {count === 0 ? "Tap spools to select them" : `${count} selected`}
-          </p>
+    <div className="bulk-bar inventory-bulk" role="region" aria-label="Selected spools">
+      <div className="inventory-bulk-bar">
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label="Clear selection"
+          onClick={() => {
+            dispatch({ type: "clear" });
+            setSelecting(false);
+          }}
+        >
+          <X className="size-5" aria-hidden="true" />
+        </Button>
+        <p className="inventory-bulk-count" aria-live="polite">
+          {count === 0 ? "Tap spools to select them" : `${count} selected`}
+        </p>
+        <div className="inventory-bulk-note">
           {state.hiddenCleared > 0 ? (
-            <p className="text-xs text-fg-muted">
+            <p className="caption">
               {state.hiddenCleared} no longer shown {state.hiddenCleared === 1 ? "was" : "were"} deselected
             </p>
           ) : !allSelected && orderedIds.length > 1 ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="-ml-3 self-start text-hotend-text lg:-my-1"
-              onClick={() => dispatch({ type: "set", ids: orderedIds, checked: true })}
-            >
+            <Button size="sm" variant="ghost" onClick={() => dispatch({ type: "set", ids: orderedIds, checked: true })}>
               {filtered ? `Select all ${orderedIds.length} matching` : `Select all ${orderedIds.length}`}
             </Button>
           ) : allSelected && filtered ? (
-            <p className="text-xs text-fg-muted">All {orderedIds.length} matching selected</p>
+            <p className="caption">All {orderedIds.length} matching selected</p>
           ) : null}
         </div>
-        <div className="flex items-center gap-1.5">
-          {count > 0 ? (
-            <Button size="sm" variant="ghost" onClick={() => dispatch({ type: "clear" })}>
-              <X className="size-4" aria-hidden="true" />
-              Clear
-            </Button>
-          ) : null}
-          <Button size="sm" disabled={dryable.length === 0} onClick={() => setDryOpen(true)}>
-            <Droplets className="size-4" aria-hidden="true" />
+        <div className="inventory-bulk-actions">
+          <Button className="inventory-bulk-dry" disabled={dryable.length === 0} onClick={() => setDryOpen(true)}>
+            <Droplets className="size-[1.125rem]" aria-hidden="true" />
             Dry…
           </Button>
-          <Button size="sm" variant="primary" disabled={count === 0} onClick={() => setMoveOpen(true)}>
-            <MapPin className="size-4" aria-hidden="true" />
+          <Button variant="primary" disabled={count === 0} onClick={() => setMoveOpen(true)}>
+            <MapPin className="size-[1.125rem]" aria-hidden="true" />
             Move to…
           </Button>
         </div>
@@ -537,7 +496,7 @@ function BulkMoveSheet({ open, onClose, onMoved }: { open: boolean; onClose: () 
               {preview.alreadyThere === 1 ? "s" : ""} put.
             </li>
           ) : null}
-          <li className="text-fg-muted">You can undo this from the message that follows.</li>
+          <li className="text-fg-2">You can undo this from the message that follows.</li>
         </ul>
       ) : null}
       {/* Stays mounted behind the confirm step, so Back keeps the choice. */}
@@ -549,19 +508,19 @@ function BulkMoveSheet({ open, onClose, onMoved }: { open: boolean; onClose: () 
           submit();
         }}
       >
-          <LocationChoices
-            locations={choices}
-            current={current}
-            preselect={false}
-            currentNote={selected.length > 1 ? "all here now" : "here now"}
-            slotsAllowed={slotsAllowed}
-            slotsNote={
-              selected.length > 1
-                ? "A printer slot holds one spool. Select a single spool to load it."
-                : "Only sealed, open or loaded spools can go in a printer slot."
-            }
-            onPick={setTarget}
-          />
+        <LocationChoices
+          locations={choices}
+          current={current}
+          preselect={false}
+          currentNote={selected.length > 1 ? "all here now" : "here now"}
+          slotsAllowed={slotsAllowed}
+          slotsNote={
+            selected.length > 1
+              ? "A printer slot holds one spool. Select a single spool to load it."
+              : "Only sealed, open or loaded spools can go in a printer slot."
+          }
+          onPick={setTarget}
+        />
       </form>
       {error ? (
         <p role="alert" className="notice-error mt-3">

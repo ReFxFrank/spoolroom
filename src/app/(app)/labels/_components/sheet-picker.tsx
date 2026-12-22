@@ -2,17 +2,9 @@
 
 import { useMemo, useRef, type CSSProperties, type KeyboardEvent } from "react";
 import { sheetGrid, type LabelTemplate } from "@/lib/labels/templates";
-import { cn } from "@/lib/utils";
 import { cellState, type CellState } from "../labels-logic";
 
 const pct = (n: number) => `${(n * 100).toFixed(3)}%`;
-
-const STATE_CLASS: Record<CellState, string> = {
-  used: "bg-sunken text-fg-muted border-line [background-image:repeating-linear-gradient(45deg,transparent_0_4px,var(--color-line)_4px_5px)]",
-  start: "bg-hotend text-on-hotend border-hotend font-semibold",
-  print: "bg-hotend-soft text-hotend-text border-hotend",
-  free: "bg-surface text-fg-muted border-line-strong hover:bg-hover",
-};
 
 const STATE_WORD: Record<CellState, string> = {
   used: "already used",
@@ -23,7 +15,7 @@ const STATE_WORD: Record<CellState, string> = {
 
 /**
  * The label sheet drawn to scale. Tap the first free label on a partly used sheet: cells before
- * it show as used, the cells this print fills are orange. Arrow keys move the start too (one tab
+ * it show as used, the cells this print fills are printed in ink with their number. Arrow keys move the start too (one tab
  * stop for the whole sheet). Tiny cells (80-up sheets) are hard to hit on a phone, so the screen
  * also has a "label #N" stepper.
  */
@@ -75,7 +67,7 @@ export function SheetPicker({
         role="group"
         aria-label={`${template.sku} sheet: pick the first free label`}
         onKeyDown={handleKeyDown}
-        className="relative mx-auto w-full max-w-[20rem] rounded-[3px] border border-line-strong bg-raised shadow-sm"
+        className="orders-paper"
         style={{ aspectRatio: String(grid.pageAspect) }}
         data-testid="label-sheet-picker"
       >
@@ -91,10 +83,7 @@ export function SheetPicker({
               aria-pressed={c.index === start}
               aria-label={`Label #${c.index + 1}, row ${c.row + 1}, column ${c.col + 1}: ${STATE_WORD[state]}`}
               onClick={() => onPick(c.index)}
-              className={cn(
-                "absolute grid place-items-center border text-[0.625rem] leading-none tabular transition-colors focus-visible:z-10",
-                STATE_CLASS[state],
-              )}
+              className="orders-cell absolute focus-visible:z-10"
               style={{ left: pct(c.left), top: pct(c.top), width: pct(c.width), height: pct(c.height), borderRadius: radius }}
             >
               {showNumbers ? <span aria-hidden="true">{c.index + 1}</span> : null}
@@ -104,15 +93,15 @@ export function SheetPicker({
       </div>
       <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-fg-muted" aria-hidden="true">
         <li className="flex items-center gap-1.5">
-          <span className={cn("inline-block size-3 rounded-[2px] border", STATE_CLASS.used)} />
+          <span className="orders-cell orders-key" data-state="used" />
           Used
         </li>
         <li className="flex items-center gap-1.5">
-          <span className={cn("inline-block size-3 rounded-[2px] border", STATE_CLASS.print)} />
+          <span className="orders-cell orders-key" data-state="print" />
           This print
         </li>
         <li className="flex items-center gap-1.5">
-          <span className={cn("inline-block size-3 rounded-[2px] border", STATE_CLASS.free)} />
+          <span className="orders-cell orders-key" data-state="free" />
           Free
         </li>
       </ul>
