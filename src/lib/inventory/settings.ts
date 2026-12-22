@@ -336,7 +336,7 @@ export function getLabelPhotoSettings(db: DbLike): LabelPhotoSettings {
   return { enabled: s.label_photo_enabled, capCents: s.label_photo_monthly_cap_cents };
 }
 
-/** Whether print names in other scripts are translated to English (owner switch; the label photo switch and cap also apply). */
+/** Whether print names in other languages are translated to English (owner switch; the label photo switch and cap also apply). */
 export function getTranslateEnabled(db: DbLike): boolean {
   return getSettings(db).translate_enabled;
 }

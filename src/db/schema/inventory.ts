@@ -679,7 +679,7 @@ export interface AppSettingValues {
   owner_display_name: string;
   /** Label photo parsing (Phase 4) on/off. Off = the photo button explains it is turned off. */
   label_photo_enabled: boolean;
-  /** Translate print names in other scripts to English (shares the label photo key, cap and log). */
+  /** Translate print names in other languages to English (shares the label photo key, cap and log). */
   translate_enabled: boolean;
   /**
    * Hard monthly cap on the estimated Claude spend for label photos, integer US cents (default

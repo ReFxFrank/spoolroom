@@ -37,9 +37,20 @@ test(`a new deploy switches over at the next link tap ${PWA_TAG}`, async ({ page
 
   original = fs.readFileSync(SERVED_SW, "utf8");
   fs.writeFileSync(SERVED_SW, `${original}\n// e2e deploy ${randomUUID()}\n`);
-  await page.evaluate(() => navigator.serviceWorker.getRegistration().then((reg) => reg?.update()));
-
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.appUpdate ?? null), { timeout: 15_000 }).toBe("ready");
+  // Asked again until it shows, as the app does every few minutes: the browser may merge a request with
+  // a check of its own that already read the old file. Once the new worker is in, asking again changes
+  // nothing, so a page that misses the takeover still fails here.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const ready = () => document.documentElement.dataset.appUpdate ?? null;
+          if (!ready()) await navigator.serviceWorker.getRegistration().then((reg) => reg?.update());
+          return ready();
+        }),
+      { timeout: 20_000, intervals: [500, 1_000, 2_000] },
+    )
+    .toBe("ready");
   // Still the same page: nothing reloads while the person is using it.
   expect(await page.evaluate(() => (window as unknown as { __oldBuild?: boolean }).__oldBuild === true)).toBe(true);
 

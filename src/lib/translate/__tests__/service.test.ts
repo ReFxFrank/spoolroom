@@ -30,13 +30,13 @@ function job(name: string | null, startedAt: number) {
   t.db.insert(printerSyncPrintJobs).values({ serial: "S1", subtaskName: name, startedAt, status: "booked" }).run();
 }
 
-function answer(english: string, over: { stop_reason?: string; usage?: Record<string, number>; model?: string } = {}): BetaMessage {
+function answer(english: string, over: { alreadyEnglish?: boolean; stop_reason?: string; usage?: Record<string, number>; model?: string } = {}): BetaMessage {
   return {
     id: "msg_t",
     type: "message",
     role: "assistant",
     model: over.model ?? TRANSLATE_MODEL,
-    content: over.stop_reason === "refusal" ? [] : [{ type: "text", text: JSON.stringify({ english }), citations: null }],
+    content: over.stop_reason === "refusal" ? [] : [{ type: "text", text: JSON.stringify({ alreadyEnglish: over.alreadyEnglish ?? false, english }), citations: null }],
     stop_reason: over.stop_reason ?? "end_turn",
     stop_sequence: null,
     usage: { input_tokens: 300, output_tokens: 30, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, ...over.usage },
@@ -46,14 +46,15 @@ function answer(english: string, over: { stop_reason?: string; usage?: Record<st
 const hdr = new Headers();
 
 describe("what is pending", () => {
-  it("only names with a non-Latin letter, newest print first, each name once", () => {
+  it("names with a word in any script, newest print first, each name once", () => {
     job("Benchy", 1);
     job("龙猫 摆件", 2);
     job("Halter", 3);
     job("厨房手机支架", 5);
     job("龙猫  摆件", 6); // same name, odd spacing
     job(null, 7);
-    expect(pendingCount(t.db)).toBe(2);
+    job("M3 x 20mm", 8); // no word in it
+    expect(pendingCount(t.db)).toBe(4);
     expect(nextPendingName(t.db, 10)).toBe("龙猫 摆件"); // newest print wins
   });
 });
@@ -80,6 +81,30 @@ describe("translateNext", () => {
     // Even a direct request for the same name is answered from the cache.
     expect(await translateNext({ db: t.db, client, now: clockAt(DEC_12) }, "厨房手机支架")).toEqual({ status: "idle", reason: "nothing_pending" });
     expect(translationStatus(t.db)).toEqual({ translated: 1, waiting: 0 });
+  });
+
+  it("translates a French name", async () => {
+    job("Boule de noël renne sans ams", 1);
+    const r = await translateNext({ db: t.db, client: fakeClient(answer("Reindeer Christmas Ornament (No AMS)")), now: clockAt(DEC_12) });
+    expect(r).toMatchObject({ status: "translated", english: "Reindeer Christmas Ornament (No AMS)" });
+    expect(loadEnglishNames(t.db).get("Boule de noël renne sans ams")).toBe("Reindeer Christmas Ornament (No AMS)");
+  });
+
+  it("remembers that a name is English already: asked once, shown and counted nowhere", async () => {
+    job("Benchy", 1);
+    const client = fakeClient(answer("Small Boat", { alreadyEnglish: true })); // the title is ignored
+    expect(await translateNext({ db: t.db, client, now: clockAt(DEC_12) })).toEqual({ status: "already_english", source: "Benchy" });
+    expect(await translateNext({ db: t.db, client, now: clockAt(DEC_12) })).toEqual({ status: "idle", reason: "nothing_pending" });
+    expect(client.calls).toHaveLength(1);
+    expect(cache()).toEqual([expect.objectContaining({ source: "Benchy", english: "Benchy", attempts: 0, nextAttemptAt: null })]);
+    expect(loadEnglishNames(t.db).size).toBe(0);
+    expect(translationStatus(t.db)).toEqual({ translated: 0, waiting: 0 });
+  });
+
+  it("a name in another script is translated even when the answer calls it English", async () => {
+    job("厨房手机支架", 1);
+    const client = fakeClient(answer("Kitchen Phone Stand", { alreadyEnglish: true }));
+    expect(await translateNext({ db: t.db, client, now: clockAt(DEC_12) })).toMatchObject({ status: "translated", english: "Kitchen Phone Stand" });
   });
 
   it("does not count against the label read hourly limit, and its own limit applies", async () => {

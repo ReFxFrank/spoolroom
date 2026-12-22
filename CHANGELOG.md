@@ -6,6 +6,16 @@ All notable changes to SPOOLROOM are listed here, newest first. The format follo
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-22
+
+### Changed
+
+- Print names in any other language get an English title next to them, also French, German, Spanish
+  and others written in Latin letters ("Boule de noël · Christmas Ornament"). Before, only names in
+  other scripts, such as Chinese, were translated. English names stay as they are. Each new print
+  name is now sent to Claude once, which costs a small fraction of a cent. The switch in Settings ›
+  Label photos turns it off.
+
 ## [0.7.0] - 2026-12-22
 
 ### Changed

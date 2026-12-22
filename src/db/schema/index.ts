@@ -18,7 +18,7 @@ export * from "./pictures";
 export * from "./offline";
 // drying.ts = drying sessions and the spools in each (Drying log).
 export * from "./drying";
-// translations.ts = cache of English titles for print names in other scripts.
+// translations.ts = cache of English titles for print names in other languages.
 export * from "./translations";
 // home-assistant.ts = read-only API tokens for the Home Assistant feed (GET /api/ha/v1/state).
 export * from "./home-assistant";

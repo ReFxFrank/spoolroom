@@ -1,6 +1,6 @@
 {
   "name": "spoolroom",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Self-hosted 3D printer filament tracker: spools, Bambu AMS sync, print history, maintenance and shopping.",
   "license": "MIT",
   "private": true,

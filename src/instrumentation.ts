@@ -56,7 +56,7 @@ export async function register() {
       console.error(`[sale-watch] not started: ${e instanceof Error ? e.message : "unknown error"}`);
     }
 
-    // English titles for print names in other scripts: a few a minute in the background, through the
+    // English titles for print names in other languages: a few a minute in the background, through the
     // label photo key and monthly cap. Never blocks startup or a request; SPOOLROOM_TRANSLATE_AUTO=0
     // turns it off (vitest, CI).
     try {

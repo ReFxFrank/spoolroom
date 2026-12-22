@@ -1,5 +1,5 @@
 /**
- * The English title that follows a print name written in another script: " · Kitchen Phone Stand".
+ * The English title that follows a print name in another language: " · Kitchen Phone Stand".
  * Renders nothing when there is no translation (not needed, not done yet, translation off or over
  * its monthly cap), so a page just shows the original name. Always placed after the original,
  * never instead of it, and lighter: the original is the name.

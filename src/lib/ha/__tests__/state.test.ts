@@ -214,10 +214,11 @@ describe("seeded Bambu printers, sync connected, a live picture", () => {
     expect(s.alerts).toEqual([{ kind: "warning", message: expect.stringMatching(/^Lost the connection to Bambu Cloud/) }]);
   });
 
-  it("the English title of a print name in another script", () => {
-    t.db.insert(nameTranslations).values({ source: "Cable clip", english: "ignored", model: "claude-haiku-5-5", createdAt: NOW, updatedAt: NOW }).run();
-    // A Latin name is never translated.
+  it("the English title of a print name in another language, none for an English one", () => {
+    t.db.insert(nameTranslations).values({ source: "Cable clip", english: "Cable clip", model: "claude-haiku-5-5", createdAt: NOW, updatedAt: NOW }).run();
     expect(state().printers[0].jobNameEnglish).toBeNull();
+    t.db.update(nameTranslations).set({ english: "Cord Holder" }).run();
+    expect(state().printers[0].jobNameEnglish).toBe("Cord Holder");
   });
 });
 

@@ -7,7 +7,7 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { setTranslateEnabledAction } from "@/lib/translate/actions";
 
 /**
- * Settings > Label photos, "Print names": translating print names in other scripts to English.
+ * Settings > Label photos, "Print names": translating print names in other languages to English.
  * It uses the label photo key, switch, hourly limit and monthly cap; this is only its own switch.
  */
 export function TranslateSettings({
@@ -29,8 +29,8 @@ export function TranslateSettings({
     <div className="flex flex-col gap-3" data-testid="translate-settings">
       <p className="settings-sub">Print names in other languages</p>
       <p className="text-sm leading-relaxed text-fg-2" data-testid="translate-summary">
-        Names in Chinese, Japanese, Korean, Russian and other non-Latin scripts get a short English title next to the original,
-        on Prints, Printers and the TV. It uses the same key and monthly limit as label photos (a name costs a small fraction of a
+        Names in French, German, Chinese, Russian and other languages get a short English title next to the original, on Home,
+        Prints, Printers and the TV. Each new name is looked at once; English ones stay as they are. It uses the same key and monthly limit as label photos (a name costs a small fraction of a
         cent, once). {translated} translated{waiting > 0 ? `, ${waiting} waiting` : ""}.
       </p>
       {canEdit ? (

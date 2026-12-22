@@ -293,7 +293,7 @@ one release. `apiVersion` is `1` for every `v1` answer.
       "state": "printing",       // idle | printing | paused | finished | failed | offline; null for "manual"
       "printing": true,          // printing or paused
       "jobName": "Cable clip",   // null when idle, offline or unknown
-      "jobNameEnglish": null,    // English title of a name in another script, once translated
+      "jobNameEnglish": null,    // English title of a name in another language, once translated
       "progressPct": 42,
       "remainingMin": 74,        // while printing or paused
       "finishesAt": "2026-12-13T15:19:00.000Z", // now + remainingMin, while printing or paused

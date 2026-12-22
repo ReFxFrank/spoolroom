@@ -11,7 +11,7 @@
  * screens simply show the original name: no error ever reaches a page.
  */
 import "server-only";
-import { desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { nameTranslations, printerSyncPrintJobs } from "@/db/schema";
 import type { DbLike } from "@/lib/inventory/db";
 import { getLabelPhotoSettings, getTranslateEnabled } from "@/lib/inventory/settings";
@@ -29,12 +29,15 @@ export const TRANSLATE_LOG_PREFIX = "translate_";
 // Read side
 // ---------------------------------------------------------------------------
 
-/** Every translated name (normalized source -> English). One query; the table only holds distinct foreign-script names. */
+/** A name with a real translation; one that is English already is stored as its own translation. */
+const isTranslated = and(isNotNull(nameTranslations.english), ne(nameTranslations.english, nameTranslations.source));
+
+/** Every translated name (normalized source -> English), without the ones that are English already. One query. */
 export function loadEnglishNames(db: DbLike): EnglishMap {
   const rows = db
     .select({ source: nameTranslations.source, english: nameTranslations.english })
     .from(nameTranslations)
-    .where(isNotNull(nameTranslations.english))
+    .where(isTranslated)
     .all();
   const map = new Map<string, string>();
   for (const r of rows) if (r.english) map.set(r.source, r.english);
@@ -46,7 +49,7 @@ export function loadEnglishNames(db: DbLike): EnglishMap {
 // ---------------------------------------------------------------------------
 
 /**
- * The next name to translate: a print name in another script with no cache row, or a failed one
+ * The next name to ask about: a print name with a word in it and no cache row, or a failed one
  * whose wait is over. Newest prints first. Null when nothing is due.
  */
 export function nextPendingName(db: DbLike, now: number): string | null {
@@ -100,6 +103,8 @@ export interface TranslateDeps {
 export type TranslateStep =
   | { status: "idle"; reason: "nothing_pending" | "off" | "not_configured" | "hourly_limit" | "over_cap" }
   | { status: "translated"; source: string; english: string }
+  /** Nothing to translate; remembered, so it is not asked again. */
+  | { status: "already_english"; source: string }
   /** The name failed (its row was updated; `retryAt` null = given up). */
   | { status: "failed"; source: string; code: string; retryAt: number | null }
   /** The key, the quota or the network is the problem, not the name: the worker should rest. */
@@ -173,7 +178,8 @@ export async function translateNext(deps: TranslateDeps, only?: string): Promise
       done,
     );
     if (read.kind === "ok") {
-      recordSuccess(db, source, read.english, read.model, done.getTime());
+      recordSuccess(db, source, read.english ?? source, read.model, done.getTime());
+      if (read.english === null) return { status: "already_english", source };
       return { status: "translated", source, english: read.english };
     }
     if (read.kind === "error" && read.global) {
@@ -184,9 +190,9 @@ export async function translateNext(deps: TranslateDeps, only?: string): Promise
   });
 }
 
-/** Status for Settings: how many names are translated and waiting. */
+/** Status for Settings: how many names are translated (English ones don't count) and waiting. */
 export function translationStatus(db: DbLike): { translated: number; waiting: number } {
-  const translated = db.select({ n: sql<number>`count(*)` }).from(nameTranslations).where(isNotNull(nameTranslations.english)).get()?.n ?? 0;
+  const translated = db.select({ n: sql<number>`count(*)` }).from(nameTranslations).where(isTranslated).get()?.n ?? 0;
   return { translated: Number(translated), waiting: pendingCount(db) };
 }
 

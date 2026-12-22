@@ -13,7 +13,7 @@ import type { BetaMessage, MessageCreateParamsNonStreaming } from "@anthropic-ai
 import { estimateCallCost, type CallCost } from "@/lib/label-photo/cost";
 import { classifyApiError, type LabelClient } from "@/lib/label-photo/parser";
 import { TRANSLATE_MAX_TOKENS, TRANSLATE_MODEL, translateReservationCents } from "./cost";
-import { cleanEnglishTitle } from "./detect";
+import { cleanEnglishTitle, hasOtherScript } from "./detect";
 import { TRANSLATE_SYSTEM_PROMPT, translateOutputSchema } from "./prompt";
 
 const outputFormat = zodOutputFormat(translateOutputSchema);
@@ -31,16 +31,22 @@ export function buildTranslateRequest(name: string): MessageCreateParamsNonStrea
 const NO_COST: CallCost = { inputTokens: 0, outputTokens: 0, estCostCents: 0 };
 
 export type TranslateOutcome =
-  | { kind: "ok"; english: string; model: string; cost: CallCost }
+  /** `english` null = the name is English already. */
+  | { kind: "ok"; english: string | null; model: string; cost: CallCost }
   | { kind: "refusal" | "max_tokens" | "unreadable"; model: string; cost: CallCost; errorCode: string }
   /** `global` = the problem is the key, the quota or the network, not this name. */
   | { kind: "error"; errorCode: string; global: boolean; authProblem: boolean; model: string; cost: CallCost };
 
-function parseAnswer(message: Pick<BetaMessage, "content">): string | null {
+/** The title, "same" for a name that is English already, or null when the answer can't be read. */
+function parseAnswer(message: Pick<BetaMessage, "content">, name: string): { english: string } | "same" | null {
   const block = message.content.find((b) => b.type === "text");
   if (!block || block.type !== "text" || !block.text.trim()) return null;
   try {
-    return cleanEnglishTitle(outputFormat.parse(block.text)?.english);
+    const answer = outputFormat.parse(block.text);
+    // A name in another script is never English, whatever the answer says.
+    if (answer?.alreadyEnglish && !hasOtherScript(name)) return "same";
+    const english = cleanEnglishTitle(answer?.english);
+    return english ? { english } : null;
   } catch {
     return null;
   }
@@ -72,7 +78,7 @@ export async function translateWithClaude(client: LabelClient, name: string): Pr
   if (response.stop_reason !== "end_turn" && response.stop_reason !== "stop_sequence") {
     return { kind: "unreadable", model, cost, errorCode: `stop_${String(response.stop_reason ?? "none").slice(0, 40)}` };
   }
-  const english = parseAnswer(response);
-  if (!english) return { kind: "unreadable", model, cost, errorCode: "unreadable" };
-  return { kind: "ok", english, model, cost };
+  const answer = parseAnswer(response, name);
+  if (!answer) return { kind: "unreadable", model, cost, errorCode: "unreadable" };
+  return { kind: "ok", english: answer === "same" ? null : answer.english, model, cost };
 }

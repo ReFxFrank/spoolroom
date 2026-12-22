@@ -280,7 +280,7 @@ Printer:
 | `online` | boolean | True only while SPOOLROOM's printer sync is connected and has a fresh report from the printer; a last known picture never counts. `false` comes with `state` `offline`, no job fields and no active slot (an alert usually says why). |
 | `state` | `idle` \| `printing` \| `paused` \| `finished` \| `failed` \| `offline` | Missing → `offline` / `idle` from `online`. |
 | `jobName` | string? | Omit when there is no job. |
-| `jobNameEnglish` | string? | English title of `jobName` when that name is in another script (CJK, Cyrillic, ...) and the server has translated it (Claude, in the background, cached). Omitted for Latin-script names, names not translated yet, and when translation is off or over its monthly cap. Added 2026-12-12, backward compatible: older channels ignore it. |
+| `jobNameEnglish` | string? | English title of `jobName` when that name is in another language (French, Chinese, ...) and the server has translated it (Claude, in the background, cached). Omitted for English names, names not translated yet, and when translation is off or over its monthly cap. Added 2026-12-12, backward compatible: older channels ignore it. |
 | `progressPct` | number? | 0-100. The bar shows only with a job, or while printing/paused. |
 | `remainingMin` | number? | Shown as "1 h 12 min left". |
 | `layer`, `totalLayers` | number? | Shown as "Layer 130 / 310" when both are present. |

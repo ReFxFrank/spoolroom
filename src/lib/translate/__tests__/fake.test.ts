@@ -54,7 +54,8 @@ describe("SPOOLROOM_TRANSLATE_FAKE", () => {
     const got = Object.fromEntries(t.db.select().from(nameTranslations).all().map((r) => [r.source, r.english]));
     expect(got).toEqual({ "龙猫 摆件": "Totoro Figurine", 厨房手机支架: "Default Title" });
     fs.rmSync(path.join(dir, "default.json"));
-    expect((await createFakeTranslateClient(dir).beta.messages.create({ model: "m", max_tokens: 1, messages: [{ role: "user", content: "字" }] })).content[0]).toMatchObject({ text: JSON.stringify({ english: "Fake translation of 字" }) });
+    expect((await createFakeTranslateClient(dir).beta.messages.create({ model: "m", max_tokens: 1, messages: [{ role: "user", content: "字" }] })).content[0]).toMatchObject({ text: JSON.stringify({ alreadyEnglish: false, english: "Fake translation of 字" }) });
+    expect((await createFakeTranslateClient(dir).beta.messages.create({ model: "m", max_tokens: 1, messages: [{ role: "user", content: "Benchy" }] })).content[0]).toMatchObject({ text: JSON.stringify({ alreadyEnglish: true, english: "Benchy" }) });
   });
 
   it("a fake error file behaves like the API error (the worker rests)", async () => {

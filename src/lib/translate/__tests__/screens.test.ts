@@ -20,17 +20,20 @@ function translate(source: string, english: string) {
 }
 
 describe("prints with English titles", () => {
-  it("rows carry the title only for translated non-Latin names; the original stays", () => {
+  it("rows carry the title only for translated names; the original stays", () => {
     job("厨房手机支架", 3, "a");
     job("Benchy", 2, "b");
     job("龙猫 摆件", 1, "c"); // not translated yet
     translate("厨房手机支架", "Kitchen Phone Stand");
-    translate("Benchy", "Should Never Show"); // a Latin name is never shown with a translation
+    translate("Benchy", "Benchy"); // how an English name is stored
+    job("Boule de noël", 0, "d");
+    translate("Boule de noël", "Christmas Ornament");
     const list = listPrints(t.db);
     expect(list.items.map((i) => [i.name, i.englishName])).toEqual([
       ["厨房手机支架", "Kitchen Phone Stand"],
       ["Benchy", null],
       ["龙猫 摆件", null],
+      ["Boule de noël", "Christmas Ornament"],
     ]);
   });
 

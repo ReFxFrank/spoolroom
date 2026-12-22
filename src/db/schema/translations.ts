@@ -1,7 +1,7 @@
 /**
- * English translations of print / model names written in other scripts (CJK, Cyrillic, Arabic,
- * Hangul, Thai, ...). A cache: each distinct name is translated once, ever, by Claude Haiku in the
- * background (src/lib/translate). A row with `english` null is a name still waiting or a failed
+ * English translations of print / model names in other languages. A cache: each distinct name is
+ * asked about once, ever, by Claude Haiku in the background (src/lib/translate). A name that is
+ * English already is kept with `english` = `source`. A row with `english` null is a name still waiting or a failed
  * try (`error`, `attempts`, `next_attempt_at` drive the backoff; after MAX attempts it is left).
  *
  * Not in the JSON backup (BACKUP_TABLES is an explicit list): it can always be rebuilt from the

@@ -168,9 +168,9 @@ Everything is computed from purchases, spools and events on each request; nothin
 
 ## Name translation
 
-Print names with letters outside the Latin script (Chinese, Japanese, Korean, Cyrillic, Arabic,
-Thai, …) get a short English title from Claude Haiku in the background, one name every 20 seconds,
-each distinct name once ever. Latin names are never translated. It shares the label photo switch,
+Print names in other languages (French, German, Chinese, Russian, …) get a short English title from
+Claude Haiku in the background, one name every 20 seconds. Each distinct name is sent once ever, and
+Claude also decides whether it is English already; such a name stays as it is. It shares the label photo switch,
 spending cap and spend log, and has its own switch and hourly limit. Failures back off and give up
 after three tries; without a key or with the cap reached, the original name is simply shown.
 

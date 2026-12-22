@@ -142,7 +142,7 @@ export interface TvPrinter {
   online: boolean;
   state: TvPrinterState;
   jobName?: string;
-  /** English title of `jobName` when it is in another script and translated (added 2026-12-12). */
+  /** English title of `jobName` when it is in another language and translated (added 2026-12-12). */
   jobNameEnglish?: string;
   progressPct?: number;
   remainingMin?: number;

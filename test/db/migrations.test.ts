@@ -1451,7 +1451,7 @@ describe("upgrading an alert-reads database to any-brand staples (0014)", () => 
   });
 });
 
-// 0014 -> the English-title cache for print names in other scripts (0015): one new table and its
+// 0014 -> the English-title cache for print names in other languages (0015): one new table and its
 // two indexes, nothing else. Every old row stays as it was, a translation runs once on the upgraded
 // data (fake client, shared spend log) and the cache is not in the JSON backup.
 describe("upgrading an any-brand-staples database to name translations (0015)", () => {
@@ -1502,15 +1502,15 @@ describe("upgrading an any-brand-staples database to name translations (0015)", 
       const db = upgraded.db;
       expect(validateSessionToken(db, ownerSession)?.actor).toEqual({ kind: "owner" });
       const { translateNext, loadEnglishNames } = await import("@/lib/translate/service");
-      const calls: unknown[] = [];
+      const calls: string[] = [];
       const client = {
         beta: {
           messages: {
-            async create(params: unknown) {
-              calls.push(params);
+            async create(params: { messages: { content?: unknown }[] }) {
+              calls.push(String(params.messages[0].content));
               return {
                 id: "m", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_sequence: null, stop_reason: "end_turn",
-                content: [{ type: "text", text: JSON.stringify({ english: "Kitchen Phone Stand" }), citations: null }],
+                content: [{ type: "text", text: JSON.stringify({ alreadyEnglish: false, english: "Kitchen Phone Stand" }), citations: null }],
                 usage: { input_tokens: 300, output_tokens: 30, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
               } as never;
             },
@@ -1518,8 +1518,12 @@ describe("upgrading an any-brand-staples database to name translations (0015)", 
         },
       };
       expect(await translateNext({ db, client })).toMatchObject({ status: "translated", english: "Kitchen Phone Stand" });
-      expect(await translateNext({ db, client })).toMatchObject({ status: "idle" });
-      expect(calls).toHaveLength(1);
+      expect(calls).toEqual(["厨房手机支架"]);
+      // The older prints' names follow, each asked about once, then there is nothing left.
+      let last = await translateNext({ db, client });
+      for (let i = 0; i < 20 && last.status !== "idle"; i++) last = await translateNext({ db, client });
+      expect(last).toEqual({ status: "idle", reason: "nothing_pending" });
+      expect(new Set(calls).size).toBe(calls.length);
       expect(loadEnglishNames(db).get("厨房手机支架")).toBe("Kitchen Phone Stand");
       expect(JSON.stringify(exportBackup(db))).not.toContain("name_translations");
     } finally {

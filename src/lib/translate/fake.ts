@@ -4,7 +4,8 @@
  *
  * The fake reads <dir>/<sha256 of the name text (UTF-8), hex>.json, else <dir>/default.json. A file
  * is either the bare answer ({ "english": "Kitchen Phone Stand" }) or the same envelope as the
- * label photo fake (output, stopReason, usage, model, error). With no file at all it answers
+ * label photo fake (output, stopReason, usage, model, error); without `alreadyEnglish` it means
+ * false. With no file at all a Latin name is English already and any other name gets
  * "Fake translation of <name>". It goes through the real pipeline (limits, cap, log, parse, cache).
  *
  * Gate: the same as SPOOLROOM_LABEL_PARSE_FAKE: honored outside production; in production only with
@@ -16,6 +17,7 @@ import { fakeError, isLoopbackHttp, loadAnswer } from "@/lib/label-photo/fake";
 import type { LabelClient } from "@/lib/label-photo/parser";
 import type { BetaMessage, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { TRANSLATE_MODEL } from "./cost";
+import { hasOtherScript } from "./detect";
 
 type Env = Record<string, string | undefined>;
 
@@ -48,7 +50,15 @@ export function createFakeTranslateClient(dir: string): LabelClient {
           const answer = await loadAnswer(dir, sha);
           if (answer?.error) throw fakeError(answer.error);
           const stop = answer?.stopReason ?? "end_turn";
-          const output = answer && answer.output !== undefined ? answer.output : { english: `Fake translation of ${name}` };
+          const canned = answer?.output;
+          const output =
+            canned === undefined
+              ? hasOtherScript(name)
+                ? { alreadyEnglish: false, english: `Fake translation of ${name}` }
+                : { alreadyEnglish: true, english: name }
+              : canned && typeof canned === "object"
+                ? { alreadyEnglish: false, ...canned }
+                : canned;
           const message = {
             id: "msg_fake",
             type: "message",
